@@ -110,6 +110,31 @@ async function publicInteractions() {
     assert.equal((await (await response).json()).success, true);
     await page.waitForFunction(() => document.querySelector('#message').value === '');
   });
+  await check('contact rate limit shows retry guidance and preserves the draft', async () => {
+    const pattern = `${apiUrl}/public/contact`;
+    const message = '문의 요청이 너무 많습니다. 잠시 후 다시 시도해주세요.';
+    const draft = '요청 제한 후 다시 전송할 로컬 문의입니다.';
+    await context.route(pattern, (route) => route.request().method() === 'POST'
+      ? route.fulfill({
+        status: 429,
+        contentType: 'application/json',
+        headers: { 'Access-Control-Allow-Origin': new URL(baseUrl).origin },
+        json: { success: false, message },
+      })
+      : route.fallback());
+    try {
+      await goto(page, '/contact');
+      await page.locator('#name').fill('[검증] 브라우저 방문자');
+      await page.locator('#email').fill('browser@example.invalid');
+      await page.locator('#message').fill(draft);
+      await page.getByRole('button', { name: '메시지 전송', exact: true }).click();
+      await page.getByText(message, { exact: true }).waitFor();
+      await page.getByRole('button', { name: '다시 전송', exact: true }).waitFor();
+      assert.equal(await page.locator('#message').inputValue(), draft);
+    } finally {
+      await context.unroute(pattern);
+    }
+  });
   await check('theme toggle persists across navigation', async () => {
     await goto(page, '/');
     const before = await page.evaluate(() => document.documentElement.classList.contains('dark'));
@@ -137,13 +162,22 @@ async function publicInteractions() {
     await page.locator('[aria-label="프로젝트 목록"][aria-busy="false"]').waitFor();
     await context.unroute(pattern);
   });
-  await check('disabled contact setting renders clear form state', async () => {
-    const pattern = `${apiUrl}/public/settings**`;
-    await context.route(pattern, (route) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': new URL(baseUrl).origin }, body: JSON.stringify({ success: true, data: { contact_enabled: false } }) }));
-    await goto(page, '/contact');
-    await page.getByRole('heading', { name: '연락처 폼이 비활성화되었습니다' }).waitFor();
-    assert.equal(await page.locator('form').count(), 0);
-    await context.unroute(pattern);
+  await check('fresh contact status overrides cached public settings', async () => {
+    const settingsPattern = `${apiUrl}/public/settings**`;
+    const statusPattern = `${apiUrl}/public/contact/status**`;
+    const respond = (data) => (route) => route.request().method() === 'GET'
+      ? route.fulfill({ headers: { 'Access-Control-Allow-Origin': new URL(baseUrl).origin }, json: { success: true, data } })
+      : route.fallback();
+    await context.route(settingsPattern, respond({ enable_contact_form: true }));
+    await context.route(statusPattern, respond({ enabled: false }));
+    try {
+      await goto(page, '/contact');
+      await page.getByRole('heading', { name: '연락처 폼이 비활성화되었습니다' }).waitFor();
+      assert.equal(await page.locator('form').count(), 0);
+    } finally {
+      await context.unroute(statusPattern);
+      await context.unroute(settingsPattern);
+    }
   });
   await context.close();
   const mobileContext = await createContext({ mobile: true });

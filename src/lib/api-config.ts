@@ -1,22 +1,24 @@
 const DEFAULT_CLIENT_API_BASE_URL = "https://api.seungwoo.i234.me";
-const DEFAULT_SERVER_API_BASE_URL = "http://127.0.0.1:3333";
+const DEFAULT_LOCAL_API_BASE_URL = "http://127.0.0.1:3333";
 
 const ABSOLUTE_HTTP_URL_PATTERN = /^https?:\/\//i;
 
-function requireIsolatedApiUrl(value: string | undefined, variable: string): string {
-  const normalized = normalizeApiBaseUrl(value);
+function isLoopbackApiUrl(value: string): boolean {
   try {
-    const url = new URL(normalized);
-    if (
+    const url = new URL(value);
+    return (
       (url.protocol === "http:" || url.protocol === "https:") &&
       ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname) &&
       !url.username && !url.password && !url.search && !url.hash
-    ) {
-      return normalized;
-    }
+    );
   } catch {
-    // Missing or relative destinations must never select a public default.
+    return false;
   }
+}
+
+function requireIsolatedApiUrl(value: string | undefined, variable: string): string {
+  const normalized = normalizeApiBaseUrl(value);
+  if (isLoopbackApiUrl(normalized)) return normalized;
   throw new Error(`Isolated preview requires an explicit loopback URL: ${variable}`);
 }
 
@@ -32,17 +34,21 @@ export function getClientApiBaseUrl(): string {
   }
   return (
     normalizeApiBaseUrl(process.env.NEXT_PUBLIC_API_URL) ||
-    DEFAULT_CLIENT_API_BASE_URL
+    (process.env.NODE_ENV === "development" ? DEFAULT_LOCAL_API_BASE_URL : DEFAULT_CLIENT_API_BASE_URL)
   );
 }
 
-export function getServerPublicApiFallbackBaseUrl(): string {
+export function getServerPublicApiFallbackBaseUrl(): string | undefined {
   if (process.env.NEXT_PUBLIC_ISOLATED_PREVIEW === "1") {
     return requireIsolatedApiUrl(process.env.SERVER_PUBLIC_API_FALLBACK_URL, "SERVER_PUBLIC_API_FALLBACK_URL");
   }
   const runtimeFallbackUrl = normalizeApiBaseUrl(
     process.env.SERVER_PUBLIC_API_FALLBACK_URL
   );
+
+  if (process.env.NODE_ENV === "development" || isLoopbackApiUrl(getClientApiBaseUrl())) {
+    return isLoopbackApiUrl(runtimeFallbackUrl) ? runtimeFallbackUrl : undefined;
+  }
 
   return ABSOLUTE_HTTP_URL_PATTERN.test(runtimeFallbackUrl)
     ? runtimeFallbackUrl
@@ -61,5 +67,5 @@ export function getServerApiBaseUrl(): string {
   const publicApiUrl = getClientApiBaseUrl();
   return ABSOLUTE_HTTP_URL_PATTERN.test(publicApiUrl)
     ? publicApiUrl
-    : DEFAULT_SERVER_API_BASE_URL;
+    : DEFAULT_LOCAL_API_BASE_URL;
 }

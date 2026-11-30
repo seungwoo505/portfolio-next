@@ -1,12 +1,14 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
-import { contactApi } from "@/lib/api";
+import { api, contactApi } from "@/lib/api";
+import { ApiRequestError, getApiResponseMessage } from "@/lib/api-client";
 import { ContactMessage, SiteSettings } from "@/types";
 import ScrollProgress from "@/components/ScrollProgress";
-import { api } from "@/lib/api";
 import toast from 'react-hot-toast';
 import { Button } from '@/components/ui/button';
 import './contact-feedback.css';
+
+type ContactStatus = 'checking' | 'enabled' | 'disabled' | 'unavailable';
 
 /**
  * @component ContactPage
@@ -25,25 +27,46 @@ export default function ContactPage() {
   const draftRevision = useRef(0);
   const isSubmitting = submitState === 'pending';
   const [settings, setSettings] = useState<Partial<SiteSettings>>({});
+  const [contactStatus, setContactStatus] = useState<ContactStatus>('checking');
+  const [statusAttempt, setStatusAttempt] = useState(0);
+  const canRetryStatus = contactStatus === 'unavailable'
+    || (contactStatus === 'disabled' && submitState === 'error');
 
   useEffect(() => {
-    /**
-     * @function fetchSettings
-     * @description 연락처 페이지에 필요한 사이트 설정을 불러와 문구와 토글 값을 채웁니다.
-     * @returns {Promise<void>} 설정 상태 갱신이 완료되면 해결됩니다.
-     */
-    const fetchSettings = async () => {
-      try {
-        const response = await api.get<SiteSettings>('/settings');
-        if (response.data) {
-          setSettings(response.data);
-        }
-      } catch {
+    let active = true;
+    const settingsRequest = api.get<SiteSettings>('/settings')
+      .then(response => {
+        const data = response.success ? response.data : undefined;
+        if (active && data) setSettings(data);
+        return data;
+      })
+      .catch(() => undefined);
+
+    const fetchContactStatus = async () => {
+      const response = await api.get<{ enabled: boolean }>('/public/contact/status')
+        .catch(() => undefined);
+      const enabled = response?.success ? response.data?.enabled : undefined;
+      if (typeof enabled === 'boolean') {
+        if (active) setContactStatus(enabled ? 'enabled' : 'disabled');
+        return;
+      }
+      const fallback = await settingsRequest;
+      if (active) {
+        const fallbackEnabled = fallback?.enable_contact_form ?? fallback?.contact_enabled;
+        setContactStatus(fallbackEnabled === false ? 'disabled' : 'unavailable');
       }
     };
 
-    fetchSettings();
-  }, []);
+    void fetchContactStatus();
+    return () => {
+      active = false;
+    };
+  }, [statusAttempt]);
+
+  const retryContactStatus = () => {
+    setContactStatus('checking');
+    setStatusAttempt(attempt => attempt + 1);
+  };
 
   /**
    * @function handleSubmit
@@ -53,7 +76,7 @@ export default function ContactPage() {
    */
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (submitting.current || settings.contact_enabled === false) return;
+    if (submitting.current || contactStatus !== 'enabled') return;
 
     const submittedRevision = draftRevision.current;
     submitting.current = true;
@@ -67,12 +90,17 @@ export default function ContactPage() {
         if (!hasNewDraft) setFormData({ name: '', email: '', subject: '', message: '' });
       } else {
         setSubmitState('error');
+        if (response.code === 'CONTACT_FORM_DISABLED') setContactStatus('disabled');
         toast.error(response.message || '전송 중 오류가 발생했습니다.');
       }
-    } catch {
+    } catch (error) {
       setSubmitState('error');
-      const err = { message: '네트워크 오류가 발생했습니다.' };
-      toast.error(err?.message || '네트워크 오류가 발생했습니다.');
+      if (error instanceof ApiRequestError) {
+        const fallback = error.status === 429 ? error.message : '전송 중 오류가 발생했습니다.';
+        toast.error(getApiResponseMessage(error.response.data, fallback));
+      } else {
+        toast.error('네트워크 오류가 발생했습니다.');
+      }
     } finally {
       submitting.current = false;
     }
@@ -103,7 +131,19 @@ export default function ContactPage() {
           <p className="page-intro mt-6">{settings?.contact_description || '궁금한 점이나 협업하고 싶은 일이 있다면 메시지를 남겨주세요.'}</p>
         </header>
         <div className="mt-12 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-14">
-          {settings?.contact_enabled === false ? <section className="surface-card p-6 sm:p-8" role="status"><h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">연락처 폼이 비활성화되었습니다</h2><p className="mt-4 leading-7 muted-text">현재 연락처 폼을 통한 메시지 전송이 불가능합니다.</p></section> : <section className="surface-card p-6 sm:p-8">
+          {contactStatus !== 'enabled' ? (
+            <section className="surface-card p-6 sm:p-8">
+              <div role="status">
+                {contactStatus === 'checking' && <p className="muted-text">문의 접수 상태를 확인하고 있습니다.</p>}
+                {contactStatus === 'unavailable' && <p className="muted-text">문의 접수 상태를 확인하지 못했습니다.</p>}
+                {contactStatus === 'disabled' && <>
+                  <h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">연락처 폼이 비활성화되었습니다</h2>
+                  <p className="mt-4 leading-7 muted-text">현재 연락처 폼을 통한 메시지 전송이 불가능합니다.</p>
+                </>}
+              </div>
+              {canRetryStatus && <Button type="button" color="teal" className="mt-4" onClick={retryContactStatus}>다시 확인</Button>}
+            </section>
+          ) : <section className="surface-card p-6 sm:p-8">
             <h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">{settings.contact_form_submit_text || '메시지 보내기'}</h2>
             <form className="mt-7 space-y-6" onSubmit={handleSubmit} aria-busy={isSubmitting}>
               <div className="grid gap-6 sm:grid-cols-2">

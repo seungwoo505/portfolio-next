@@ -13,6 +13,7 @@ export interface BlogPost {
   meta_description?: string;
   meta_keywords?: string;
   view_count: number;
+  reading_time?: number | null;
   read_time_minutes?: number;
   created_at: string;
   updated_at: string;

@@ -62,3 +62,33 @@ for (const text of ['', '  \n  ', '남기는 성과\n\n두 번째 성과']) {
     assert.deepEqual(payload.achievements, text.trim() ? ['남기는 성과', '두 번째 성과'] : []);
   });
 }
+
+test('기존 타임라인의 제목만 수정하면 기관명은 유지하고 성과에는 손대지 않는다', async t => {
+  const { harness, mocks } = setup(t);
+  const experience = {
+    id: 1, type: 'work', title: '로컬 경력', company_or_institution: '기존 기관',
+    achievements: ['첫째\n둘째', ' 공백 '],
+  };
+  let payload;
+  const Page = loadWithMocks(source('app/admin/experiences/page.tsx'), {
+    ...mocks,
+    '@/lib/api': { authApi: {
+      get: async () => ({ success: true, data: [experience] }),
+      put: async (_url, body) => { payload = body; return { success: true }; },
+    } },
+  }).default;
+
+  harness.mount(Page);
+  await harness.flush();
+  assert.match(textContent(harness.tree()), /기존 기관/);
+  nodes(harness.tree(), node => node.props?.['aria-label'] === '로컬 경력 수정')[0].props.onClick();
+  await harness.flush();
+  assert.equal(nodes(harness.tree(), node => node.props?.id === 'exp-company')[0].props.value, '기존 기관');
+  nodes(harness.tree(), node => node.props?.id === 'exp-title')[0].props.onChange({ target: { name: 'title', value: '새 제목' } });
+  await harness.flush();
+  nodes(harness.tree(), node => node.type === 'form')[0].props.onSubmit({ preventDefault() {} });
+  await harness.flush();
+  assert.equal(payload.title, '새 제목');
+  assert.equal(Object.hasOwn(payload, 'company'), false);
+  assert.equal(Object.hasOwn(payload, 'achievements'), false);
+});

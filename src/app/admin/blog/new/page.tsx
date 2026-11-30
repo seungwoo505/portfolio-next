@@ -143,7 +143,6 @@ export default function NewBlogPost() {
         is_featured: formData.is_featured,
         tags: selectedTags.map((tag) => tag.name),
         category_id: null,
-        reading_time: null,
         author_id: null,
         published_at: publish ? new Date().toISOString() : null,
       };

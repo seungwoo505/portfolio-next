@@ -99,16 +99,14 @@ function getServerFetchBaseUrls(
   const canUsePublicFallback =
     path.startsWith("/public/") && (method === "GET" || method === "HEAD");
 
-  if (!canUsePublicFallback) {
-    return [{ baseUrl: primaryBaseUrl, isFallback: false }];
-  }
+  const urls = [{ baseUrl: primaryBaseUrl, isFallback: false }];
+  if (!canUsePublicFallback) return urls;
 
-  return Array.from(
-    new Set([primaryBaseUrl, getServerPublicApiFallbackBaseUrl()])
-  ).map((baseUrl, index) => ({
-    baseUrl,
-    isFallback: index > 0,
-  }));
+  const fallbackBaseUrl = getServerPublicApiFallbackBaseUrl();
+  if (fallbackBaseUrl && fallbackBaseUrl !== primaryBaseUrl) {
+    urls.push({ baseUrl: fallbackBaseUrl, isFallback: true });
+  }
+  return urls;
 }
 
 function parseTimeoutMs(value: string | undefined, fallback: number): number {

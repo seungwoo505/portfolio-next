@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useState, useEffect, useMemo, useCallback } from "react";
 import toast from "react-hot-toast";
 import { blogApi } from "@/lib/api";
+import { getReadingTimeMinutes } from "@/lib/blog-reading-time";
 import { BlogPost, BlogTag, RawBlogPost, SiteSettings } from "@/types";
 import ScrollProgress from "@/components/ScrollProgress";
 import { api } from "@/lib/api";
@@ -278,15 +279,18 @@ export default function Blog() {
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-semibold">포스트 <span className="muted-text ml-1 text-sm font-normal">{loading ? '불러오는 중' : `${filteredPosts.length}개`}</span></h2>{selectedTags.length > 0 && <p className="muted-text text-sm">선택한 태그 중 하나를 포함한 글</p>}</div>
           {loading ? <div role="status" className="divide-y divide-zinc-200 dark:divide-zinc-800"><span className="sr-only">포스트를 불러오는 중입니다.</span>{[0, 1, 2].map(index => <div key={index} className="space-y-4 py-9 motion-safe:animate-pulse"><div className="h-3 w-24 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-6 w-2/3 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-4 w-4/5 rounded bg-zinc-100 dark:bg-zinc-800" /></div>)}</div> : error ? <div className="surface-card p-8 sm:p-12" role="alert"><h3 className="text-xl font-semibold">글을 불러오지 못했습니다.</h3><p className="muted-text mt-3">{error} 잠시 후 다시 시도해 주세요.</p><button type="button" onClick={() => window.location.reload()} className="action-secondary mt-6">다시 시도</button></div> : paginatedPosts.length > 0 ? (
             <AnimatedList items={paginatedPosts.map(post => post.id)} className="divide-y divide-zinc-200 dark:divide-zinc-800">
-              {paginatedPosts.map(post => (
-                <article data-reveal data-layout-id={post.id} key={post.id} className="group grid min-w-0 gap-4 py-9 sm:grid-cols-[150px_minmax(0,1fr)] sm:gap-10 lg:grid-cols-[190px_minmax(0,1fr)]">
-                  <div className="muted-text text-sm"><time dateTime={post.published_at || post.created_at}>{new Date(post.published_at || post.created_at).toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' })}</time><div className="mt-2 hidden h-5 border-l border-zinc-200 sm:block dark:border-zinc-800" /></div>
-                  <div className="max-w-[720px]"><h3 className="text-xl font-semibold tracking-tight sm:text-2xl"><Link href={`/blog/${encodeURIComponent(post.slug)}`} prefetch={false} className="transition-colors hover:text-teal-700 dark:hover:text-teal-400">{post.title}</Link></h3><p className="muted-text mt-3 line-clamp-3 text-sm leading-7">{post.excerpt || post.meta_description || post.content_text?.slice(0, 180) || post.content.substring(0, 120)}</p>
-                    {post.tags && post.tags.length > 0 && <div className="mt-4 flex flex-wrap gap-2">{post.tags.slice(0, 3).map(tag => <span key={`${post.id}-${tag.id}`} className="tag">{tag.name}</span>)}</div>}
-                    <div className="mt-5 flex flex-wrap items-center justify-between gap-3"><Link href={`/blog/${encodeURIComponent(post.slug)}`} prefetch={false} className="text-sm font-semibold text-teal-700 hover:underline dark:text-teal-400">글 읽기 <span aria-hidden="true">→</span></Link><span className="muted-text text-xs">{post.read_time_minutes ? `${post.read_time_minutes}분 읽기 · ` : ''}조회 {post.view_count ?? 0}</span></div>
-                  </div>
-                </article>
-              ))}
+              {paginatedPosts.map(post => {
+                const readingTime = getReadingTimeMinutes(post);
+                return (
+                  <article data-reveal data-layout-id={post.id} key={post.id} className="group grid min-w-0 gap-4 py-9 sm:grid-cols-[150px_minmax(0,1fr)] sm:gap-10 lg:grid-cols-[190px_minmax(0,1fr)]">
+                    <div className="muted-text text-sm"><time dateTime={post.published_at || post.created_at}>{new Date(post.published_at || post.created_at).toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' })}</time><div className="mt-2 hidden h-5 border-l border-zinc-200 sm:block dark:border-zinc-800" /></div>
+                    <div className="max-w-[720px]"><h3 className="text-xl font-semibold tracking-tight sm:text-2xl"><Link href={`/blog/${encodeURIComponent(post.slug)}`} prefetch={false} className="transition-colors hover:text-teal-700 dark:hover:text-teal-400">{post.title}</Link></h3><p className="muted-text mt-3 line-clamp-3 text-sm leading-7">{post.excerpt || post.meta_description || post.content_text?.slice(0, 180) || post.content.substring(0, 120)}</p>
+                      {post.tags && post.tags.length > 0 && <div className="mt-4 flex flex-wrap gap-2">{post.tags.slice(0, 3).map(tag => <span key={`${post.id}-${tag.id}`} className="tag">{tag.name}</span>)}</div>}
+                      <div className="mt-5 flex flex-wrap items-center justify-between gap-3"><Link href={`/blog/${encodeURIComponent(post.slug)}`} prefetch={false} className="text-sm font-semibold text-teal-700 hover:underline dark:text-teal-400">글 읽기 <span aria-hidden="true">→</span></Link><span className="muted-text text-xs">{readingTime ? `${readingTime}분 읽기 · ` : ''}조회 {post.view_count ?? 0}</span></div>
+                    </div>
+                  </article>
+                );
+              })}
             </AnimatedList>
           ) : <div className="surface-card px-6 py-16 text-center"><h3 className="text-lg font-semibold">{searchQuery || selectedTags.length > 0 ? '검색 결과가 없습니다.' : '아직 포스트가 없습니다.'}</h3><p className="muted-text mt-3">{searchQuery || selectedTags.length > 0 ? '다른 검색어를 입력하거나 태그 필터를 조정해 보세요.' : '새로운 개발 기록이 등록되면 이곳에서 확인할 수 있습니다.'}</p></div>}
           {!loading && !error && totalPages > 1 && <div className="mt-10 border-t border-zinc-200 pt-10 dark:border-zinc-800"><Pagination currentPage={currentPage} totalPages={totalPages} onPageChange={handlePageChange} /><p className="muted-text mt-4 text-center text-sm">총 {filteredPosts.length}개의 포스트 중 {(currentPage - 1) * POSTS_PAGE_SIZE + 1}–{Math.min(currentPage * POSTS_PAGE_SIZE, filteredPosts.length)}번째 포스트</p></div>}

@@ -14,7 +14,7 @@ for (const section of ['projects', 'blog']) {
       description: '로컬 검증 설명', content: '', excerpt: '로컬 검증 요약',
       created_at: '2026-01-01', published_at: '2026-01-01', updated_at: '2026-01-01',
       status: 'completed', featured: false, is_published: true, tags: [], skills: [],
-      view_count: 0, display_order: index,
+      view_count: 0, display_order: index, reading_time: 8, read_time_minutes: 3,
     }));
     function Pagination() { return null; }
     const passthrough = () => null;
@@ -34,6 +34,10 @@ for (const section of ['projects', 'blog']) {
     await harness.flush();
     assert.equal(nodes(harness.tree(), node => node.type === 'article').length, 6);
     assert.match(textContent(harness.tree()), /로컬 검증 0/);
+    if (section === 'blog') {
+      assert.match(textContent(harness.tree()), /8분 읽기/);
+      assert.doesNotMatch(textContent(harness.tree()), /3분 읽기/);
+    }
     nodes(harness.tree(), node => node.type === 'input')[0].props.onChange({ target: { value: '로컬' } });
     await harness.flush();
     const pagination = nodes(harness.tree(), node => node.type === Pagination)[0];

@@ -42,7 +42,10 @@ export default function ExperiencesPage() {
       setLoadError(null);
       const response = await authApi.get<AdminExperience[]>('/admin/experiences/timeline');
       ensureApiSuccess(response, '경험을 불러오는데 실패했습니다.');
-      setExperiences(response.data || []);
+      setExperiences((response.data ?? []).map(experience => ({
+        ...experience,
+        company: experience.company ?? experience.company_or_institution
+      })));
     } catch (error) {
       const errorMessage = getErrorMessage(error, '경험을 불러오는데 실패했습니다.');
       setLoadError(errorMessage);
@@ -154,14 +157,17 @@ export default function ExperiencesPage() {
     }
     setSaving(true);
     try {
-      const achievements = formData.achievements
-        .split('\n')
-        .map(achievement => achievement.trim())
-        .filter(achievement => achievement.length > 0);
+      const { achievements: achievementsText, company, ...fields } = formData;
+      const savedAchievements = editingExperience?.achievements?.join('\n') ?? '';
+      const companyChanged = !editingExperience || company !== (editingExperience.company ?? '');
+      const achievementsChanged = !editingExperience || achievementsText !== savedAchievements;
       const data = {
-        ...formData,
-        achievements,
-        end_date: formData.end_date || null
+        ...fields,
+        end_date: fields.end_date || null,
+        ...(companyChanged ? { company } : {}),
+        ...(achievementsChanged ? {
+          achievements: achievementsText.split('\n').map(achievement => achievement.trim()).filter(Boolean),
+        } : {}),
       };
       let response;
       if (editingExperience) {

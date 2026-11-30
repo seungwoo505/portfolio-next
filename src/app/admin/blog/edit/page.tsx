@@ -223,7 +223,6 @@ function EditBlogPostContent() {
         is_featured: formData.is_featured || false,
         tags: selectedTags.map((tag) => tag.name),
         category_id: null,
-        reading_time: null,
         author_id: null,
         published_at: publish
           ? originalPublication.current.isPublished

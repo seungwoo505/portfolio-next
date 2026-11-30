@@ -5,6 +5,7 @@ import { shouldBypassImageOptimization } from "@/lib/image-policy";
 import { useState, useEffect, useRef } from "react";
 import ArticleContents from "@/components/site/ArticleContents";
 import { blogApi } from "@/lib/api";
+import { getReadingTimeMinutes } from "@/lib/blog-reading-time";
 import { BlogPost as BlogPostType } from "@/types";
 import toast from 'react-hot-toast';
 
@@ -34,8 +35,9 @@ function BlogPostContent({ slug, initialPost }: BlogPostClientProps) {
     const incrementViewCount = async () => {
       try {
         const response = await blogApi.incrementViewCount(slug);
-        if (response.success && response.data?.success !== false && !cancelled) {
-          setPost(prev => prev ? { ...prev, view_count: (prev.view_count || 0) + 1 } : prev);
+        const viewCount = response?.data?.view_count;
+        if (!cancelled && response?.success && typeof viewCount === 'number' && Number.isSafeInteger(viewCount) && viewCount >= 0) {
+          setPost(prev => prev ? { ...prev, view_count: viewCount } : prev);
         }
       } catch {
       }
@@ -112,9 +114,7 @@ function BlogPostContent({ slug, initialPost }: BlogPostClientProps) {
       })
     : '';
 
-  const readingTime = post.read_time_minutes
-    ? `${post.read_time_minutes}분 읽기`
-    : null;
+  const readingTime = getReadingTimeMinutes(post);
 
   const tagList = Array.isArray(post.tags)
     ? post.tags.map(tag => (typeof tag === 'string' ? tag : tag.name))
@@ -130,7 +130,7 @@ function BlogPostContent({ slug, initialPost }: BlogPostClientProps) {
           <p className="section-label">개발 기록</p>
           <h1 className="page-heading mt-4 break-words">{post.title}</h1>
           {(post.excerpt || post.meta_description) && <p className="page-intro mt-6">{post.excerpt || post.meta_description}</p>}
-          <div className="muted-text mt-7 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm"><time dateTime={post.created_at}>{formattedDate}</time>{readingTime && <span>{readingTime}</span>}<span>조회 {viewCount}</span></div>
+          <div className="muted-text mt-7 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm"><time dateTime={post.created_at}>{formattedDate}</time>{readingTime && <span>{readingTime}분 읽기</span>}<span>조회 {viewCount}</span></div>
           {tagList.length > 0 && <div className="mt-5 flex flex-wrap gap-2">{tagList.map(tag => <span key={tag} className="tag">{tag}</span>)}</div>}
         </header>
         {post.featured_image && <div className="relative mt-10 aspect-[16/9] overflow-hidden rounded-[20px] border border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900"><Image src={post.featured_image} unoptimized={shouldBypassImageOptimization(post.featured_image)} alt={post.title} fill priority sizes="(min-width: 768px) 720px, 100vw" className="object-cover" /></div>}

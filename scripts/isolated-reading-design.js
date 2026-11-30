@@ -171,7 +171,7 @@ async function contextFor(options) {
     const url = new URL(route.request().url());
     if (url.origin === new URL(apiUrl).origin && route.request().method() === 'POST' && /^\/public\/(projects|posts)\/[^/]+\/view$/.test(url.pathname)) {
       report.suppressedViewWrites.push(url.href);
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, data: { success: true } }) });
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, data: { counted: false, view_count: null } }) });
     }
     if (['data:', 'blob:'].includes(url.protocol) || origins.has(url.origin)) return route.continue();
     report.blockedRequests.push(url.href);

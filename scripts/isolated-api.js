@@ -11,6 +11,7 @@ function createFixtureRouter() {
   let sequence = 100;
   const faults = new Map();
   const detailRequests = new Map();
+  const viewExpirations = new Map();
   const dates = { created_at: timestamp, updated_at: timestamp };
   const tags = [
     { id: 'tag-1', name: 'TypeScript', slug: 'typescript', type: 'project', color: '#0f766e', usage_count: 8, ...dates },
@@ -23,13 +24,14 @@ function createFixtureRouter() {
   const profile = { id: 'fixture-profile', full_name: '[검증 데이터] 개발자', name: '[검증 데이터] 개발자', title: '로컬 화면 검증용 프로필', bio: '실제 경력과 무관한 명시적 로컬 검증 데이터입니다.', about: '이 소개는 레이아웃과 긴 한글 본문을 확인하는 테스트 데이터입니다.', email: 'fixture@example.invalid', location: '[검증] 서울', ...dates };
   const skills = [{ id: 'skill-1', name: 'TypeScript', proficiency_level: 80, category_id: 'category-1', category_name: '개발', display_order: 1, is_featured: true }];
   const categories = [{ id: 'category-1', name: '개발', display_order: 1, ...dates }];
-  const settings = { site_title: '[검증 데이터] 포트폴리오', site_description: '실제 성과가 아닌 로컬 격리 검증 데이터', contact_email: 'fixture@example.invalid', contact_description: '이 폼은 로컬 메모리에만 저장됩니다.', contact_enabled: true, contact_form_success_message: '로컬 검증 메시지가 저장되었습니다.', enable_search: true, dark_mode: true };
+  const settings = { site_title: '[검증 데이터] 포트폴리오', site_description: '실제 성과가 아닌 로컬 격리 검증 데이터', contact_email: 'fixture@example.invalid', contact_description: '이 폼은 로컬 메모리에만 저장됩니다.', enable_contact_form: true, contact_form_success_message: '로컬 검증 메시지가 저장되었습니다.', enable_search: true, dark_mode: true };
+  const isContactFormEnabled = () => (settings.enable_contact_form ?? settings.contact_enabled) !== false;
   const shortContent = '<h2>로컬 검증 데이터</h2><p>실제 프로젝트나 경력의 주장이 아닌 화면 검증 전용 본문입니다. 검색, 필터, 상세 및 관리자 저장을 확인합니다.</p><ul><li>외부 네트워크 요청 없음</li><li>메모리 안에서만 저장</li></ul>';
   const readingBenchmark = process.env.ISOLATED_CONTENT_BENCHMARK === '1';
   const content = shortContent + (readingBenchmark ? Array.from({ length: 8 }, (_, index) => `<${index % 2 ? 'h3' : 'h2'}>${index === 5 ? '검증 과정' : index === 3 ? '검증 과정' : `검증 항목 ${index + 1}`}</${index % 2 ? 'h3' : 'h2'}><p>${'실제 성과와 무관한 로컬 합성 본문입니다. 화면의 읽기 흐름과 목차 이동, 기존 저장 내용을 그대로 보존하는지 확인합니다. '.repeat(9)}</p>`).join('') : '');
   const richFixture = process.env.ISOLATED_RASTER_IMAGES === '1' ? `<section data-rich-fixture><h3>호환 본문</h3><p style="text-align:center">가운데 정렬 본문 <strong>굵게</strong> <em>기울임</em> <u>밑줄</u> <s>취소선</s></p><p><span style="color:rgb(180,40,50);background-color:rgb(245,230,170)">색상 유지</span> <a href="#compatibility">내부 링크</a></p><blockquote>인용문과 줄 간격</blockquote><ul><li>중첩 목록<ul><li>안쪽 항목</li></ul></li></ul><ol start="3"><li>시작 번호</li><li>다음 번호</li></ol><p data-text-alignment="right">속성 정렬 본문</p><pre><code>const local = true;</code></pre><figure><img src="${cover}" width="360" height="203" loading="lazy" alt="호환 본문 이미지" /><figcaption>로컬 합성 이미지</figcaption></figure><table><thead><tr><th data-text-alignment="center">가운데 헤더</th><th>헤더</th></tr></thead><tbody><tr><td data-text-alignment="right">오른쪽 셀</td><td><p>중첩 문단</p></td></tr><tr><td colspan="2" data-text-color="red">병합 셀</td></tr></tbody></table></section>` : '';
   const projects = Array.from({ length: 14 }, (_, index) => ({ id: `project-${index + 1}`, slug: `fixture-project-${index + 1}`, title: `[검증 데이터] 프로젝트 ${index + 1}`, description: `로컬 격리 환경의 프로젝트 ${index + 1} 설명입니다.`, content, content_html: content + richFixture, content_text: '로컬 검증 프로젝트 본문', featured_image: cover, image_url: cover, status: 'completed', featured: index < 3, is_published: true, is_ongoing: false, view_count: 12 + index, display_order: index, start_date: '2026-01-01', end_date: '2026-02-01', technologies: 'TypeScript', tags: index % 2 ? [tags[0]] : tags, skills, ...dates }));
-  const posts = Array.from({ length: 14 }, (_, index) => ({ id: `post-${index + 1}`, slug: `fixture-post-${index + 1}`, title: `[검증 데이터] 개발 기록 ${index + 1}`, excerpt: '로컬 검증을 위한 글 목록과 본문입니다.', content, content_html: content + richFixture, content_text: '로컬 검증 개발 기록 본문', is_published: true, featured: index < 3, view_count: index + 5, read_time_minutes: 3, published_at: timestamp, tags: index % 2 ? [tags[0]] : tags, ...dates }));
+  const posts = Array.from({ length: 14 }, (_, index) => ({ id: `post-${index + 1}`, slug: `fixture-post-${index + 1}`, title: `[검증 데이터] 개발 기록 ${index + 1}`, excerpt: '로컬 검증을 위한 글 목록과 본문입니다.', content, content_html: content + richFixture, content_text: '로컬 검증 개발 기록 본문', is_published: true, featured: index < 3, view_count: index + 5, reading_time: 3, published_at: timestamp, tags: index % 2 ? [tags[0]] : tags, ...dates }));
   if (readingBenchmark) {
     for (const post of posts) post.content_json = { blocks: Array.from({ length: 45 }, (_, index) => ({ id: `local-block-${index}`, text: '홈 카드에서 사용하지 않는 로컬 합성 편집 데이터입니다. '.repeat(12) })) };
   }
@@ -61,7 +63,7 @@ function createFixtureRouter() {
     const page = Math.max(1, Number(params.get('page')) || 1);
     return success(found.slice((page - 1) * limit, page * limit), { pagination: { page, limit, total: found.length, totalPages: Math.max(1, Math.ceil(found.length / limit)) } });
   }
-  return async ({ method = 'GET', path, body = {}, authorization }) => {
+  return async ({ method = 'GET', path, body = {}, authorization, userAgent = '' }) => {
     const url = new URL(path, 'http://127.0.0.1');
     const pathname = decodeURIComponent(url.pathname).replace(/\/$/, '');
     if (pathname === '/health') return success({ status: 'ok', fixture: true, timestamp });
@@ -111,7 +113,12 @@ function createFixtureRouter() {
     if (pathname === '/public/skills') return success({ skills, categories, skillsByCategory: categories.map((category) => ({ ...category, skills })) });
     if (pathname === '/public/skills/featured') return success(skills.filter((skill) => skill.is_featured));
     if (pathname === '/public/social-links') return success([]);
+    if (pathname === '/public/contact/status' && method === 'GET') return success({ enabled: isContactFormEnabled() });
     if (pathname === '/public/contact' && method === 'POST') {
+      if (!isContactFormEnabled()) return {
+        status: 403,
+        body: { success: false, message: '현재 문의 접수가 비활성화되었습니다.', code: 'CONTACT_FORM_DISABLED' },
+      };
       const item = { ...body, id: `contact-${++sequence}`, status: 'unread', ...dates };
       collections.contacts.push(item);
       return success({ id: item.id }, { message: '로컬 검증 메시지가 저장되었습니다.' });
@@ -139,7 +146,18 @@ function createFixtureRouter() {
     const [id, action] = remainder.split('/');
     const index = items.findIndex((item) => item.id === id || item.slug === id);
     if (index === -1) return failure(404, '로컬 검증 데이터를 찾을 수 없습니다.');
-    if (action === 'view' && method === 'POST') { items[index].view_count += 1; return success({ success: true }); }
+    if (isPublic && action === 'view' && method === 'POST' && ['blog/posts', 'projects'].includes(key)) {
+      const item = items[index];
+      if (!item.is_published) return failure(404, '로컬 검증 데이터를 찾을 수 없습니다.');
+      const viewKey = JSON.stringify([key, item.id, userAgent]);
+      const now = Date.now();
+      if (viewExpirations.get(viewKey) > now) {
+        return success({ counted: false, view_count: item.view_count ?? 0 }, { message: '조회수가 변경되지 않았습니다.' });
+      }
+      viewExpirations.set(viewKey, now + 300_000);
+      item.view_count = (item.view_count ?? 0) + 1;
+      return success({ counted: true, view_count: item.view_count }, { message: '조회수가 증가되었습니다.' });
+    }
     if (isPublic && method !== 'GET') return failure(405, '허용되지 않는 fixture 작업');
     if (method === 'DELETE') { items.splice(index, 1); return success({ message: '로컬 삭제 완료' }); }
     if (method === 'PUT' || method === 'PATCH') Object.assign(items[index], storedBody, action === 'read' ? { status: 'read' } : {});
@@ -177,7 +195,7 @@ function startFixtureApi({ port = 4319 } = {}) {
       }
       const raw = Buffer.concat(chunks).toString();
       const body = req.headers['content-type']?.includes('application/json') && raw ? JSON.parse(raw) : {};
-      const result = await route({ method: req.method, path: req.url, body, authorization: req.headers.authorization });
+      const result = await route({ method: req.method, path: req.url, body, authorization: req.headers.authorization, userAgent: req.headers['user-agent'] });
       res.writeHead(result.status, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify(result.body));
     } catch (error) {

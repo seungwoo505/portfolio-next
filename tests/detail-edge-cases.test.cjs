@@ -43,9 +43,15 @@ async function detail(t, kind, overrides = {}, viewResponse = { success: true })
   return { tree: harness.tree(), slugs };
 }
 function viewCount(kind, tree) {
-  if (kind === 'blog') return Number(textContent(nodes(tree, node => node.type === 'span' && /^조회 \d+$/.test(textContent(node)))[0]).replace('조회 ', ''));
+  if (kind === 'blog') {
+    const label = nodes(tree, node => node.type === 'span' && /^조회 \d+$/.test(textContent(node)))[0];
+    assert.ok(label);
+    return Number(textContent(label).replace('조회 ', ''));
+  }
   const row = nodes(tree, node => node.type === 'div' && Array.isArray(node.props.children) && node.props.children.some(child => child?.type === 'dt' && textContent(child) === '조회'))[0];
-  return Number(textContent(nodes(row, node => node.type === 'dd')[0]));
+  const label = nodes(row, node => node.type === 'dd')[0];
+  assert.ok(label);
+  return Number(textContent(label));
 }
 for (const slug of ['audit-100%-done', 'literal%20space']) test(`프로젝트 상세는 전달받은 slug를 다시 디코딩하지 않는다: ${slug}`, async t => {
   let rendered;
@@ -55,8 +61,14 @@ for (const slug of ['audit-100%-done', 'literal%20space']) test(`프로젝트 �
 
 for (const kind of ['blog', 'projects']) {
   for (const [label, response, expected] of [
-    ['성공', { success: true }, 31],
-    ['업무 실패', { success: false }, 30],
+    ['집계 성공', { success: true, data: { counted: true, view_count: 35 } }, 35],
+    ['중복 요청', { success: true, data: { counted: false, view_count: 34 } }, 34],
+    ['0 조회수', { success: true, data: { counted: false, view_count: 0 } }, 0],
+    ['집계됐으나 값 없음', { success: true, data: { counted: true, view_count: null } }, 30],
+    ['유효하지 않은 조회수', { success: true, data: { counted: true, view_count: -1 } }, 30],
+    ['이전 집계 응답 형식', { success: true, data: { counted: true } }, 30],
+    ['이전 응답 형식', { success: true }, 30],
+    ['업무 실패', { success: false, data: { view_count: 35 } }, 30],
     ['중첩 업무 실패', { success: true, data: { success: false } }, 30],
     ['네트워크 실패', new TypeError('fetch failed'), 30],
   ]) test(`${kind} 조회수 ${label} 응답은 표시 값을 올바르게 유지한다`, async t => {
@@ -64,6 +76,28 @@ for (const kind of ['blog', 'projects']) {
     assert.equal(viewCount(kind, rendered.tree), expected);
   });
 }
+
+for (const [fields, minutes] of [
+  [{ reading_time: 7, read_time_minutes: 3 }, 7],
+  [{ read_time_minutes: 3 }, 3],
+  [{ reading_time: null, read_time_minutes: 3 }, undefined],
+  [{ reading_time: 0 }, undefined],
+]) test(`블로그 본문과 구조화 데이터에 같은 읽기 시간을 사용한다: ${JSON.stringify(fields)}`, async t => {
+  const { tree } = await detail(t, 'blog', fields);
+  const labels = nodes(tree, node => node.type === 'span' && textContent(node).endsWith('분 읽기'));
+  assert.deepEqual(labels.map(textContent), minutes ? [`${minutes}분 읽기`] : []);
+
+  const post = { id: '1', slug: 'local', title: '로컬 상세', content: '', created_at: '2026-01-01', ...fields };
+  const serverPage = loadWithMocks(source('app/(site)/blog/[slug]/page.tsx'), {
+    react: { cache: callback => callback },
+    'next/navigation': { notFound() { throw new Error('unexpected missing post'); } },
+    './BlogPostClient': () => null,
+    '@/lib/server-fetch': { serverFetch: async () => ({ success: true, data: post }) },
+  }).default;
+  const html = await serverPage({ params: Promise.resolve({ slug: post.slug }) });
+  const script = nodes(html, node => node.type === 'script')[0];
+  assert.equal(JSON.parse(script.props.dangerouslySetInnerHTML.__html).timeRequired, minutes ? `PT${minutes}M` : undefined);
+});
 
 test('프로젝트 HTML이 공백이면 실제 Markdown 변환으로 본문을 표시한다', async t => {
   const rendered = await detail(t, 'projects', { content_html: ' \n\t ', content: '## 기존 본문\n\n**강조**' });

@@ -33,6 +33,7 @@ export interface ApiResponse<T> {
   data?: T;
   message?: string;
   error?: string;
+  code?: string;
   retryAfter?: number;
   pagination?: {
     page: number;
@@ -58,7 +59,8 @@ export interface SiteSettings {
   twitter_url?: string;
   instagram_url?: string;
   contact_description?: string;
-  contact_enabled?: boolean;
+  enable_contact_form?: boolean | null;
+  contact_enabled?: boolean | null;
   contact_form_name_placeholder?: string;
   contact_form_email_placeholder?: string;
   contact_form_subject_placeholder?: string;

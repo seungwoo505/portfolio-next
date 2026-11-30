@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import BlogPostClient from "./BlogPostClient";
+import { getReadingTimeMinutes } from "@/lib/blog-reading-time";
 import { generateMetadata as createMetadata } from "@/lib/seo";
 import { serverFetch, ServerFetchError } from "@/lib/server-fetch";
 import type { BlogPost } from "@/types";
@@ -65,6 +66,7 @@ function createBlogPostStructuredData(post: BlogPost, slug: string) {
   const path = getBlogPostUrl(slug);
   const url = `${SITE_URL}${path}`;
   const tagNames = getTagNames(post.tags);
+  const readingTime = getReadingTimeMinutes(post);
 
   return {
     "@context": "https://schema.org",
@@ -106,9 +108,7 @@ function createBlogPostStructuredData(post: BlogPost, slug: string) {
     wordCount: (post.content_text || post.content)
       ? (post.content_text || post.content).split(/\s+/).length
       : undefined,
-    timeRequired: post.read_time_minutes
-      ? `PT${post.read_time_minutes}M`
-      : undefined,
+    timeRequired: readingTime ? `PT${readingTime}M` : undefined,
     isPartOf: {
       "@type": "Blog",
       name: "승우의 개발 블로그",

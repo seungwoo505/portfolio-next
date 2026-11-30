@@ -14,6 +14,8 @@ import { fetchAllPages } from "@/lib/paginated-api";
 
 const PUBLIC_LIST_PAGE_SIZE = 50;
 
+type ViewCountResult = { counted: boolean; view_count: number | null };
+
 type BlogPostListParams = {
   limit?: number;
   page?: number;
@@ -84,7 +86,7 @@ export const blogApi = {
   getPostsByTag: (tagSlug: string, params?: { limit?: number; page?: number }) =>
     api.get<BlogPost[]>(`/public/posts/tag/${encodeURIComponent(tagSlug)}`, params),
   incrementViewCount: (slug: string) =>
-    api.post<{ success: boolean }>(`/public/posts/${encodeURIComponent(slug)}/view?t=${Date.now()}`),
+    api.post<ViewCountResult>(`/public/posts/${encodeURIComponent(slug)}/view?t=${Date.now()}`),
 };
 
 export const projectApi = {
@@ -98,7 +100,7 @@ export const projectApi = {
   getFeaturedProjects: () =>
     api.get<Project[]>("/public/projects", { featured: "true" }),
   incrementViewCount: (projectSlug: string) =>
-    api.post<{ success: boolean }>(
+    api.post<ViewCountResult>(
       `/public/projects/${encodeURIComponent(projectSlug)}/view?t=${Date.now()}`
     ),
 };

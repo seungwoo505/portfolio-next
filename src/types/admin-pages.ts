@@ -51,7 +51,8 @@ export interface AdminContactMessage {
 export interface AdminExperience {
   id: string;
   title: string;
-  company?: string;
+  company?: string | null;
+  company_or_institution?: string | null;
   start_date?: string;
   end_date?: string | null;
   description?: string;

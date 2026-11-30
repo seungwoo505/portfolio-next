@@ -257,8 +257,8 @@ npm run start
 ### **필수 환경 변수**
 
 ```env
-# 브라우저 API URL. 운영에서는 API 서브도메인을 사용합니다.
-NEXT_PUBLIC_API_URL=https://api.seungwoo.i234.me
+# 브라우저 API URL
+NEXT_PUBLIC_API_URL=http://127.0.0.1:3333
 
 # Next 서버 내부 fetch URL
 INTERNAL_API_URL=http://127.0.0.1:3333
@@ -267,6 +267,8 @@ INTERNAL_API_URL=http://127.0.0.1:3333
 NEXT_PUBLIC_SITE_URL=https://your-portfolio.com
 NEXT_PUBLIC_SITE_NAME=포트폴리오
 ```
+
+운영 빌드에서는 `NEXT_PUBLIC_API_URL`을 운영 API 주소로 설정합니다. 개발 실행이나 브라우저 API 주소가 루프백인 로컬 빌드에서 `SERVER_PUBLIC_API_FALLBACK_URL`은 루프백 주소만 사용할 수 있습니다.
 
 ### **선택적 환경 변수**
 

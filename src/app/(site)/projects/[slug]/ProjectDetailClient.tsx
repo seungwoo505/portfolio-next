@@ -34,8 +34,9 @@ function ProjectDetailContent({ slug, initialProject }: ProjectDetailClientProps
     const incrementViewCount = async () => {
       try {
         const response = await projectApi.incrementViewCount(slug);
-        if (response.success && response.data?.success !== false && !cancelled) {
-          setProject(prev => prev ? { ...prev, view_count: (prev.view_count || 0) + 1 } : prev);
+        const viewCount = response?.data?.view_count;
+        if (!cancelled && response?.success && typeof viewCount === 'number' && Number.isSafeInteger(viewCount) && viewCount >= 0) {
+          setProject(prev => prev ? { ...prev, view_count: viewCount } : prev);
         }
       } catch {
       }

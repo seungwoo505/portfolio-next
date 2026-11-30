@@ -2,13 +2,13 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const config = require('../src/lib/api-config.ts');
 
-const keys = ['NEXT_PUBLIC_ISOLATED_PREVIEW', 'NEXT_PUBLIC_API_URL', 'INTERNAL_API_URL', 'SERVER_PUBLIC_API_FALLBACK_URL'];
+const keys = ['NODE_ENV', 'NEXT_PUBLIC_ISOLATED_PREVIEW', 'NEXT_PUBLIC_API_URL', 'INTERNAL_API_URL', 'SERVER_PUBLIC_API_FALLBACK_URL'];
 function environment(values, run) {
   const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
   try {
     keys.forEach((key) => { delete process.env[key]; });
     Object.assign(process.env, values);
-    run();
+    return run();
   } finally {
     keys.forEach((key) => {
       if (previous[key] === undefined) delete process.env[key];
@@ -44,6 +44,41 @@ test('normal deployment retains public defaults and relative client URL behavior
     assert.equal(config.getServerApiBaseUrl(), 'http://127.0.0.1:3333');
     assert.equal(config.getServerPublicApiFallbackBaseUrl(), 'https://api.seungwoo.i234.me');
   });
+  environment({
+    NODE_ENV: 'production',
+    NEXT_PUBLIC_API_URL: 'https://api.example.com',
+    INTERNAL_API_URL: 'http://127.0.0.1:3333',
+    SERVER_PUBLIC_API_FALLBACK_URL: 'https://fallback.example.com',
+  }, () => {
+    assert.equal(config.getServerApiBaseUrl(), 'http://127.0.0.1:3333');
+    assert.equal(config.getServerPublicApiFallbackBaseUrl(), 'https://fallback.example.com');
+  });
+});
+
+test('개발 기본 주소는 브라우저와 Next 서버가 같은 로컬 API를 사용한다', () => {
+  environment({ NODE_ENV: 'development' }, () => {
+    const localApi = 'http://127.0.0.1:3333';
+    assert.equal(config.getClientApiBaseUrl(), localApi);
+    assert.equal(config.getServerApiBaseUrl(), localApi);
+  });
+});
+
+test('개발 서버와 로컬 빌드는 API 실패 시 외부 API를 호출하지 않는다', async t => {
+  const localApi = 'http://127.0.0.1:3333';
+  const send = t.mock.method(global, 'fetch', async () => new Response('{"success":false}', {
+    status: 404,
+    headers: { 'Content-Type': 'application/json' },
+  }));
+  t.mock.method(console, 'warn', () => {});
+  const { serverFetch } = require('../src/lib/server-fetch.ts');
+
+  for (const env of [
+    { NODE_ENV: 'development', INTERNAL_API_URL: localApi },
+    { NODE_ENV: 'production', NEXT_PUBLIC_API_URL: localApi, INTERNAL_API_URL: localApi, SERVER_PUBLIC_API_FALLBACK_URL: 'https://example.com' },
+  ]) {
+    await assert.rejects(environment(env, () => serverFetch('/public/posts/missing')), { status: 404 });
+  }
+  assert.deepEqual(send.mock.calls.map(call => call.arguments[0]), Array(2).fill(`${localApi}/public/posts/missing`));
 });
 
 test('outbound guard rejects public IPs, DNS names and redirect targets before transport', async () => {
@@ -98,8 +133,13 @@ test('fixture authentication, CRUD, contact and views use in-memory explicit tes
   assert.equal(contact.body.success, true);
   assert.ok((await request('GET', '/admin/contacts', null, token)).body.data.some((item) => item.id === contact.body.data.id));
   const before = (await request('GET', '/public/projects/fixture-project-1')).body.data.view_count;
-  await request('POST', '/public/projects/fixture-project-1/view');
+  assert.deepEqual((await request('POST', '/public/projects/fixture-project-1/view')).body.data, { counted: true, view_count: before + 1 });
+  assert.deepEqual((await request('POST', '/public/projects/fixture-project-1/view')).body.data, { counted: false, view_count: before + 1 });
   assert.equal((await request('GET', '/public/projects/fixture-project-1')).body.data.view_count, before + 1);
+  const post = (await request('GET', '/public/posts/fixture-post-1')).body.data;
+  assert.equal(post.reading_time, 3);
+  assert.deepEqual((await request('POST', '/public/posts/fixture-post-1/view')).body.data, { counted: true, view_count: post.view_count + 1 });
+  assert.deepEqual((await request('POST', '/public/posts/fixture-post-1/view')).body.data, { counted: false, view_count: post.view_count + 1 });
   assert.equal((await request('GET', '/public/projects?search=does-not-exist')).body.data.length, 0);
   assert.equal((await request('GET', '/public/projects?limit=2&page=2')).body.data.length, 2);
   assert.equal((await request('GET', '/undefined-fixture')).status, 404);
