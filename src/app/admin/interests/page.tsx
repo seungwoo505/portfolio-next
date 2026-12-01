@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect, useRef, useCallback } from "react";
+import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from '@headlessui/react';
 import { authApi } from "@/lib/api";
 import ConfirmModal from '@/components/ConfirmModal';
 import toast from 'react-hot-toast';
@@ -13,6 +14,7 @@ import { AdminEmptyState, AdminErrorState, AdminListSkeleton } from '../componen
  */
 export default function InterestsPage() {
   const titleInputRef = useRef<HTMLInputElement>(null);
+  const savePending = useRef(false);
   const [interests, setInterests] = useState<AdminInterest[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -33,20 +35,24 @@ export default function InterestsPage() {
    * @description 관심사 목록을 불러옵니다.
    * @returns {Promise<void>}
    */
-  const fetchInterests = useCallback(async () => {
-    try {
+  const fetchInterests = useCallback(async (background = false) => {
+    if (!background) {
       setLoading(true);
       setLoadError(null);
+    }
+    try {
       const response = await authApi.get<AdminInterest[]>('/admin/interests');
       ensureApiSuccess(response, '관심사를 불러오는데 실패했습니다.');
       setInterests(response.data || []);
     } catch (error) {
       const errorMessage = getErrorMessage(error, '관심사를 불러오는데 실패했습니다.');
-      setLoadError(errorMessage);
-      setInterests([]);
+      if (!background) {
+        setLoadError(errorMessage);
+        setInterests([]);
+      }
       toast.error(errorMessage);
     } finally {
-      setLoading(false);
+      if (!background) setLoading(false);
     }
   }, []);
   useEffect(() => {
@@ -93,7 +99,7 @@ export default function InterestsPage() {
    * @description 관심사 모달을 닫고 입력값을 초기화합니다.
    * @returns {void}
    */
-  const closeModal = useCallback(() => {
+  const closeModal = () => {
     setShowModal(false);
     setEditingInterest(null);
     setFormData({
@@ -102,44 +108,22 @@ export default function InterestsPage() {
       category: 'technical',
       display_order: 0
     });
-  }, []);
-  useEffect(() => {
-    if (!showModal) {
-      return;
-    }
-    const focusTimer = window.setTimeout(() => {
-      titleInputRef.current?.focus();
-    }, 0);
-    document.body.style.overflow = 'hidden';
-    return () => {
-      window.clearTimeout(focusTimer);
-      document.body.style.overflow = 'unset';
-    };
-  }, [showModal]);
-  useEffect(() => {
-    if (!showModal) {
-      return;
-    }
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !saving) {
-        closeModal();
-      }
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [showModal, saving, closeModal]);
+  };
+  const requestClose = () => {
+    if (!savePending.current) closeModal();
+  };
   /**
    * @description 관심사를 저장합니다.
    * @returns {Promise<void>}
    */
   const handleSave = async () => {
-    if (saving) return;
+    if (savePending.current) return;
     if (!formData.title.trim()) {
       toast.error('제목을 입력해주세요.');
       return;
     }
+    savePending.current = true;
+    titleInputRef.current?.focus();
     setSaving(true);
     try {
       let response;
@@ -150,11 +134,12 @@ export default function InterestsPage() {
       }
       ensureApiSuccess(response, '관심사 저장에 실패했습니다.');
       toast.success(editingInterest ? '관심사가 수정되었습니다.' : '관심사가 추가되었습니다.');
-      await fetchInterests();
+      await fetchInterests(true);
       closeModal();
     } catch (error) {
       toast.error(getErrorMessage(error, '관심사 저장에 실패했습니다.'));
     } finally {
+      savePending.current = false;
       setSaving(false);
     }
   };
@@ -202,7 +187,7 @@ export default function InterestsPage() {
           <AdminErrorState
             title="관심사를 불러오지 못했습니다"
             description={loadError}
-            onRetry={fetchInterests}
+            onRetry={() => { void fetchInterests(); }}
           />
         </div>
       </div>
@@ -347,25 +332,28 @@ export default function InterestsPage() {
           </div>
         </div>
       </div>
-      {showModal && (
-        <div
-          className="fixed inset-0 bg-black/75 flex items-center justify-center p-4 z-50"
-          onClick={saving ? undefined : closeModal}
+      <Dialog
+        open={showModal}
+        onClose={requestClose}
+        initialFocus={titleInputRef}
+        aria-busy={saving || undefined}
+        onKeyDown={event => {
+          if (event.key === 'Escape' && savePending.current) event.preventDefault();
+        }}
+        className="admin-shell fixed inset-0 flex items-center justify-center p-4 z-50"
+        style={{ background: 'transparent' }}
+      >
+        <DialogBackdrop className="absolute inset-0 bg-black/75" />
+        <DialogPanel
+          className="relative bg-white dark:bg-slate-800 rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-y-auto"
         >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="interest-modal-title"
-            className="bg-white dark:bg-slate-800 rounded-lg p-6 w-full max-w-md"
-            onClick={(e) => e.stopPropagation()}
-          >
               <div className="flex items-center justify-between mb-4">
-                <h3 id="interest-modal-title" className="text-lg font-semibold text-gray-900 dark:text-white">
+                <DialogTitle as="h2" id="interest-modal-title" className="text-lg font-semibold text-gray-900 dark:text-white">
                   {editingInterest ? '관심사 수정' : '관심사 추가'}
-                </h3>
+                </DialogTitle>
                 <button
                   type="button"
-                  onClick={closeModal}
+                  onClick={requestClose}
                   disabled={saving}
                   aria-label="닫기"
                   className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-slate-700 dark:hover:text-gray-300"
@@ -373,7 +361,7 @@ export default function InterestsPage() {
                   <X className="w-5 h-5" />
                 </button>
               </div>
-              <form onSubmit={(e) => { e.preventDefault(); handleSave(); }} className="space-y-5">
+              <form onSubmit={(e) => { e.preventDefault(); void handleSave(); }} className="space-y-5">
                 <div className="space-y-1.5">
                   <label htmlFor="interest-title" className="block text-sm font-medium text-gray-700 dark:text-slate-300">
                     제목 *
@@ -437,7 +425,7 @@ export default function InterestsPage() {
                 <div className="flex justify-end gap-3 pt-2 border-t border-gray-200 dark:border-slate-600">
                   <button
                     type="button"
-                    onClick={closeModal}
+                    onClick={requestClose}
                     disabled={saving}
                     className="px-4 py-2 rounded-lg text-gray-600 dark:text-slate-400 hover:text-gray-800 hover:bg-gray-100 dark:hover:text-slate-200 dark:hover:bg-slate-700 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
                   >
@@ -453,9 +441,8 @@ export default function InterestsPage() {
                   </button>
                 </div>
               </form>
-          </div>
-        </div>
-      )}
+        </DialogPanel>
+      </Dialog>
       <ConfirmModal
         isOpen={deleteModal.isOpen}
         onClose={closeDeleteModal}

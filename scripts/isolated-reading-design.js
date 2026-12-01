@@ -31,8 +31,8 @@ const reportFile = path.join(output, 'reading.json');
 if (fs.existsSync(reportFile)) fs.copyFileSync(reportFile, path.join(output, `reading.previous-${runId}.json`), fs.constants.COPYFILE_EXCL);
 const cases = [false, true].flatMap(mobile => ['light', 'dark'].map(theme => ({ mobile, theme, name: `${mobile ? 'mobile' : 'desktop'}-${theme}` })));
 const modes = [
-  { name: 'projects', list: '프로젝트 목록', search: '프로젝트 검색', sort: '프로젝트 정렬 방식 선택', tags: '기술 스택 필터', all: '[data-all-projects]', body: '.project-block-content', detail: '/projects/fixture-project-1', query: 'ㅍㄹㅈㅌ 1' },
-  { name: 'blog', list: '블로그 목록', search: '블로그 포스트 검색', sort: '블로그 정렬 방식 선택', tags: '블로그 태그 필터', all: '[data-all-posts]', body: '.blog-post-block-content', detail: '/blog/fixture-post-1', query: 'ㄱㅂ ㄱㄹ 1' },
+  { name: 'projects', list: '프로젝트 목록', sort: '프로젝트 정렬 방식 선택', tags: '기술 스택 필터', all: '[data-all-projects]', body: '.project-block-content', detail: '/projects/fixture-project-1', query: 'ㅍㄹㅈㅌ 1' },
+  { name: 'blog', list: '블로그 목록', sort: '블로그 정렬 방식 선택', tags: '블로그 태그 필터', all: '[data-all-posts]', body: '.blog-post-block-content', detail: '/blog/fixture-post-1', query: 'ㄱㅂ ㄱㄹ 1' },
 ];
 const report = { phase, startedAt: new Date().toISOString(), baseUrl, apiUrl, nodeVersion: process.version, fixture: true, artifactDirectory: path.relative(root, artifactDirectory), fixtureRequirement: 'Identical ISOLATED_CONTENT_BENCHMARK=1 synthetic content in both phases; no production-speed claim.', home: null, lists: [], details: [], checks: [], suppressedViewWrites: [], blockedRequests: [], browserErrors: [] };
 let browser;
@@ -202,14 +202,14 @@ async function waitForList(page, mode) {
 }
 
 async function listState(page, mode) {
-  return page.evaluate(({ list, search, sort, tags }) => {
+  return page.evaluate(({ list, sort, tags }) => {
     const section = document.querySelector(`[aria-label="${list}"]`);
     const first = section.querySelector('article');
     const visible = element => Boolean(element && element.getClientRects().length && getComputedStyle(element).visibility !== 'hidden');
     const toggler = document.querySelector('[data-list-filter-toggle]');
     const panel = document.querySelector('[data-list-filter-panel]');
     const rect = first?.getBoundingClientRect();
-    return { titles: [...section.querySelectorAll('article h3')].map(heading => heading.textContent.trim()), countText: section.querySelector('h2')?.textContent.replace(/\s+/g, ' ').trim(), currentPage: section.querySelector('[aria-current="page"]')?.textContent.trim() || '1', search: document.querySelector(`[aria-label="${search}"]`)?.value, sort: document.querySelector(`[aria-label="${sort}"]`)?.value, selectedTags: [...document.querySelectorAll(`[aria-label="${tags}"] button[aria-pressed="true"]`)].map(button => button.textContent.trim()), searchVisible: visible(document.querySelector(`[aria-label="${search}"]`)), sortVisible: visible(document.querySelector(`[aria-label="${sort}"]`)), tagsVisible: visible(document.querySelector(`[aria-label="${tags}"]`)), toggleVisible: visible(toggler), toggleText: toggler?.textContent.replace(/\s+/g, ' ').trim() || null, expanded: toggler?.getAttribute('aria-expanded') ?? toggler?.closest('details')?.open ?? null, panelVisible: visible(panel), firstCardTop: rect?.top ?? null, firstCardDocumentTop: rect ? rect.top + scrollY : null, viewport: { width: innerWidth, height: innerHeight }, horizontalOverflow: document.documentElement.scrollWidth > innerWidth };
+    return { titles: [...section.querySelectorAll('article h3')].map(heading => heading.textContent.trim()), countText: section.querySelector('h2')?.textContent.replace(/\s+/g, ' ').trim(), currentPage: section.querySelector('[aria-current="page"]')?.textContent.trim() || '1', search: document.querySelector('main input[type="search"]')?.value, sort: document.querySelector(`[aria-label="${sort}"]`)?.value, selectedTags: [...document.querySelectorAll(`[aria-label="${tags}"] button[aria-pressed="true"]`)].map(button => button.textContent.trim()), searchVisible: visible(document.querySelector('main input[type="search"]')), sortVisible: visible(document.querySelector(`[aria-label="${sort}"]`)), tagsVisible: visible(document.querySelector(`[aria-label="${tags}"]`)), toggleVisible: visible(toggler), toggleText: toggler?.textContent.replace(/\s+/g, ' ').trim() || null, expanded: toggler?.getAttribute('aria-expanded') ?? toggler?.closest('details')?.open ?? null, panelVisible: visible(panel), firstCardTop: rect?.top ?? null, firstCardDocumentTop: rect ? rect.top + scrollY : null, viewport: { width: innerWidth, height: innerHeight }, horizontalOverflow: document.documentElement.scrollWidth > innerWidth };
   }, mode);
 }
 
@@ -224,7 +224,8 @@ async function exerciseList(options, mode) {
     await navigate(page, record.pathname, options);
     await waitForList(page, mode);
     const list = page.getByRole('region', { name: mode.list, exact: true });
-    const search = page.getByRole('searchbox', { name: mode.search, exact: true });
+    const search = page.locator('main input[type="search"]');
+    const pageControl = number => list.locator(`.pagination-control [aria-label="${number}페이지"], .pagination-control [aria-label="${number} 페이지"]`);
     const sort = page.getByRole('combobox', { name: mode.sort, exact: true });
     const toggle = page.locator('[data-list-filter-toggle]');
     const tagGroup = page.locator(`[aria-label="${mode.tags}"]`);
@@ -243,12 +244,12 @@ async function exerciseList(options, mode) {
       gate(`${options.name} ${mode.name} opened tags`, record.open.tagsVisible);
       record.screenshots.open = await screenshot(page, `${options.name}-${mode.name}-open`);
     } else gate(`${options.name} ${mode.name} full filters visible`, record.initial.sortVisible && record.initial.tagsVisible);
-    await list.getByRole('button', { name: '2페이지', exact: true }).click();
-    await page.waitForFunction(label => document.querySelector(`[aria-label="${label}"] [aria-label="2페이지"]`)?.getAttribute('aria-current') === 'page', mode.list);
+    await pageControl(2).click();
+    await page.waitForFunction(label => document.querySelector(`[aria-label="${label}"] .pagination-control [aria-current="page"]`)?.textContent.trim() === '2', mode.list);
     record.states.page2 = functionalState(await listState(page, mode));
     gate(`${options.name} ${mode.name} pagination changes cards`, JSON.stringify(record.states.page2.titles) !== JSON.stringify(record.states.initial.titles));
     await search.fill(mode.query);
-    await page.waitForFunction(label => document.querySelector(`[aria-label="${label}"]`)?.value === document.activeElement?.value, mode.search);
+    await page.waitForFunction(() => document.querySelector('main input[type="search"]') === document.activeElement);
     record.states.initialSearch = functionalState(await listState(page, mode));
     gate(`${options.name} ${mode.name} initials search and page reset`, record.states.initialSearch.titles.length === 6 && record.states.initialSearch.currentPage === '1' && record.states.initialSearch.titles.every(title => /1(?:[0-4])?$/.test(title)));
     await search.fill('절대없는검증검색어');
@@ -265,10 +266,10 @@ async function exerciseList(options, mode) {
     await sort.selectOption('view_count');
     record.states.sorted = functionalState(await listState(page, mode));
     gate(`${options.name} ${mode.name} view-count sort applies`, record.states.sorted.sort === 'view_count' && /13$/.test(record.states.sorted.titles[0]));
-    await list.getByRole('button', { name: '2페이지', exact: true }).click();
+    await pageControl(2).click();
     record.states.filteredPage2 = functionalState(await listState(page, mode));
     gate(`${options.name} ${mode.name} filtered pagination`, record.states.filteredPage2.currentPage === '2' && record.states.filteredPage2.titles.length === 1);
-    await list.getByRole('button', { name: '1페이지', exact: true }).click();
+    await pageControl(1).click();
     if (phase === 'after' && options.mobile) {
       await toggle.click();
       await sort.waitFor({ state: 'hidden' });

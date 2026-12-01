@@ -45,7 +45,7 @@ function environment(t) {
     ...events(), location: { origin: 'http://127.0.0.1:4318', pathname: '/projects', href: 'http://127.0.0.1:4318/projects' },
     innerWidth: 1280, innerHeight: 800,
     matchMedia() { return { ...events(), matches: false }; },
-    getComputedStyle(element) { return { borderRadius: '0px', backgroundColor: 'white', objectFit: 'cover', objectPosition: 'center', scale: element.computedScale || '1' }; },
+    getComputedStyle(element) { return { borderRadius: '0px', backgroundColor: 'white', objectFit: 'cover', scale: element.computedScale || '1', opacity: element.style.opacity || '1' }; },
     setTimeout(callback, delay) { const id = ++nextId; timers.set(id, { callback, delay }); return id; },
     clearTimeout(id) { timers.delete(id); },
     requestAnimationFrame(callback) { const id = ++nextId; frames.set(id, callback); return id; },
@@ -53,7 +53,7 @@ function environment(t) {
   };
   global.window = view;
   function image(key, role = 'list', scale = '1') {
-    const content = Object.assign(new ElementMock(), { complete: true, naturalWidth: 400, currentSrc: 'http://127.0.0.1:4318/test.jpg', computedScale: scale });
+    const content = Object.assign(new ElementMock(), { complete: true, naturalWidth: 400, naturalHeight: 225, currentSrc: 'http://127.0.0.1:4318/test.jpg', computedScale: scale });
     const element = Object.assign(new ElementMock(), {
       dataset: { projectImage: key, projectImageRole: role },
       getBoundingClientRect() { return { left: 40, top: 100, width: 400, height: 250, bottom: 350, right: 440 }; },
@@ -123,10 +123,12 @@ test('진행 중인 이미지 연결을 취소하거나 언마운트하면 대�
     env.mutate();
     env.flushFrames();
     assert.equal(target.style.opacity, '0');
+    assert.deepEqual(target.animation.keyframes.at(-1), { opacity: '.7' });
     return target;
   }
   const first = begin();
   env.view.emit('resize');
+  assert.equal(first.animation.cancelCount, 1);
   assert.equal(first.style.opacity, '.7');
   assert.equal(env.overlays.length, 0);
   const second = begin();
@@ -173,12 +175,19 @@ test('확대된 카드 이미지는 현재 크롭에서 시작해 상세 크롭�
   const env = environment(t);
   env.setImages([env.image('a', 'list', '1.015')]);
   env.click(env.link('a'));
-  const clone = env.overlays[0].children[0];
+  const overlay = env.overlays[0];
+  const clone = overlay.children[0];
   assert.equal(clone.style.scale, '1.015', 'hover 확대 상태가 첫 프레임에서 축소되면 안 된다');
+  const aspectRatio = Number.parseFloat(clone.style.width) / Number.parseFloat(clone.style.height);
+  assert.ok(Math.abs(aspectRatio - 16 / 9) < 1e-6, '클론은 카드 프레임보다 넓은 원본 사진을 유지한다');
   const target = env.image('a', 'detail', '1');
+  target.getBoundingClientRect = () => ({ left: 80, top: 120, width: 800, height: 450, bottom: 570, right: 880 });
   env.setImages([target]); env.navigate('/projects/a'); env.mutate(); env.flushFrames();
-  assert.deepEqual(clone.animation.keyframes, [{ scale: '1.015' }, { scale: '1' }]);
+  assert.deepEqual(clone.animation.keyframes[0], { scale: '1.015', transform: 'scale(1, 1)' });
+  assert.deepEqual(clone.animation.keyframes.at(-1), { scale: '1', transform: 'scale(0.9, 1)' });
   assert.equal(clone.animation.options.duration, 380);
+  assert.equal(overlay.style.transformOrigin, 'top left');
+  assert.deepEqual(overlay.animation.keyframes.at(-1), { transform: 'translate(40px, 20px) scale(2, 1.8)', opacity: 0 });
   env.view.emit('resize');
   assert.equal(clone.animation.cancelCount, 1);
   assert.equal(target.style.opacity, '');

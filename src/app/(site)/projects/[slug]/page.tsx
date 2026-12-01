@@ -4,6 +4,7 @@ import { cache } from "react";
 import ProjectDetailClient from "./ProjectDetailClient";
 import { generateMetadata as createMetadata } from "@/lib/seo";
 import { serverFetch, ServerFetchError } from "@/lib/server-fetch";
+import { renderServerRichText } from "@/lib/server-rich-text";
 import { normalizeImageUrl } from "@/utils/image-url";
 import type { Project } from "@/types";
 
@@ -179,7 +180,13 @@ export default async function ProjectDetailPage({
           __html: toJsonLd(createProjectStructuredData(project, slug)),
         }}
       />
-      <ProjectDetailClient slug={slug} initialProject={project} />
+      <ProjectDetailClient
+        key={slug}
+        slug={slug}
+        initialProject={{ ...project, content_html: undefined, content_json: undefined, content: undefined }}
+        initialContentHtml={renderServerRichText(project)}
+        hasInitialContent={Boolean(project.content_html?.trim() || project.content?.trim())}
+      />
     </>
   );
 }

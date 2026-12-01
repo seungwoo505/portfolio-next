@@ -16,6 +16,7 @@ type AdminStateProps = {
   action?: AdminStateAction;
   compact?: boolean;
   embedded?: boolean;
+  heading?: "h2" | "h3";
 };
 
 type AdminListSkeletonProps = {
@@ -56,6 +57,7 @@ export function AdminEmptyState({
   action,
   compact = false,
   embedded = false,
+  heading: Heading = "h3",
 }: AdminStateProps) {
   return (
     <div
@@ -68,9 +70,9 @@ export function AdminEmptyState({
       <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300">
         <Icon className="h-6 w-6" />
       </div>
-      <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+      <Heading className="text-base font-semibold text-slate-900 dark:text-white">
         {title}
-      </h3>
+      </Heading>
       {description && (
         <p className="mt-2 max-w-md text-sm leading-6 text-slate-500 dark:text-slate-400">
           {description}
@@ -104,12 +106,14 @@ export function AdminErrorState({
   onRetry,
   compact = false,
   embedded = false,
+  heading,
 }: {
   title?: string;
   description?: string;
   onRetry?: () => void;
   compact?: boolean;
   embedded?: boolean;
+  heading?: AdminStateProps["heading"];
 }) {
   return (
     <AdminEmptyState
@@ -118,6 +122,7 @@ export function AdminErrorState({
       icon={AlertTriangle}
       compact={compact}
       embedded={embedded}
+      heading={heading}
       action={onRetry ? { label: "다시 시도", onClick: onRetry, icon: RefreshCw } : undefined}
     />
   );

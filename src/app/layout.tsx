@@ -1,51 +1,42 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import ErrorBoundary from '@/components/ErrorBoundary';
+import { ThemeSync } from '@/components/SiteTheme';
 import { Toaster } from 'react-hot-toast';
+
 const themeInitializer = `(function() {
-  const storageKey = 'theme';
-  const classNameDark = 'dark';
+  let saved;
+  try {
+    const storage = window.localStorage;
+    saved = storage.getItem('theme-preference');
+    const legacy = storage.getItem('theme');
+    if (legacy !== null) {
+      // The old initializer saved the system theme. Only manual toggles also set a cookie.
+      if (saved === null && (legacy === 'light' || legacy === 'dark') &&
+          document.cookie.split(';').some(cookie => cookie.trim() === 'theme=' + legacy)) {
+        saved = legacy;
+        storage.setItem('theme-preference', saved);
+      }
+      storage.removeItem('theme');
+    }
+  } catch {}
+  const preference = saved === 'dark' || saved === 'light' ? saved : null;
   const root = document.documentElement;
-  const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-  /**
-   * @description 테마를 적용합니다.
-    * @param {*} mode 입력값
-   * @returns {any} 처리 결과
-   */
-  function applyTheme(mode) {
-    const isDark = mode === 'dark';
-    root.classList.remove(classNameDark);
-    if (isDark) {
-      root.classList.add(classNameDark);
-    }
-    root.setAttribute('data-theme', isDark ? 'dark' : 'light');
-
-
-    root.style.colorScheme = isDark ? 'dark' : 'light';
-
-
-  }
-  /**
-   * @description 저장된 테마 값을 가져옵니다.
-   * @returns {any} 처리 결과
-   */
-  function getStoredTheme() {
-    try {
-      return window.localStorage.getItem(storageKey);
-    } catch {
-      return null;
-    }
-  }
-  const savedTheme = getStoredTheme();
-  const initialMode = savedTheme ? savedTheme : (prefersDark ? 'dark' : 'light');
-  applyTheme(initialMode);
-  if (!savedTheme) {
-    try {
-      window.localStorage.setItem(storageKey, initialMode);
-    } catch {
-    }
+  const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const theme = preference ?? (systemDark ? 'dark' : 'light');
+  root.classList.toggle('dark', theme === 'dark');
+  root.setAttribute('data-theme', theme);
+  if (preference) {
+    root.setAttribute('data-theme-preference', preference);
+    const meta = document.querySelector('meta[name="color-scheme"]');
+    if (meta) meta.content = preference;
   }
 })();`;
+
+export const viewport: Viewport = {
+  colorScheme: 'light dark',
+};
+
 export const metadata: Metadata = {
   metadataBase: new URL("https://seungwoo.i234.me"),
   title: "승우의 포트폴리오 | 프론트엔드 개발자",
@@ -123,6 +114,7 @@ export default function RootLayout({
       <body
         className="antialiased"
       >
+        <ThemeSync />
         <ErrorBoundary>
           {children}
           <Toaster

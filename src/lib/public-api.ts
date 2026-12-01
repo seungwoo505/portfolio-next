@@ -107,7 +107,7 @@ export const projectApi = {
 
 export const contactApi = {
   sendMessage: (message: ContactMessage) =>
-    api.post<{ id: string }>("/contact", message),
+    api.post<{ id: number }>("/contact", message),
 };
 
 export const personalApi = {

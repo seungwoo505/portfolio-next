@@ -1,6 +1,6 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import Header from "@/components/Header";
-import Footer from "@/components/Footer";
+import Footer, { SiteFooter } from "@/components/Footer";
 import { ProjectTransitions } from '@/components/site/ProjectTransitions';
 import { SiteMotion } from "@/components/site/SiteMotion";
 
@@ -14,7 +14,7 @@ export default function SiteLayout({ children }: SiteLayoutProps) {
       <a href="#main-content" className="skip-link">본문으로 바로가기</a>
       <Header />
       <main id="main-content" tabIndex={-1}><SiteMotion><ProjectTransitions>{children}</ProjectTransitions></SiteMotion></main>
-      <Footer />
+      <Suspense fallback={<SiteFooter />}><Footer /></Suspense>
     </div>
   );
 }

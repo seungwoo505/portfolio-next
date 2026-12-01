@@ -25,14 +25,16 @@ for (const field of ['blogPosts', 'projects', 'skills']) test(`홈은 서버 ${f
   assert.match(html, /<h1>서버에서 준비한 첫 화면<\/h1>/);
   assert.doesNotMatch(html, /role="status"/);
 });
-test('홈은 초기 데이터가 없을 때 기존 로딩 화면과 오류 우선순위를 유지한다', () => {
-  assert.match(renderToStaticMarkup(React.createElement(home(), {})), /role="status"/);
+test('홈은 초기 데이터가 없을 때도 서버에서 기본 소개를 먼저 표시한다', () => {
+  const html = renderToStaticMarkup(React.createElement(home(), {}));
+  assert.match(html, /<h1>서버에서 준비한 첫 화면<\/h1>/);
+  assert.match(html, /role="status"/);
   assert.match(renderToStaticMarkup(React.createElement(home(), { error: '실패' })), /role="alert"/);
 });
 
 async function blog(t) {
   const harness = createHarness(), posts = deferred(), tags = deferred();
-  const Page = loadWithMocks(source('app/(site)/blog/page.tsx'), {
+  const Page = loadWithMocks(source('app/(site)/blog/BlogListClient.tsx'), {
     react: harness.react, 'next/link': 'a', 'react-hot-toast': () => {},
     '@/components/ScrollProgress': nullView, '@/components/site/AnimatedList': { AnimatedList: 'div' }, '@/components/Pagination': nullView,
     '@/lib/api': { api: { get: async () => ({ success: true, data: {} }) }, blogApi: { getAllPosts: () => posts.promise, getTags: () => tags.promise } },
@@ -60,7 +62,7 @@ test('블로그 태그 실패는 성공한 글과 검색을 숨기지 않는다'
   env.tags.reject(new Error('격리 태그 실패')); await env.harness.flush();
   assert.equal(env.cards().length, 1);
   assert.equal(nodes(env.harness.tree(), node => node.props?.role === 'alert').length, 0);
-  const input = nodes(env.harness.tree(), node => node.props?.['aria-label'] === '블로그 포스트 검색')[0];
+  const input = nodes(env.harness.tree(), node => node.type === 'input' && node.props.type === 'search')[0];
   input.props.onChange({ target: { value: 'ㄹㅋ' } }); await env.harness.flush();
   assert.equal(env.cards().length, 1);
 });
@@ -71,17 +73,23 @@ test('블로그 글 실패는 태그가 대기 중이어도 즉시 오류를 표
   env.tags.resolve({ success: true, data: [tag] }); await env.harness.flush();
 });
 
-test('푸터는 설정과 프로필을 동시에 요청하고 기존 설정 우선 병합을 유지한다', async t => {
-  const harness = createHarness(), settings = deferred(), profile = deferred(), calls = [];
+test('푸터는 설정과 프로필을 동시에 요청하고 설정 우선 병합을 서버 HTML에 표시한다', async () => {
+  const settings = deferred(), profile = deferred(), calls = [];
+  const data = require('../src/lib/public-site-data.ts');
   const Footer = loadWithMocks(source('components/Footer.tsx'), {
-    react: harness.react, 'next/link': 'a',
-    '@/lib/api': { api: { get: () => { calls.push('settings'); return settings.promise; } }, personalApi: { getPersonalInfo: () => { calls.push('profile'); return profile.promise; } } },
+    'next/link': 'a',
+    '@/lib/public-site-data': {
+      ...data,
+      getPublicSettings: () => { calls.push('settings'); return settings.promise; },
+      getPublicProfile: () => { calls.push('profile'); return profile.promise; },
+    },
   }).default;
-  harness.mount(Footer); await harness.flush(); t.after(() => harness.cleanup());
+  const rendered = Footer();
   assert.deepEqual(calls, ['settings', 'profile']);
-  profile.resolve({ success: true, data: { bio: '프로필 소개', email: 'profile@example.invalid' } });
-  settings.resolve({ success: true, data: { personal_bio: '설정 소개', personal_email: 'settings@example.invalid' } });
-  await harness.flush();
-  assert.ok(nodes(harness.tree(), node => node.type === 'a' && node.props.href === 'mailto:settings@example.invalid').length);
-  assert.ok(nodes(harness.tree(), node => node.type === 'p' && node.props.children === '설정 소개').length);
+  profile.resolve({ success: true, data: { bio: '프로필 소개', email: 'profile@example.invalid', github_url: 'https://example.invalid/profile' } });
+  settings.resolve({ success: true, data: { personal_bio: '설정 소개', personal_email: 'settings@example.invalid', personal_github_url: '' } });
+  const html = renderToStaticMarkup(await rendered);
+  assert.match(html, /href="mailto:settings@example\.invalid"/);
+  assert.match(html, /설정 소개/);
+  assert.match(html, /example\.invalid\/profile/);
 });

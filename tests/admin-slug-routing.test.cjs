@@ -39,18 +39,28 @@ const item = { id: '1', slug: special, title: '로컬 항목', description: '설
 for (const kind of ['blog', 'projects']) {
   test(`${kind} 편집 GET과 PUT은 검색 파라미터의 원본 slug를 보존한다`, async t => {
     const requests = [];
-    const { harness, mocks } = setup(t, { get: async endpoint => { requests.push(endpoint); return { success: true, data: item }; }, put: async endpoint => { requests.push(endpoint); return { success: true }; } });
+    const payloads = [];
+    const { harness, mocks } = setup(t, { get: async endpoint => { requests.push(endpoint); return { success: true, data: item }; }, put: async (endpoint, payload) => { requests.push(endpoint); payloads.push(payload); return { success: true }; } });
     const noop = () => null;
     const Page = loadWithMocks(source(`app/admin/${kind}/edit/page.tsx`), {
       ...mocks, '../components/BlogPostForm': noop, '../components/ProjectAdminForm': noop,
-      '../components/blogPostFormUtils': { fetchBlogTagOptions: async () => [], normalizeBlogTagOption: tag => tag },
-      '../components/projectFormUtils': { fetchProjectTagOptions: async () => [], normalizeProjectTagOption: tag => tag },
+      '../components/blogPostFormUtils': { fetchBlogTagOptions: async () => [], normalizeBlogTagOption: tag => tag,
+        generateBlogSlug: loadWithMocks(source('app/admin/blog/components/blogPostFormUtils.ts'), mocks).generateBlogSlug },
+      '../components/projectFormUtils': { fetchProjectTagOptions: async () => [], normalizeProjectTagOption: tag => tag,
+        generateProjectSlug: loadWithMocks(source('app/admin/projects/components/projectFormUtils.ts'), mocks).generateProjectSlug },
     }).default;
     const inner = nodes(Page(), node => node.type?.name === (kind === 'blog' ? 'EditBlogPostContent' : 'EditProjectContent'))[0];
     harness.mount(inner.type); await harness.flush();
+    harness.tree().props.onTitleChange('Corrected title'); await harness.flush();
+    assert.equal(harness.tree().props.formData.slug, special);
     await harness.tree().props.onSubmit(true); await harness.flush();
-    assert.equal(requests.length, 2);
-    assert.deepEqual(requests, Array(2).fill(`/admin/${kind === 'blog' ? 'blog/posts' : 'projects'}/slug/${encodeURIComponent(special)}`));
+    assert.equal(payloads[0].title, 'Corrected title');
+    assert.equal(Object.hasOwn(payloads[0], 'slug'), false);
+    harness.tree().props.setFormData(previous => ({ ...previous, slug: 'new-slug' })); await harness.flush();
+    harness.tree().props.onTitleChange('Second correction'); await harness.flush();
+    await harness.tree().props.onSubmit(true); await harness.flush();
+    assert.equal(payloads[1].slug, 'new-slug');
+    assert.deepEqual(requests, Array(3).fill(`/admin/${kind === 'blog' ? 'blog/posts' : 'projects'}/slug/${encodeURIComponent(special)}`));
   });
   test(`${kind} 목록의 수정 링크·공개·추천·삭제가 모두 같은 특수문자 slug를 가리킨다`, async t => {
     const requests = [];

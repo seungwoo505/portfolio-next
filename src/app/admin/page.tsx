@@ -79,6 +79,7 @@ export default function AdminDashboard() {
             <AdminErrorState
               embedded
               compact
+              heading="h2"
               title="대시보드 통계를 불러오지 못했습니다"
               description={statsError}
               onRetry={fetchStats}
@@ -146,7 +147,7 @@ export default function AdminDashboard() {
                 <FileText className="w-5 h-5 sm:w-6 sm:h-6 text-blue-600 dark:text-blue-400" />
               </div>
               <div className="min-w-0 flex-1">
-                <h3 className="text-base sm:text-lg font-semibold text-slate-900 dark:text-white">블로그 관리</h3>
+                <h2 className="text-base sm:text-lg font-semibold text-slate-900 dark:text-white">블로그 관리</h2>
                 <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">포스트 작성 및 관리</p>
               </div>
             </div>
@@ -157,7 +158,7 @@ export default function AdminDashboard() {
                 <FolderOpen className="w-6 h-6 text-green-600 dark:text-green-400" />
               </div>
               <div>
-                <h3 className="font-semibold text-slate-900 dark:text-white">프로젝트 관리</h3>
+                <h2 className="font-semibold text-slate-900 dark:text-white">프로젝트 관리</h2>
                 <p className="text-sm text-slate-600 dark:text-slate-400">프로젝트 추가 및 수정</p>
               </div>
             </div>
@@ -168,7 +169,7 @@ export default function AdminDashboard() {
                 <Mail className="w-6 h-6 text-yellow-600 dark:text-yellow-400" />
               </div>
               <div>
-                <h3 className="font-semibold text-slate-900 dark:text-white">연락처 관리</h3>
+                <h2 className="font-semibold text-slate-900 dark:text-white">연락처 관리</h2>
                 <p className="text-sm text-slate-600 dark:text-slate-400">수신된 메시지 확인</p>
               </div>
             </div>
@@ -179,7 +180,7 @@ export default function AdminDashboard() {
                 <Tag className="w-6 h-6 text-orange-600 dark:text-orange-400" />
               </div>
               <div>
-                <h3 className="font-semibold text-slate-900 dark:text-white">태그 & 기술스택</h3>
+                <h2 className="font-semibold text-slate-900 dark:text-white">태그 & 기술스택</h2>
                 <p className="text-sm text-slate-600 dark:text-slate-400">태그 및 기술스택 관리</p>
               </div>
             </div>
@@ -191,7 +192,7 @@ export default function AdminDashboard() {
                   <Shield className="w-6 h-6 text-purple-600 dark:text-purple-400" />
                 </div>
                 <div>
-                  <h3 className="font-semibold text-slate-900 dark:text-white">사용자 관리</h3>
+                  <h2 className="font-semibold text-slate-900 dark:text-white">사용자 관리</h2>
                   <p className="text-sm text-slate-600 dark:text-slate-400">관리자 계정 관리</p>
                 </div>
               </div>
@@ -201,7 +202,7 @@ export default function AdminDashboard() {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div className="bg-white dark:bg-slate-800 rounded-lg shadow-sm border border-slate-200 dark:border-slate-700 p-6">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold text-slate-900 dark:text-white">최근 연락 메시지</h3>
+              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">최근 연락 메시지</h2>
               <Link href="/admin/contacts" prefetch={false} className="text-sm text-blue-600 dark:text-blue-400 hover:underline">
                 전체 보기
               </Link>
@@ -236,7 +237,7 @@ export default function AdminDashboard() {
           </div>
           <div className="bg-white dark:bg-slate-800 rounded-lg shadow-sm border border-slate-200 dark:border-slate-700 p-6">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold text-slate-900 dark:text-white">최근 블로그 포스트</h3>
+              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">최근 블로그 포스트</h2>
               <Link href="/admin/blog" prefetch={false} className="text-sm text-blue-600 dark:text-blue-400 hover:underline">
                 전체 보기
               </Link>

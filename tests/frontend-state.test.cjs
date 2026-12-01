@@ -87,7 +87,7 @@ for (const skills of [['React'], [{ id: 'react', name: 'React' }]]) {
       projectApi: { getAllProjects: async () => ({ success: true, data: [project({ skills })] }) },
       api: { get: async () => ({ success: true, data: [] }) },
     } });
-    harness.mount(loadWithMocks(source('app/(site)/projects/page.tsx'), mocks).default);
+    harness.mount(loadWithMocks(source('app/(site)/projects/ProjectsListClient.tsx'), mocks).default);
     await harness.flush();
     const card = nodes(harness.tree(), node => node.type === 'article')[0];
     assert.match(textContent(card), /React/);
@@ -153,10 +153,13 @@ test('숙련도 0의 제출 payload는 기본값 50으로 대체되지 않는다
   let saved;
   const { harness, mocks } = setup(t);
   harness.mount(loadWithMocks(source('app/admin/skills/components/SkillModal.tsx'), mocks).default, {
-    isOpen: true, onClose() {}, categories: [],
-    skill: { name: 'React', proficiency_level: 0, is_featured: false },
+    isOpen: true, onClose() {}, categories: [{ id: 'frontend', name: '프론트엔드' }],
     onSave: async data => { saved = data; return { success: true }; },
   });
+  await harness.flush();
+  for (const [id, value] of [['skill-name', 'React'], ['skill-category', 'frontend'], ['skill-proficiency', '0']]) {
+    nodes(harness.tree(), node => node.props?.id === id)[0].props.onChange({ target: { value } });
+  }
   await harness.flush();
   await nodes(harness.tree(), node => node.type === 'form')[0].props.onSubmit({ preventDefault() {} });
   assert.equal(saved.proficiency_level, 0);

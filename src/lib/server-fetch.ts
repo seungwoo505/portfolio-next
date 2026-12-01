@@ -201,6 +201,10 @@ export async function serverFetch<T>(
   }
 ): Promise<ApiResponse<T>> {
   const baseUrls = getServerFetchBaseUrls(path, options?.init);
+  const needsFreshPublicData = /^\/?public\/(?:posts|projects|settings)(?:[/?]|$)/.test(path);
+  const revalidate = needsFreshPublicData
+    ? 0
+    : options?.revalidateSeconds ?? DEFAULT_REVALIDATE_SECONDS;
   let lastError: unknown = null;
   let nonNotFoundError: unknown = null;
 
@@ -213,10 +217,8 @@ export async function serverFetch<T>(
 
     try {
       const response = await fetch(url, {
-        cache: "force-cache",
-        next: {
-          revalidate: options?.revalidateSeconds ?? DEFAULT_REVALIDATE_SECONDS,
-        },
+        cache: revalidate === 0 ? "no-store" : "force-cache",
+        next: revalidate === 0 ? undefined : { revalidate },
         headers: {
           Accept: "application/json",
         },

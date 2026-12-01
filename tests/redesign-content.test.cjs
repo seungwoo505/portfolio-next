@@ -7,7 +7,12 @@ for (const section of ['projects', 'blog']) {
   test(`${section}: 검색 결과가 한 페이지를 넘으면 페이지 이동과 즉시 공개를 유지한다`, async t => {
     const harness = createHarness();
     const previousWindow = global.window;
-    global.window = { setInterval: () => 1, clearInterval() {}, scrollTo() {} };
+    global.window = {
+      setInterval: () => 1, clearInterval() {}, scrollTo() {},
+      location: new URL(`/${section}`, 'http://127.0.0.1'),
+      history: { pushState() {}, replaceState() {} },
+      addEventListener() {}, removeEventListener() {},
+    };
     t.after(() => { harness.cleanup(); global.window = previousWindow; });
     const items = Array.from({ length: 8 }, (_, index) => ({
       id: String(index), slug: `local-${index}`, title: `로컬 검증 ${index}`,
@@ -19,7 +24,8 @@ for (const section of ['projects', 'blog']) {
     function Pagination() { return null; }
     const passthrough = () => null;
     const toast = Object.assign(() => {}, { error() {} });
-    const page = loadWithMocks(path.resolve(__dirname, `../src/app/(site)/${section}/page.tsx`), {
+    const client = section === 'blog' ? 'BlogListClient' : 'ProjectsListClient';
+    const page = loadWithMocks(path.resolve(__dirname, `../src/app/(site)/${section}/${client}.tsx`), {
       react: harness.react, 'react-hot-toast': toast, 'next/link': passthrough,
       '@/components/Pagination': Pagination,
       '@/components/ScrollProgress': passthrough,
@@ -65,7 +71,7 @@ for (const [settings, visible] of [
   global.window = { setInterval: () => 1, clearInterval() {}, scrollTo() {} };
   t.after(() => { harness.cleanup(); global.window = previousWindow; });
   const passthrough = () => null;
-  const page = loadWithMocks(path.resolve(__dirname, '../src/app/(site)/blog/page.tsx'), {
+  const page = loadWithMocks(path.resolve(__dirname, '../src/app/(site)/blog/BlogListClient.tsx'), {
     react: harness.react, 'react-hot-toast': { error() {} }, 'next/link': passthrough,
     '@/components/Pagination': passthrough, '@/components/ScrollProgress': passthrough,
     '@/lib/api': {

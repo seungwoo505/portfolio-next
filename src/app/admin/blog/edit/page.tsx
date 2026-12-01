@@ -15,7 +15,6 @@ import {
   fetchBlogTagOptions,
   generateBlogAIKeywords,
   generateBlogAISummary,
-  generateBlogSlug,
   normalizeBlogTagOption,
   uploadBlogImage,
 } from "../components/blogPostFormUtils";
@@ -49,6 +48,7 @@ function EditBlogPostContent() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const originalSlug = useRef("");
   const originalPublication = useRef<{ isPublished: boolean; publishedAt: string | null }>({ isPublished: false, publishedAt: null });
 
   useEffect(() => {
@@ -100,6 +100,7 @@ function EditBlogPostContent() {
       };
 
       originalPublication.current = { isPublished: post.is_published, publishedAt: post.published_at ?? null };
+      originalSlug.current = post.slug || "";
       setFormData({
         title: post.title || "",
         content: post.content || "",
@@ -107,7 +108,7 @@ function EditBlogPostContent() {
         content_html: post.content_html || "",
         content_text: post.content_text || "",
         excerpt: post.excerpt || "",
-        slug: post.slug || "",
+        slug: originalSlug.current,
         meta_description: post.meta_description || "",
         meta_keywords: post.meta_keywords || "",
         featured_image: post.featured_image || "",
@@ -167,11 +168,7 @@ function EditBlogPostContent() {
   }, [showTagDropdown]);
 
   const handleTitleChange = (title: string) => {
-    setFormData((prev) => ({
-      ...prev,
-      title,
-      slug: generateBlogSlug(title),
-    }));
+    setFormData((prev) => ({ ...prev, title }));
   };
 
   const handleContentChange = (content: string, blockValue?: BlockEditorValue) => {
@@ -209,7 +206,7 @@ function EditBlogPostContent() {
     try {
       const postData = {
         title: formData.title || "",
-        slug: formData.slug || "",
+        ...(formData.slug !== originalSlug.current && { slug: formData.slug }),
         content: formData.content || "",
         content_json: formData.content_json || null,
         content_html: formData.content_html || "",

@@ -24,6 +24,7 @@ test('모바일 필터는 기본 접힘이며 검색과 선택 상태는 유지�
   assert.equal(nodes(env.harness.tree(), n => n.type === 'input' && n.props.type === 'search').length, 1);
   assert.match(textContent(env.harness.tree()), /제목순/);
   assert.match(textContent(env.harness.tree()), /2개/);
+  assert.equal(nodes(env.harness.tree(), n => n.props?.['aria-live'] === 'polite').length, 0);
 });
 test('모바일 필터 열기와 Escape는 닫힌 컨트롤 제외 및 토글 포커스를 복원한다', async t => {
   const env = await setup(t);

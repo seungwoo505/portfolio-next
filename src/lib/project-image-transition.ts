@@ -1,4 +1,8 @@
-const EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
+const TRANSITION_TIMING: KeyframeAnimationOptions = {
+  duration: 380,
+  easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+  fill: 'both',
+};
 
 /** This only adds a visual layer. The anchor and Next router still own navigation. */
 export function canAnimateProjectLink(event: MouseEvent, anchor: HTMLAnchorElement, origin: string): boolean {
@@ -11,12 +15,15 @@ export function canAnimateProjectLink(event: MouseEvent, anchor: HTMLAnchorEleme
 }
 
 type ImageRole = 'list' | 'detail';
+type Size = Pick<DOMRect, 'width' | 'height'>;
 type PendingImage = {
   key: string;
   role: ImageRole;
   overlay: HTMLDivElement;
   image: HTMLImageElement;
+  imageSize: Size;
   imageAnimation?: Animation;
+  targetAnimation?: Animation;
   source: DOMRect;
   startedAt: number;
   sourcePath: string;
@@ -26,6 +33,15 @@ type PendingImage = {
   animation?: Animation;
   preparing: boolean;
 };
+
+function coverScale(frame: Size, image: Size) {
+  return Math.max(frame.width / image.width, frame.height / image.height);
+}
+
+function photoTransform(source: Size, frame: Size, image: Size) {
+  const scale = coverScale(frame, image);
+  return `scale(${scale * source.width / frame.width}, ${scale * source.height / frame.height})`;
+}
 
 export function startProjectImageTransitions(root: HTMLElement): () => void {
   if (typeof window === 'undefined' || typeof Element === 'undefined' || !Element.prototype.animate || !window.matchMedia || typeof MutationObserver === 'undefined') return () => {};
@@ -42,6 +58,7 @@ export function startProjectImageTransitions(root: HTMLElement): () => void {
     window.clearTimeout(current.timer);
     current.frames.forEach(frame => window.cancelAnimationFrame(frame));
     current.imageAnimation?.cancel();
+    current.targetAnimation?.cancel();
     current.animation?.cancel();
     current.restore();
     current.overlay.remove();
@@ -49,7 +66,7 @@ export function startProjectImageTransitions(root: HTMLElement): () => void {
 
   function imageAt(container: HTMLElement): HTMLImageElement | null {
     const image = container.querySelector('img');
-    return image?.complete && image.naturalWidth > 0 && (image.currentSrc || image.src) ? image : null;
+    return image?.complete && image.naturalWidth > 0 && image.naturalHeight > 0 && (image.currentSrc || image.src) ? image : null;
   }
 
   function visible(container: HTMLElement) {
@@ -83,18 +100,35 @@ export function startProjectImageTransitions(root: HTMLElement): () => void {
         const rect = target.getBoundingClientRect();
         const targetImage = imageAt(target);
         if (!targetImage) { reset(); return; }
+        const scaleX = rect.width / current.source.width;
+        const scaleY = rect.height / current.source.height;
+        const middleFrame = { width: (current.source.width + rect.width) / 2, height: (current.source.height + rect.height) / 2 };
         const destinationScale = window.getComputedStyle(targetImage).scale;
+        // Compensate for the frame's axis scaling, keeping the photo centered and covered.
         current.imageAnimation = current.image.animate([
-          { scale: current.image.style.scale },
-          { scale: destinationScale && destinationScale !== 'none' ? destinationScale : '1' },
-        ], { duration: 380, easing: EASING, fill: 'forwards' });
+          { scale: current.image.style.scale, transform: 'scale(1, 1)' },
+          { transform: photoTransform(current.source, middleFrame, current.imageSize), offset: 0.5 },
+          {
+            scale: destinationScale && destinationScale !== 'none' ? destinationScale : '1',
+            transform: photoTransform(current.source, rect, current.imageSize),
+          },
+        ], TRANSITION_TIMING);
         const previousOpacity = target.style.opacity;
+        const targetOpacity = window.getComputedStyle(target).opacity;
         current.restore = () => { target.style.opacity = previousOpacity; };
         target.style.opacity = '0';
+        // Reveal the final crop and corners under the overlay before removing it.
+        current.targetAnimation = target.animate([
+          { opacity: 0 },
+          { opacity: 0, offset: 0.88 },
+          { opacity: targetOpacity, offset: 0.96 },
+          { opacity: targetOpacity },
+        ], TRANSITION_TIMING);
         current.animation = current.overlay.animate([
-          { left: `${current.source.left}px`, top: `${current.source.top}px`, width: `${current.source.width}px`, height: `${current.source.height}px`, borderRadius: current.overlay.style.borderRadius },
-          { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px`, borderRadius: window.getComputedStyle(target).borderRadius },
-        ], { duration: 380, easing: EASING, fill: 'forwards' });
+          { transform: 'translate(0px, 0px) scale(1, 1)', opacity: 1 },
+          { opacity: 1, offset: 0.96 },
+          { transform: `translate(${rect.left - current.source.left}px, ${rect.top - current.source.top}px) scale(${scaleX}, ${scaleY})`, opacity: 0 },
+        ], TRANSITION_TIMING);
         current.animation.addEventListener('finish', () => { if (pending === current) reset(); }, { once: true });
         current.animation.addEventListener('cancel', () => { if (pending === current) reset(); }, { once: true });
       }));
@@ -114,16 +148,24 @@ export function startProjectImageTransitions(root: HTMLElement): () => void {
     Object.assign(overlay.style, {
       position: 'fixed', left: `${sourceRect.left}px`, top: `${sourceRect.top}px`, width: `${sourceRect.width}px`, height: `${sourceRect.height}px`,
       overflow: 'hidden', pointerEvents: 'none', zIndex: '70', margin: '0', borderRadius: sourceStyle.borderRadius,
-      background: sourceStyle.backgroundColor, contain: 'layout style paint',
+      background: sourceStyle.backgroundColor, contain: 'layout style paint', transformOrigin: 'top left',
     });
     const clone = doc.createElement('img');
     clone.src = image.currentSrc || image.src;
     clone.alt = '';
     const imageStyle = window.getComputedStyle(image);
-    Object.assign(clone.style, { display: 'block', width: '100%', height: '100%', objectFit: imageStyle.objectFit, objectPosition: imageStyle.objectPosition, scale: imageStyle.scale && imageStyle.scale !== 'none' ? imageStyle.scale : '1' });
+    // Let the outer frame crop the full photo so a wider destination can reveal its edges.
+    const naturalSize = { width: image.naturalWidth, height: image.naturalHeight };
+    const scale = coverScale(sourceRect, naturalSize);
+    const imageSize = { width: naturalSize.width * scale, height: naturalSize.height * scale };
+    Object.assign(clone.style, {
+      position: 'absolute', top: '50%', left: '50%', translate: '-50% -50%', maxWidth: 'none',
+      width: `${imageSize.width}px`, height: `${imageSize.height}px`,
+      scale: imageStyle.scale && imageStyle.scale !== 'none' ? imageStyle.scale : '1',
+    });
     overlay.append(clone);
     doc.body.append(overlay);
-    const next: PendingImage = { key, role, overlay, image: clone, source: sourceRect, sourcePath: window.location.pathname, startedAt: performance.now(), timer: 0, frames: [], restore() {}, preparing: false };
+    const next: PendingImage = { key, role, overlay, image: clone, imageSize, source: sourceRect, sourcePath: window.location.pathname, startedAt: performance.now(), timer: 0, frames: [], restore() {}, preparing: false };
     pending = next;
     next.timer = window.setTimeout(() => { if (pending === next) reset(); }, 1200);
     prepareTarget();

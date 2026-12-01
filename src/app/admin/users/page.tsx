@@ -222,6 +222,7 @@ export default function UsersManagement() {
             <div className="flex-1 relative">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-slate-400" />
               <input
+                aria-label="사용자명 또는 이메일 검색"
                 type="text"
                 placeholder="사용자명, 이메일 검색..."
                 value={searchQuery}
@@ -368,7 +369,7 @@ export default function UsersManagement() {
                   );
                 })}
               </div>
-              <div className="hidden lg:block overflow-x-auto">
+              <div role="region" aria-label="사용자 목록" tabIndex={0} className="hidden overflow-x-auto focus-visible:-outline-offset-2 lg:block">
                 <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-700">
                   <thead className="bg-slate-50 dark:bg-slate-900">
                     <tr>

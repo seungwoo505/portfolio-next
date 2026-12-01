@@ -17,7 +17,7 @@ async function setup(t, {
   const harness = createHarness();
   const pending = deferred();
   const sent = [], notices = [], requests = [];
-  const page = loadWithMocks(path.resolve(__dirname, '../src/app/(site)/contact/page.tsx'), {
+  const page = loadWithMocks(path.resolve(__dirname, '../src/app/(site)/contact/ContactPageContent.tsx'), {
     react: harness.react,
     '@/lib/api': {
       api: { get: async endpoint => {
@@ -41,8 +41,14 @@ async function setup(t, {
   const button = () => nodes(tree(), node => node.type === 'button')[0];
   const state = () => nodes(tree(), node => node.props?.['data-submit-state'])[0]?.props['data-submit-state'];
   const input = id => nodes(tree(), node => node.props?.id === id)[0];
-  const change = async (id, value) => { input(id).props.onChange({ target: { id, value } }); await harness.flush(); };
-  return { harness, pending, sent, notices, requests, tree, form, button, state, input, change };
+  const messages = {};
+  const change = async (id, value, validity = { valid: true }) => {
+    input(id).props.onChange({
+      currentTarget: { id, value, validity, setCustomValidity: message => { messages[id] = message; } },
+    });
+    await harness.flush();
+  };
+  return { harness, pending, sent, notices, requests, tree, form, button, state, input, change, messages };
 }
 
 test('문의 전송은 실제 응답까지 pending이고 같은 프레임 중복 제출도 차단한다', async t => {
@@ -69,13 +75,17 @@ test('문의 전송은 실제 응답까지 pending이고 같은 프레임 중복
   assert.equal(env.button().props.disabled, false);
   assert.equal(nodes(env.tree(), node => node.type === 'svg' && node.props['data-submit-check'] !== undefined).length, 1);
   assert.deepEqual(env.notices, [['success', '완료']]);
-  assert.equal(nodes(env.tree(), node => node.props?.['aria-live'] || node.props?.role === 'status').length, 0);
+  const announcements = nodes(env.tree(), node => node.props?.['aria-live'] || node.props?.role === 'status');
+  assert.equal(announcements.length, 1);
+  assert.equal(textContent(announcements[0]), '');
   await env.change('name', '새 문의');
   assert.equal(env.state(), 'idle');
 });
 
 for (const network of [false, true]) test(`문의 ${network ? '네트워크 오류는' : '실패 응답은'} 입력을 보존하고 다음 입력에서 idle로 돌아간다`, async t => {
   const env = await setup(t);
+  await env.change('name', '테스터');
+  await env.change('email', 'local@example.test');
   await env.change('message', '실패해도 보존');
   const submitted = env.form().props.onSubmit({ preventDefault() {} });
   if (network) env.pending.reject(new Error('local fixture'));
@@ -85,18 +95,150 @@ for (const network of [false, true]) test(`문의 ${network ? '네트워크 오�
   assert.equal(env.state(), 'error');
   assert.equal(env.input('message').props.value, '실패해도 보존');
   assert.deepEqual(env.notices, [['error', network ? '네트워크 오류가 발생했습니다.' : '다시 시도']]);
+  assert.equal(textContent(nodes(env.tree(), node => node.props?.role === 'alert')[0]), network ? '네트워크 오류가 발생했습니다.' : '다시 시도');
   assert.equal(env.button().props.disabled, false);
   await env.change('message', '다음 입력');
   assert.equal(env.state(), 'idle');
+  assert.equal(nodes(env.tree(), node => node.props?.role === 'alert').length, 0);
 });
 
 test('접수가 활성화되면 별도 공개 설정 없이도 필수 항목을 표시한다', async t => {
   const env = await setup(t);
+  for (const id of ['name', 'email', 'subject', 'message']) assert.equal(env.input(id).props.name, id);
+  assert.equal(env.input('name').props.autoComplete, 'name');
+  assert.equal(env.input('email').props.autoComplete, 'email');
   assert.equal(env.input('name').props.required, true);
   assert.equal(env.input('email').props.required, true);
   assert.equal(env.input('email').props.type, 'email');
   assert.equal(env.input('message').props.required, true);
   assert.equal(env.input('subject').props.required, undefined);
+  assert.ok(!env.form().props.noValidate);
+});
+
+test('브라우저가 허용하는 입력도 API 조건을 어기면 제출을 막고 첫 오류에 포커스를 둔다', async t => {
+  const env = await setup(t, { sendMessage: async () => ({ success: true }) });
+  await env.change('name', ' \t ');
+  await env.change('email', 'hello@localhost');
+  await env.change('subject', '제'.repeat(256));
+  await env.change('message', '문'.repeat(5001));
+  assert.match(env.messages.name, /이름.*입력/);
+  assert.match(env.messages.email, /이메일 주소.*형식/);
+  assert.match(env.messages.subject, /255/);
+  assert.match(env.messages.message, /5000/);
+  assert.equal(env.input('email').props['aria-invalid'], false);
+  const focused = [];
+  await env.form().props.onSubmit({
+    preventDefault() {},
+    currentTarget: { elements: { namedItem: name => ({ focus: () => focused.push(name) }) } },
+  });
+  await env.harness.flush();
+
+  assert.equal(env.sent.length, 0);
+  assert.deepEqual(focused, ['name']);
+  for (const [field, message] of [['name', /이름.*입력/], ['email', /이메일 주소.*형식/], ['subject', /255/], ['message', /5000/]]) {
+    const input = env.input(field);
+    assert.equal(input.props['aria-invalid'], true);
+    assert.match(textContent(env.input(input.props['aria-describedby'])), message);
+  }
+  await env.change('email', 'hello@example.test');
+  assert.equal(env.input('email').props['aria-invalid'], false);
+  assert.equal(env.messages.email, '');
+});
+
+test('문자 수를 검사하고 전송할 때 앞뒤 공백을 제외한다', async t => {
+  const env = await setup(t, { sendMessage: async () => ({ success: true }) });
+  await env.change('name', ` ${'이'.repeat(120)} `);
+  await env.change('email', ' HELLO@EXAMPLE.TEST ');
+  await env.change('subject', ` ${'제'.repeat(255)} `);
+  await env.change('message', `\n${'문'.repeat(5000)}\n`);
+  await env.form().props.onSubmit({ preventDefault() {} });
+  await env.harness.flush();
+
+  assert.equal(env.sent.length, 1);
+  assert.equal(env.sent[0].name.length, 120);
+  assert.equal(env.sent[0].email, 'hello@example.test');
+  assert.equal(env.sent[0].subject.length, 255);
+  assert.equal(env.sent[0].message.length, 5000);
+});
+
+test('편집한 이메일의 형식 오류를 포커스가 떠난 뒤 안내하고 수정하면 지운다', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const env = await setup(t);
+  const required = { valid: false, valueMissing: true };
+  const malformed = { valid: false, typeMismatch: true };
+  const blur = async (id, validity, userInvalid) => {
+    const input = env.input(id);
+    input.props.onBlur({ currentTarget: { id, value: input.props.value, validity, matches: () => userInvalid } });
+    await env.harness.flush();
+  };
+  const announcement = () => textContent(nodes(env.tree(), node => node.props?.role === 'status')[0]);
+  const description = id => env.input(id).props['aria-describedby'];
+
+  assert.equal(env.input('email').props['aria-invalid'], false);
+  await blur('email', required, false);
+  assert.equal(description('email'), undefined);
+  await env.change('email', 'not-an-email', malformed);
+  assert.equal(description('email'), undefined);
+  await blur('email', malformed, true);
+  assert.equal(env.input('email').props['aria-invalid'], true);
+  assert.match(textContent(env.input(description('email'))), /이메일 주소.*형식/);
+  assert.equal(announcement(), '');
+
+  t.mock.timers.tick(500);
+  await env.harness.flush();
+  assert.match(announcement(), /이메일 주소.*형식/);
+  const errorId = description('email');
+  await env.change('email', 'local@example.test');
+  assert.equal(env.input('email').props['aria-invalid'], false);
+  assert.equal(description('email'), undefined);
+  assert.equal(env.input(errorId), undefined);
+  assert.equal(announcement(), '');
+
+  await env.change('email', 'invalid-again', malformed);
+  assert.equal(env.input('email').props['aria-invalid'], true);
+  assert.match(textContent(env.input(description('email'))), /이메일 주소.*형식/);
+  assert.equal(announcement(), '');
+});
+
+test('새 필드 오류로 미뤄진 안내는 첫 필드를 다시 벗어날 때 읽는다', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const env = await setup(t);
+  const required = { valid: false, valueMissing: true };
+  const leaveEmpty = async (id) => {
+    env.input(id).props.onBlur({ currentTarget: { id, value: '', validity: required } });
+    await env.harness.flush();
+  };
+  const announcement = () => textContent(nodes(env.tree(), node => node.props?.role === 'status')[0]);
+
+  await env.change('name', '', required);
+  await leaveEmpty('name');
+  await env.change('message', '', required);
+  await leaveEmpty('message');
+  t.mock.timers.tick(500);
+  await env.harness.flush();
+  assert.match(announcement(), /메시지.*입력/);
+
+  await leaveEmpty('name');
+  t.mock.timers.tick(500);
+  await env.harness.flush();
+  assert.match(announcement(), /이름.*입력/);
+});
+
+test('기본 제출 검증이 거부한 필수 입력마다 오류 설명을 연결한다', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const env = await setup(t);
+  for (const [id, label] of [['name', '이름'], ['email', '이메일'], ['message', '메시지']]) {
+    env.input(id).props.onInvalid({ currentTarget: { id, value: '', validity: { valid: false, valueMissing: true } } });
+    await env.harness.flush();
+    assert.equal(env.input(id).props['aria-invalid'], true);
+    const errorId = env.input(id).props['aria-describedby'];
+    assert.match(textContent(env.input(errorId)), new RegExp(`${label}.*입력`));
+  }
+  t.mock.timers.tick(500);
+  await env.harness.flush();
+  assert.equal(textContent(nodes(env.tree(), node => node.props?.role === 'status')[0]), '');
+  assert.equal(env.input('subject').props['aria-describedby'], undefined);
+  assert.equal(env.sent.length, 0);
 });
 
 test('문의 양식은 관리자 설정을 우선하고 이전 설정의 비활성 값도 반영한다', async t => {
@@ -174,6 +316,8 @@ for (const [status, message] of [
   const client = new ApiClient('http://127.0.0.1:4319');
   t.mock.method(globalThis, 'fetch', async () => Response.json({ success: false, message }, { status }));
   const env = await setup(t, { sendMessage: body => client.post('/contact', body) });
+  await env.change('name', '테스터');
+  await env.change('email', 'local@example.test');
   await env.change('message', '다시 전송할 문의');
   await env.form().props.onSubmit({ preventDefault() {} });
   await env.harness.flush();
@@ -189,6 +333,8 @@ test('비활성화 코드가 있는 403은 양식을 숨기고 다시 확인한 
   const message = '현재 문의 접수가 비활성화되었습니다.';
   t.mock.method(globalThis, 'fetch', () => response.promise);
   const env = await setup(t, { sendMessage: body => client.post('/contact', body) });
+  await env.change('name', '테스터');
+  await env.change('email', 'local@example.test');
   await env.change('message', '처음 문의');
   const submitted = env.form().props.onSubmit({ preventDefault() {} });
   await env.change('message', '응답을 기다리는 동안 새로 입력한 문의');

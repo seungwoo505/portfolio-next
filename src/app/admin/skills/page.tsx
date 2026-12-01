@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { personalApi, skillApi, authApi, api } from '@/lib/api';
+import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from '@headlessui/react';
+import { personalApi, skillApi, authApi } from '@/lib/api';
 import { Skill } from '@/types';
 import SkillModal from './components/SkillModal';
 import ConfirmModal from '@/components/ConfirmModal';
@@ -22,13 +23,14 @@ export default function AdminSkillsPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
+  const [categorySaving, setCategorySaving] = useState(false);
   const [editingSkill, setEditingSkill] = useState<Skill | null>(null);
   const [deleteModal, setDeleteModal] = useState<{ isOpen: boolean; skillId: string | null }>({
     isOpen: false,
     skillId: null
   });
   const categoryInputRef = useRef<HTMLInputElement>(null);
-  const hasCategoryModalMountedRef = useRef(false);
+  const categoryRequestPending = useRef(false);
   /**
    * @description 모든 기술과 카테고리 정보를 불러옵니다.
    * @returns {Promise<void>}
@@ -137,90 +139,60 @@ export default function AdminSkillsPage() {
     setIsModalOpen(false);
     setEditingSkill(null);
   };
+  const closeCategoryModal = () => {
+    if (!categoryRequestPending.current) setIsCategoryModalOpen(false);
+  };
+  const refreshCategories = async () => {
+    const response = await personalApi.getSkills();
+    ensureApiSuccess(response, '카테고리 목록을 새로고침하지 못했습니다.');
+    setSkills(response.data?.skills || []);
+    setCategories(response.data?.categories || []);
+  };
+  const updateCategories = async (update: () => Promise<void>, errorMessage: string) => {
+    if (categoryRequestPending.current) return;
+    categoryRequestPending.current = true;
+    categoryInputRef.current?.focus();
+    setCategorySaving(true);
+    try {
+      await update();
+    } catch (error) {
+      toast.error(getErrorMessage(error, errorMessage));
+    } finally {
+      categoryRequestPending.current = false;
+      setCategorySaving(false);
+    }
+  };
   /**
    * @description 새 카테고리를 추가합니다.
    * @param {string} name 카테고리 이름.
    * @returns {Promise<void>}
    */
-  const handleAddCategory = async (name: string) => {
-    try {
+  const handleAddCategory = (name: string) => {
+    const errorMessage = '카테고리 추가에 실패했습니다.';
+    return updateCategories(async () => {
       const response = await authApi.createCategory(name);
-      ensureApiSuccess(response, '카테고리 추가에 실패했습니다.');
-      const skillsResponse = await api.get<{ skills: Skill[]; categories: Array<{ id: string; name: string }>; skillsByCategory: unknown[] }>('/skills');
-      ensureApiSuccess(skillsResponse, '카테고리 목록을 새로고침하지 못했습니다.');
-      setCategories(skillsResponse.data?.categories || []);
+      ensureApiSuccess(response, errorMessage);
       if (categoryInputRef.current) {
         categoryInputRef.current.value = '';
       }
+      await refreshCategories();
       toast.success('카테고리가 추가되었습니다.');
-    } catch (error) {
-      toast.error(getErrorMessage(error, '카테고리 추가에 실패했습니다.'));
-    }
+    }, errorMessage);
   };
   /**
    * @description 카테고리를 삭제합니다.
    * @param {string} categoryId 카테고리 ID.
    * @returns {Promise<void>}
    */
-  const handleDeleteCategory = async (categoryId: string) => {
-    try {
+  const handleDeleteCategory = (categoryId: string) => {
+    const errorMessage = '카테고리 삭제에 실패했습니다.';
+    return updateCategories(async () => {
       const response = await authApi.deleteCategory(categoryId);
-      ensureApiSuccess(response, '카테고리 삭제에 실패했습니다.');
-      const skillsResponse = await api.get<{ skills: Skill[]; categories: Array<{ id: string; name: string }>; skillsByCategory: unknown[] }>('/skills');
-      ensureApiSuccess(skillsResponse, '카테고리 목록을 새로고침하지 못했습니다.');
-      setCategories(skillsResponse.data?.categories || []);
+      ensureApiSuccess(response, errorMessage);
+      await refreshCategories();
       toast.success('카테고리가 삭제되었습니다.');
-    } catch (error) {
-      toast.error(getErrorMessage(error, '카테고리 삭제에 실패했습니다.'));
-    }
+    }, errorMessage);
   };
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      if (isModalOpen || isCategoryModalOpen) {
-        document.body.style.overflow = 'hidden';
-        document.body.style.position = 'fixed';
-        document.body.style.width = '100%';
-      } else {
-        document.body.style.overflow = 'unset';
-        document.body.style.position = 'unset';
-        document.body.style.width = 'unset';
-      }
-    }
-    return () => {
-      if (typeof window !== 'undefined') {
-        document.body.style.overflow = 'unset';
-        document.body.style.position = 'unset';
-        document.body.style.width = 'unset';
-      }
-    };
-  }, [isModalOpen, isCategoryModalOpen]);
-  useEffect(() => {
-    if (!hasCategoryModalMountedRef.current) {
-      hasCategoryModalMountedRef.current = true;
-      return;
-    }
-    if (!isCategoryModalOpen) {
-      loadSkills();
-    }
-  }, [isCategoryModalOpen, loadSkills]);
-  useEffect(() => {
-    if (!isCategoryModalOpen) {
-      return;
-    }
-    const focusTimer = window.setTimeout(() => {
-      categoryInputRef.current?.focus();
-    }, 0);
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setIsCategoryModalOpen(false);
-      }
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.clearTimeout(focusTimer);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isCategoryModalOpen]);
   if (loading) {
     return (
       <div className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
@@ -428,6 +400,7 @@ export default function AdminSkillsPage() {
             ) : (
               <AdminEmptyState
                 embedded
+                heading="h2"
                 title="기술 스택이 없습니다"
                 description="새 기술 스택을 추가하면 포트폴리오의 기술 영역에 사용할 수 있습니다."
                 action={{ label: '새 기술 스택', onClick: openAddModal }}
@@ -443,23 +416,29 @@ export default function AdminSkillsPage() {
           categories={categories}
           keepOpenOnSuccess={!editingSkill} 
         />
-        {isCategoryModalOpen && (
-          <div className="fixed inset-0 bg-black/75 flex items-center justify-center z-50">
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="category-modal-title"
-              className="bg-white dark:bg-slate-800 rounded-lg shadow-xl w-full max-w-md mx-4"
-            >
+        <Dialog
+          open={isCategoryModalOpen}
+          onClose={closeCategoryModal}
+          initialFocus={categoryInputRef}
+          aria-busy={categorySaving || undefined}
+          onKeyDown={event => {
+            if (event.key === 'Escape' && categoryRequestPending.current) event.preventDefault();
+          }}
+          className="admin-shell fixed inset-0 flex items-center justify-center z-50"
+          style={{ background: 'transparent' }}
+        >
+          <DialogBackdrop className="absolute inset-0 bg-black/75" />
+          <DialogPanel className="relative bg-white dark:bg-slate-800 rounded-lg shadow-xl w-full max-w-md mx-4 max-h-[90vh] overflow-y-auto">
               <div className="p-6">
                 <div className="flex justify-between items-center mb-6">
-                  <h2 id="category-modal-title" className="text-xl font-bold text-gray-900 dark:text-white">
+                  <DialogTitle as="h2" id="category-modal-title" className="text-xl font-bold text-gray-900 dark:text-white">
                     카테고리 관리
-                  </h2>
+                  </DialogTitle>
                   <button
                     type="button"
-                    onClick={() => setIsCategoryModalOpen(false)}
-                    className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-slate-700 dark:hover:text-gray-300"
+                    onClick={closeCategoryModal}
+                    disabled={categorySaving}
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-slate-700 dark:hover:text-gray-300"
                     aria-label="카테고리 관리 닫기"
                   >
                     <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -473,22 +452,24 @@ export default function AdminSkillsPage() {
                       ref={categoryInputRef}
                       type="text"
                       placeholder="새 카테고리명"
-                      className="flex-1 px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-slate-700 text-gray-900 dark:text-white"
+                      aria-label="새 카테고리명"
+                      readOnly={categorySaving}
+                      className="min-w-0 flex-1 px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-slate-700 text-gray-900 dark:text-white"
                       onKeyDown={(e) => {
-                        if (e.key === 'Enter' && e.currentTarget.value.trim()) {
-                          e.preventDefault();
-                          handleAddCategory(e.currentTarget.value.trim());
-                        }
+                        if (e.key !== 'Enter' || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
+                        e.preventDefault();
+                        const name = e.currentTarget.value.trim();
+                        if (name) void handleAddCategory(name);
                       }}
                     />
                     <button 
                       type="button"
+                      disabled={categorySaving}
                       onClick={() => {
-                        if (categoryInputRef.current && categoryInputRef.current.value.trim()) {
-                          handleAddCategory(categoryInputRef.current.value.trim());
-                        }
+                        const name = categoryInputRef.current?.value.trim();
+                        if (name) void handleAddCategory(name);
                       }}
-                      className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors"
+                      className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       추가
                     </button>
@@ -499,8 +480,9 @@ export default function AdminSkillsPage() {
                         <span className="text-gray-900 dark:text-white">{category.name}</span>
                         <button 
                           type="button"
+                          disabled={categorySaving}
                           onClick={() => handleDeleteCategory(category.id)}
-                          className="inline-flex min-h-8 items-center rounded-md px-2 text-red-600 transition-colors hover:bg-red-50 hover:text-red-800 dark:text-red-400 dark:hover:bg-red-900/20 dark:hover:text-red-300"
+                          className="inline-flex min-h-8 items-center rounded-md px-2 text-red-600 transition-colors hover:bg-red-50 hover:text-red-800 disabled:cursor-not-allowed disabled:opacity-50 dark:text-red-400 dark:hover:bg-red-900/20 dark:hover:text-red-300"
                         >
                           삭제
                         </button>
@@ -514,9 +496,8 @@ export default function AdminSkillsPage() {
                   </div>
                 </div>
               </div>
-            </div>
-          </div>
-        )}
+          </DialogPanel>
+        </Dialog>
       </div>
       <ConfirmModal
         isOpen={deleteModal.isOpen}

@@ -19,6 +19,8 @@ interface SkillModalProps {
  */
 export default function SkillModal({ isOpen, onClose, skill, onSave, categories, keepOpenOnSuccess = false }: SkillModalProps) {
   const nameInputRef = useRef<HTMLInputElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const focusErrorRef = useRef(false);
   const [formData, setFormData] = useState<Partial<Skill>>({
     name: '',
     category_id: '',
@@ -29,6 +31,13 @@ export default function SkillModal({ isOpen, onClose, skill, onSave, categories,
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [showDisplayOrder, setShowDisplayOrder] = useState(false);
+  useEffect(() => {
+    if (focusErrorRef.current) {
+      focusErrorRef.current = false;
+      formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    }
+  }, [errors]);
+
   useEffect(() => {
     if (skill) {
       setFormData({
@@ -60,14 +69,19 @@ export default function SkillModal({ isOpen, onClose, skill, onSave, categories,
     if (!formData.name?.trim()) {
       newErrors.name = '기술명을 입력해주세요.';
     }
+    if (!formData.category_id) {
+      newErrors.category_id = '카테고리를 선택해주세요.';
+    }
     if (formData.proficiency_level === undefined || formData.proficiency_level < 0 || formData.proficiency_level > 100) {
       newErrors.proficiency_level = '숙련도는 0-100 사이여야 합니다.';
     }
     if (formData.is_featured && (formData.display_order === undefined || formData.display_order < 1 || formData.display_order > 12)) {
       newErrors.display_order = '추천 기술 스택의 표시 순서는 1~12 사이여야 합니다.';
     }
+    const isValid = Object.keys(newErrors).length === 0;
+    focusErrorRef.current = !isValid;
     setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
+    return isValid;
   };
   /**
    * @description 폼 제출을 처리하고 기술을 저장합니다.
@@ -158,15 +172,18 @@ export default function SkillModal({ isOpen, onClose, skill, onSave, categories,
               </svg>
             </button>
           </div>
-          <form onSubmit={handleSubmit} className="space-y-5">
+          <form ref={formRef} noValidate onSubmit={handleSubmit} className="space-y-5">
             <div className="space-y-1.5">
               <label htmlFor="skill-name" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
-                기술명 *
+                기술명 <span aria-hidden="true">*</span>
               </label>
               <input
                 ref={nameInputRef}
                 id="skill-name"
                 type="text"
+                required
+                aria-invalid={Boolean(errors.name)}
+                aria-describedby={errors.name ? 'skill-name-error' : undefined}
                 value={formData.name || ''}
                 onChange={(e) => handleChange('name', e.target.value)}
                 className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors placeholder:text-slate-400 dark:placeholder:text-slate-400 ${
@@ -177,15 +194,20 @@ export default function SkillModal({ isOpen, onClose, skill, onSave, categories,
                 placeholder="예: React, TypeScript, Node.js"
               />
               {errors.name && (
-                <p className="text-sm text-red-500 dark:text-red-400">{errors.name}</p>
+                <p id="skill-name-error" className="text-sm text-red-500 dark:text-red-400">{errors.name}</p>
               )}
             </div>
             <div className="space-y-1.5">
               <label htmlFor="skill-category" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
-                카테고리 *
+                카테고리 <span aria-hidden="true">*</span>
               </label>
               <select
                 id="skill-category"
+                aria-invalid={Boolean(errors.category_id)}
+                aria-describedby={[
+                  categories.length === 0 && 'skill-category-help',
+                  errors.category_id && 'skill-category-error',
+                ].filter(Boolean).join(' ') || undefined}
                 value={formData.category_id || ''}
                 onChange={(e) => handleChange('category_id', e.target.value)}
                 className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors ${
@@ -203,12 +225,12 @@ export default function SkillModal({ isOpen, onClose, skill, onSave, categories,
                 ))}
               </select>
               {categories.length === 0 && (
-                <p className="text-sm text-amber-600 dark:text-amber-400">
+                <p id="skill-category-help" className="text-sm text-amber-600 dark:text-amber-400">
                   카테고리가 설정되지 않았습니다. 관리자에게 문의하세요.
                 </p>
               )}
               {errors.category_id && (
-                <p className="text-sm text-red-500 dark:text-red-400">{errors.category_id}</p>
+                <p id="skill-category-error" className="text-sm text-red-500 dark:text-red-400">{errors.category_id}</p>
               )}
             </div>
             <div className="space-y-1.5">
@@ -218,6 +240,8 @@ export default function SkillModal({ isOpen, onClose, skill, onSave, categories,
               <div className="flex items-center gap-4">
                 <input
                   id="skill-proficiency"
+                  aria-invalid={Boolean(errors.proficiency_level)}
+                  aria-describedby={errors.proficiency_level ? 'skill-proficiency-error' : undefined}
                   type="range"
                   min="0"
                   max="100"
@@ -233,7 +257,7 @@ export default function SkillModal({ isOpen, onClose, skill, onSave, categories,
                 />
               </div>
               {errors.proficiency_level && (
-                <p className="text-sm text-red-500 dark:text-red-400">{errors.proficiency_level}</p>
+                <p id="skill-proficiency-error" className="text-sm text-red-500 dark:text-red-400">{errors.proficiency_level}</p>
               )}
             </div>
             <div className="flex flex-wrap items-center gap-6">
@@ -265,6 +289,8 @@ export default function SkillModal({ isOpen, onClose, skill, onSave, categories,
                   </label>
                   <select
                     id="skill-display-order"
+                    aria-invalid={Boolean(errors.display_order)}
+                    aria-describedby={errors.display_order ? 'skill-display-order-error' : undefined}
                     value={formData.display_order || ''}
                     onChange={(e) => handleChange('display_order', parseInt(e.target.value) || 1)}
                     className={`w-20 px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors ${
@@ -283,7 +309,7 @@ export default function SkillModal({ isOpen, onClose, skill, onSave, categories,
               )}
             </div>
             {showDisplayOrder && errors.display_order && (
-              <p className="text-sm text-red-500 dark:text-red-400">{errors.display_order}</p>
+              <p id="skill-display-order-error" className="text-sm text-red-500 dark:text-red-400">{errors.display_order}</p>
             )}
             <div className="flex justify-end gap-3 pt-2 border-t border-slate-200 dark:border-slate-600">
               <button

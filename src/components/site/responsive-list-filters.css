@@ -1,4 +1,5 @@
 .list-filter-grid { display: grid; row-gap: .75rem; }
+.list-filter-native-submit.filter-chip { display: none; }
 .list-filter-grid[data-has-search="false"] .list-filter-search { display: none; }
 .list-filter-mobile-summary { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
 .list-filter-chevron { width: 1rem; height: 1rem; transition: transform 180ms ease; }
@@ -14,6 +15,11 @@
   .list-filter-sort { grid-row: 1; grid-column: 2; }
   .list-filter-tags { grid-column: 1 / -1; }
   .list-filter-grid[data-has-search="false"] .list-filter-sort { grid-column: 2; }
+}
+@media (scripting: none) {
+  .list-filter-native-submit.filter-chip { display: inline-flex; }
+  .list-filter-mobile-summary { display: none; }
+  .list-filter-panel { grid-template-rows: 1fr; margin-top: 0; opacity: 1; visibility: visible; }
 }
 @media (prefers-reduced-motion: reduce) { .list-filter-panel, .list-filter-chevron { transition: none; } }
 .reduced-motion :is(.list-filter-panel,.list-filter-chevron) { transition: none; }

@@ -45,7 +45,8 @@ export default function ProjectCoverImage({
           alt={alt}
           fill
           sizes={sizes}
-          priority={priority}
+          loading={priority ? 'eager' : 'lazy'}
+          fetchPriority={priority ? 'high' : undefined}
           unoptimized={shouldBypassImageOptimization(normalizedSrc)}
           className={imageClassName}
           onError={() => setFailedSrc(normalizedSrc)}

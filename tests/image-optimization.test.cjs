@@ -203,12 +203,19 @@ for (const section of ['about', 'blog-detail', 'admin-blog']) {
       excerpt: '', tags: [], is_published: true, created_at: '2026-01-01', updated_at: '2026-01-01', view_count: 1,
     };
     const noop = () => null;
+    const publicSiteData = require('../src/lib/public-site-data.ts');
     const mocks = {
       react: harness.react, 'next/link': noop,
       'next/navigation': { useRouter: () => ({ push() {} }) },
       'react-hot-toast': { error() {}, success() {} },
       '@/components/ScrollProgress': noop,
       '@/contexts/AdminContext': { useAdmin: () => ({ isAuthenticated: true, isLoading: false }) },
+      '@/lib/public-site-data': {
+        ...publicSiteData,
+        getPublicSettings: async () => ({ success: true, data: {} }),
+        getPublicProfile: async () => ({ success: true, data: { full_name: '프로필', avatar_url: src } }),
+      },
+      '@/lib/server-fetch': { serverFetch: async () => ({ success: true, data: [] }) },
       '@/lib/api': {
         api: { get: async () => ({ success: true, data: [] }) },
         personalApi: {
@@ -222,7 +229,9 @@ for (const section of ['about', 'blog-detail', 'admin-blog']) {
     const file = section === 'about' ? 'app/(site)/about/page.tsx'
       : section === 'blog-detail' ? 'app/(site)/blog/[slug]/BlogPostClient.tsx' : 'app/admin/blog/page.tsx';
     const component = loadWithMocks(path.resolve(__dirname, '../src', file), mocks).default;
-    if (section === 'blog-detail') {
+    const aboutTree = section === 'about' ? await component() : null;
+    if (section === 'about') harness.mount(() => aboutTree);
+    else if (section === 'blog-detail') {
       const inner = component({ slug: 'fixture', initialPost: post });
       harness.mount(inner.type, inner.props);
     } else harness.mount(component);

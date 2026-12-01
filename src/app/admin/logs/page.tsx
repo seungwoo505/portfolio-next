@@ -321,6 +321,7 @@ export default function ActivityLogs() {
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-slate-400" />
               <input
                 type="text"
+                aria-label="활동 로그 검색"
                 placeholder="사용자명, 액션, 리소스 검색..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -328,6 +329,7 @@ export default function ActivityLogs() {
               />
             </div>
             <select
+              aria-label="사용자"
               value={userFilter}
               onChange={(e) => setUserFilter(e.target.value)}
               className="px-3 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-slate-900 dark:text-white"
@@ -338,6 +340,7 @@ export default function ActivityLogs() {
               ))}
             </select>
             <select
+              aria-label="액션"
               value={actionFilter}
               onChange={(e) => setActionFilter(e.target.value)}
               className="px-3 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-slate-900 dark:text-white"
@@ -348,6 +351,7 @@ export default function ActivityLogs() {
               ))}
             </select>
             <select
+              aria-label="리소스"
               value={resourceFilter}
               onChange={(e) => setResourceFilter(e.target.value)}
               className="px-3 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-slate-900 dark:text-white"
@@ -358,6 +362,7 @@ export default function ActivityLogs() {
               ))}
             </select>
             <select
+              aria-label="기간"
               value={dateFilter}
               onChange={(e) => setDateFilter(e.target.value)}
               className="px-3 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-slate-900 dark:text-white"
@@ -378,6 +383,7 @@ export default function ActivityLogs() {
           ) : loadError ? (
             <AdminErrorState
               embedded
+              heading="h2"
               description={loadError}
               onRetry={fetchLogs}
             />
@@ -451,7 +457,7 @@ export default function ActivityLogs() {
                   );
                 })}
               </div>
-              <div className="hidden overflow-x-auto lg:block">
+              <div role="region" aria-label="활동 로그 목록" tabIndex={0} className="hidden overflow-x-auto focus-visible:-outline-offset-2 lg:block">
               <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-700">
                 <thead className="bg-slate-50 dark:bg-slate-700">
                   <tr>
@@ -545,6 +551,7 @@ export default function ActivityLogs() {
           ) : (
             <AdminEmptyState
               embedded
+              heading="h2"
               icon={Activity}
               title={
                 searchQuery || userFilter !== 'all' || actionFilter !== 'all' || resourceFilter !== 'all' || dateFilter !== 'all'

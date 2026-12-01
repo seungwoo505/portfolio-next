@@ -35,6 +35,16 @@ const colorOptions = [
   '#06b6d4', '#84cc16', '#f97316', '#ec4899', '#6b7280',
   '#14b8a6', '#f43f5e', '#a855f7', '#0891b2', '#65a30d'
 ];
+
+function getPreviewTextColor(color: string): string {
+  const rgb = Number.parseInt(color.slice(1), 16);
+  const [red, green, blue] = [rgb >> 16, (rgb >> 8) & 255, rgb & 255].map(channel => {
+    const value = channel / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  });
+  const luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+  return luminance > 0.179 ? '#000' : '#fff';
+}
 /**
  * @description 태그를 생성하거나 수정하기 위한 모달 컴포넌트입니다.
  * @param {TagModalProps} props 모달 제어 및 콜백 설정.
@@ -42,6 +52,8 @@ const colorOptions = [
  */
 export default function TagModal({ isOpen, onClose, onTagSaved, editingTag, defaultType }: TagModalProps) {
   const nameInputRef = useRef<HTMLInputElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const focusErrorRef = useRef(false);
   const [formData, setFormData] = useState<TagForm>({
     name: '',
     slug: '',
@@ -51,6 +63,21 @@ export default function TagModal({ isOpen, onClose, onTagSaved, editingTag, defa
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const previewColor = /^#[0-9a-f]{6}$/i.test(formData.color) ? formData.color.toLowerCase() : colorOptions[0];
+  const nameDescription = [errors.name && 'tag-name-error', errors.slug && 'tag-slug-error'].filter(Boolean).join(' ');
+
+  useEffect(() => {
+    if (focusErrorRef.current) {
+      focusErrorRef.current = false;
+      formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    }
+  }, [errors]);
+
+  const reportErrors = (nextErrors: Record<string, string>) => {
+    focusErrorRef.current = true;
+    setErrors(nextErrors);
+  };
+
   useEffect(() => {
     if (editingTag) {
       setFormData({
@@ -89,11 +116,10 @@ export default function TagModal({ isOpen, onClose, onTagSaved, editingTag, defa
     const newErrors: Partial<TagForm> = {};
     if (!formData.name.trim()) {
       newErrors.name = '태그명을 입력하세요';
+    } else if (!formData.slug.trim()) {
+      newErrors.slug = '슬러그를 만들 수 있도록 태그명에 한글, 영문 또는 숫자를 포함해주세요.';
     }
-    if (!formData.slug.trim()) {
-      newErrors.slug = '태그명을 입력하면 슬러그가 자동으로 생성됩니다';
-    }
-    setErrors(newErrors);
+    reportErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
   /**
@@ -130,9 +156,9 @@ export default function TagModal({ isOpen, onClose, onTagSaved, editingTag, defa
     } catch (error: unknown) {
       const message = getErrorMessage(error, '태그 저장에 실패했습니다.');
       if (message.includes('slug') || message.includes('슬러그')) {
-        setErrors({ slug: '이미 사용 중인 슬러그입니다' });
+        reportErrors({ slug: '이미 사용 중인 슬러그입니다' });
       } else if (message.includes('name') || message.includes('태그명')) {
-        setErrors({ name: '이미 사용 중인 태그명입니다' });
+        reportErrors({ name: '이미 사용 중인 태그명입니다' });
       } else {
         toast.error('태그 저장 실패: ' + message);
       }
@@ -166,15 +192,18 @@ export default function TagModal({ isOpen, onClose, onTagSaved, editingTag, defa
             <X className="w-5 h-5" />
           </button>
         </div>
-        <form onSubmit={handleSubmit} className="p-6 space-y-5">
+        <form ref={formRef} noValidate onSubmit={handleSubmit} className="p-6 space-y-5">
           <div className="space-y-1.5">
             <label htmlFor="tag-name" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
-              태그명 *
+              태그명 <span aria-hidden="true">*</span>
             </label>
             <input
               ref={nameInputRef}
               id="tag-name"
               type="text"
+              required
+              aria-invalid={Boolean(errors.name || errors.slug)}
+              aria-describedby={nameDescription || undefined}
               value={formData.name}
               onChange={(e) => {
                 const name = e.target.value;
@@ -183,14 +212,15 @@ export default function TagModal({ isOpen, onClose, onTagSaved, editingTag, defa
                   name,
                   slug: generateSlug(name)
                 }));
+                setErrors({});
               }}
               className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors placeholder:text-slate-400 dark:placeholder:text-slate-400 ${
-                errors.name ? 'border-red-500 dark:border-red-400' : 'border-slate-300 dark:border-slate-600'
+                errors.name || errors.slug ? 'border-red-500 dark:border-red-400' : 'border-slate-300 dark:border-slate-600'
               } bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100`}
               placeholder="예: React, Next.js"
             />
             {errors.name && (
-              <p className="text-red-500 dark:text-red-400 text-sm flex items-center gap-1">
+              <p id="tag-name-error" className="text-red-500 dark:text-red-400 text-sm flex items-center gap-1">
                 <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                 <span>{errors.name}</span>
               </p>
@@ -205,13 +235,20 @@ export default function TagModal({ isOpen, onClose, onTagSaved, editingTag, defa
               type="text"
               value={formData.slug}
               readOnly
-              aria-readonly
+              aria-invalid={Boolean(errors.slug)}
+              aria-describedby={errors.slug ? 'tag-slug-hint tag-slug-error' : 'tag-slug-hint'}
               className="w-full px-3 py-2.5 border border-slate-300 dark:border-slate-600 rounded-lg bg-slate-50 dark:bg-slate-700/80 text-slate-700 dark:text-slate-300 cursor-not-allowed"
               placeholder="태그명 입력 시 자동 생성"
             />
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p id="tag-slug-hint" className="text-xs text-slate-500 dark:text-slate-400">
               태그명을 기반으로 URL 친화적으로 자동 생성됩니다.
             </p>
+            {errors.slug && (
+              <p id="tag-slug-error" className="text-red-500 dark:text-red-400 text-sm flex items-center gap-1">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                <span>{errors.slug}</span>
+              </p>
+            )}
           </div>
           <div className="space-y-1.5">
             <label htmlFor="tag-description" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
@@ -228,10 +265,11 @@ export default function TagModal({ isOpen, onClose, onTagSaved, editingTag, defa
           </div>
           <div className="space-y-1.5">
             <label htmlFor="tag-type" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
-              타입 *
+              타입 <span aria-hidden="true">*</span>
             </label>
             <select
               id="tag-type"
+              required
               value={formData.type}
               onChange={(e) => setFormData(prev => ({ ...prev, type: e.target.value as 'blog' | 'project' | 'general' }))}
               className="w-full px-3 py-2.5 border border-slate-300 dark:border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100"
@@ -242,15 +280,15 @@ export default function TagModal({ isOpen, onClose, onTagSaved, editingTag, defa
             </select>
           </div>
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">
+            <p className="block text-sm font-medium text-slate-700 dark:text-slate-300">
               색상
-            </label>
+            </p>
             <div className="p-4 bg-slate-50 dark:bg-slate-700/50 rounded-lg border border-slate-200 dark:border-slate-600">
               <p className="text-xs text-slate-500 dark:text-slate-400 mb-2">미리보기</p>
               <div className="inline-flex items-center gap-2">
                 <span 
-                  className="px-3 py-1 rounded-full text-sm font-medium text-white"
-                  style={{ backgroundColor: formData.color }}
+                  className="px-3 py-1 rounded-full text-sm font-medium"
+                  style={{ backgroundColor: previewColor, color: getPreviewTextColor(previewColor) }}
                 >
                   {formData.name || '태그 이름'}
                 </span>
@@ -265,9 +303,11 @@ export default function TagModal({ isOpen, onClose, onTagSaved, editingTag, defa
                   <button
                     key={color}
                     type="button"
+                    aria-label={`색상 ${color}`}
+                    aria-pressed={previewColor === color}
                     onClick={() => setFormData(prev => ({ ...prev, color }))}
                     className={`w-8 h-8 rounded-full border-2 transition-all ${
-                      formData.color === color 
+                      previewColor === color
                         ? 'border-slate-500 dark:border-slate-300 ring-2 ring-slate-300 dark:ring-slate-500' 
                         : 'border-transparent hover:border-slate-300 dark:hover:border-slate-500'
                     }`}
@@ -278,9 +318,11 @@ export default function TagModal({ isOpen, onClose, onTagSaved, editingTag, defa
               </div>
               <div className="flex items-center gap-2">
                 <Palette className="w-4 h-4 text-slate-400" />
+                <label htmlFor="tag-custom-color" className="sr-only">커스텀 색상 선택</label>
                 <input
+                  id="tag-custom-color"
                   type="color"
-                  value={formData.color}
+                  value={previewColor}
                   onChange={(e) => setFormData(prev => ({ ...prev, color: e.target.value }))}
                   className="w-8 h-8 border border-slate-300 dark:border-slate-600 rounded cursor-pointer"
                   title="커스텀 색상 선택"

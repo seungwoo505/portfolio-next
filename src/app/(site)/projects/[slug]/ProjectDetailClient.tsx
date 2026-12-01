@@ -11,16 +11,21 @@ import toast from 'react-hot-toast';
 interface ProjectDetailClientProps {
   slug: string;
   initialProject?: Project | null;
+  initialContentHtml?: string;
+  hasInitialContent?: boolean;
 }
 /**
  * @component ProjectDetailContent
  * @description 프로젝트 상세 데이터를 로드하고 렌더링하는 클라이언트 컴포넌트.
  * @returns {JSX.Element} 프로젝트 상세 콘텐츠.
  */
-function ProjectDetailContent({ slug, initialProject }: ProjectDetailClientProps) {
+function ProjectDetailContent({ slug, initialProject, initialContentHtml, hasInitialContent }: ProjectDetailClientProps) {
   const [project, setProject] = useState<Project | null>(initialProject ?? null);
   const [loading, setLoading] = useState(!initialProject);
-  const [projectContentHtml, setProjectContentHtml] = useState<string | null>(null);
+  const [clientContentHtml, setProjectContentHtml] = useState<string | null>(null);
+  const projectContentHtml = initialContentHtml ?? clientContentHtml;
+  const storedHtml = project?.content_html;
+  const markdown = project?.content;
   const contentRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -82,24 +87,22 @@ function ProjectDetailContent({ slug, initialProject }: ProjectDetailClientProps
     };
   }, [slug, initialProject]);
   useEffect(() => {
+    if (initialContentHtml !== undefined) return;
     let cancelled = false;
-    if (!project?.content_html?.trim() && !project?.content?.trim()) {
+    if (!storedHtml?.trim() && !markdown?.trim()) {
       setProjectContentHtml('');
       return;
     }
     setProjectContentHtml(null);
-    import('@/utils/markdown').then(({ markdownToHtml, sanitizeHtml }) => {
-      if (!cancelled) {
-        const html = project.content_html?.trim() ? sanitizeHtml(project.content_html) : '';
-        setProjectContentHtml(html.trim() ? html : markdownToHtml(project.content || ''));
-      }
+    import('@/utils/markdown').then(({ renderRichText }) => {
+      if (!cancelled) setProjectContentHtml(renderRichText({ content_html: storedHtml, content: markdown }));
     }).catch(() => {
       if (!cancelled) setProjectContentHtml('');
     });
     return () => {
       cancelled = true;
     };
-  }, [project?.content, project?.content_html]);
+  }, [initialContentHtml, storedHtml, markdown]);
   if (loading) {
     return <div className="site-container site-section" role="status"><div className="max-w-[720px] space-y-5 motion-safe:animate-pulse"><div className="h-4 w-28 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-12 w-3/4 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-5 w-full rounded bg-zinc-100 dark:bg-zinc-800" /><p className="muted-text">프로젝트를 불러오는 중...</p></div></div>;
   }
@@ -172,7 +175,7 @@ function ProjectDetailContent({ slug, initialProject }: ProjectDetailClientProps
 
   return (
     <div className="site-container site-section">
-      <nav aria-label="현재 위치" className="muted-text mb-10 flex min-w-0 items-center gap-3 text-sm"><Link href="/" prefetch={false} className="shrink-0 hover:text-teal-700 dark:hover:text-teal-400">홈</Link><span aria-hidden="true">/</span><Link href="/projects" prefetch={false} className="shrink-0 hover:text-teal-700 dark:hover:text-teal-400">프로젝트</Link><span aria-hidden="true">/</span><span aria-current="page" className="truncate">{project.title}</span></nav>
+      <nav aria-label="현재 위치" className="muted-text mb-10 flex min-w-0 items-baseline gap-3 text-sm"><Link href="/" prefetch={false} className="shrink-0 hover:text-teal-700 dark:hover:text-teal-400">홈</Link><span aria-hidden="true">/</span><Link href="/projects" prefetch={false} className="shrink-0 hover:text-teal-700 dark:hover:text-teal-400">프로젝트</Link><span aria-hidden="true">/</span><span aria-current="page" className="min-w-0 [overflow-wrap:anywhere]">{project.title}</span></nav>
       <header className="mb-10 grid gap-8 lg:grid-cols-[minmax(0,1fr)_260px] lg:gap-16">
         <div className="min-w-0"><p className="section-label">프로젝트 기록</p><h1 className="page-heading mt-4 break-words">{project.title}</h1>{(project.excerpt || project.meta_description || project.description || project.content_text) && <p className="page-intro mt-6">{project.excerpt || project.meta_description || project.description || project.content_text?.slice(0, 180)}</p>}<div className="mt-6 flex flex-wrap gap-2">{tagNames.map(tag => <span key={tag} className="tag">{tag}</span>)}</div></div>
         <dl className="self-start divide-y divide-zinc-200 border-y border-zinc-200 text-sm dark:divide-zinc-800 dark:border-zinc-800">
@@ -181,11 +184,11 @@ function ProjectDetailContent({ slug, initialProject }: ProjectDetailClientProps
           <div className="flex justify-between gap-5 py-4"><dt className="muted-text">조회</dt><dd>{project.view_count || 0}</dd></div>
         </dl>
       </header>
-      <ProjectCoverImage transitionKey={project.slug} transitionRole="detail" src={coverImage} alt={project.title} priority sizes="(min-width: 1200px) 1120px, 100vw" fallbackLabel="대표 이미지가 등록되지 않았습니다." className="mb-14 aspect-[16/9] w-full rounded-[20px] border border-zinc-200 dark:border-zinc-800" />
+      <ProjectCoverImage transitionKey={project.slug} transitionRole="detail" src={coverImage} alt={project.title} priority sizes="(min-width: 1216px) 1120px, (min-width: 960px) calc(100vw - 6rem), (min-width: 480px) 90vw, calc(100vw - 3rem)" fallbackLabel="대표 이미지가 등록되지 않았습니다." className="mb-14 aspect-[16/9] w-full rounded-[20px] border border-zinc-200 dark:border-zinc-800" />
       <div className="grid items-start gap-12 lg:grid-cols-[minmax(0,720px)_minmax(0,1fr)] lg:gap-16">
         <div className="min-w-0 max-w-[720px] space-y-10">
           {project.description && <section><p className="section-label">프로젝트 소개</p><h2 className="mt-3 text-2xl font-semibold tracking-tight">어떤 프로젝트인가요?</h2><p className="muted-text mt-5 whitespace-pre-line text-base leading-8">{project.description}</p></section>}
-          {(project.content_html?.trim() || project.content?.trim()) && <article className="border-t border-zinc-200 pt-10 dark:border-zinc-800"><h2 className="sr-only">프로젝트 상세</h2><ArticleContents contentRef={contentRef} contentKey={`${slug}:${projectContentHtml}`} /><div className="project-block-content prose-content">{projectContentHtml === null ? <p className="muted-text" role="status">프로젝트 내용을 렌더링하는 중입니다.</p> : projectContentHtml.trim() ? <div ref={contentRef} dangerouslySetInnerHTML={{ __html: projectContentHtml }} /> : <p className="muted-text">본문을 표시할 수 없습니다.</p>}</div></article>}
+          {(hasInitialContent ?? Boolean(project.content_html?.trim() || project.content?.trim())) && <article className="border-t border-zinc-200 pt-10 dark:border-zinc-800"><h2 className="sr-only">프로젝트 상세</h2><ArticleContents contentRef={contentRef} contentKey={`${slug}:${projectContentHtml}`} /><div className="project-block-content prose-content">{projectContentHtml === null ? <p className="muted-text" role="status">프로젝트 내용을 렌더링하는 중입니다.</p> : projectContentHtml.trim() ? <div ref={contentRef} dangerouslySetInnerHTML={{ __html: projectContentHtml }} /> : <p className="muted-text">본문을 표시할 수 없습니다.</p>}</div></article>}
         </div>
         <aside className="space-y-8 border-t border-zinc-200 pt-8 lg:border-t-0 lg:pt-0 dark:border-zinc-800" aria-label="프로젝트 관련 정보">
           {uniqueTech.length > 0 && <section><h2 className="text-sm font-semibold">사용 기술</h2><div className="mt-4 flex flex-wrap gap-2">{uniqueTech.map(tech => <span key={tech} className="tag">{tech}</span>)}</div></section>}
@@ -197,6 +200,6 @@ function ProjectDetailContent({ slug, initialProject }: ProjectDetailClientProps
   );
 }
 
-export default function ProjectDetailClient({ slug, initialProject }: ProjectDetailClientProps) {
-  return <ProjectDetailContent slug={slug} initialProject={initialProject} />;
+export default function ProjectDetailClient(props: ProjectDetailClientProps) {
+  return <ProjectDetailContent {...props} />;
 }

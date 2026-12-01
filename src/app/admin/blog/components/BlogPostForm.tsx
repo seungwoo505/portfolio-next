@@ -4,11 +4,13 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import toast from "react-hot-toast";
 import { Plus, Save, Search, Tag, X } from "lucide-react";
-import type { Dispatch, FormEvent, KeyboardEvent, SetStateAction } from "react";
+import { useState } from "react";
+import type { Dispatch, FormEvent, SetStateAction } from "react";
 import { authApi } from "@/lib/api";
 import type { AdminBlogPostForm, AdminTagOption } from "@/types";
 import type { BlockEditorValue } from "@/utils/block-content";
 import { ensureApiSuccess, getErrorMessage } from "@/utils/api-response";
+import { handleEditorFormKeyDown } from "../../components/editor-form-keyboard";
 import { preprocessContentForAI } from "./blogPostFormUtils";
 
 const BlogBlockEditor = dynamic(() => import("./BlogBlockEditor"), { ssr: false });
@@ -52,6 +54,7 @@ export default function BlogPostForm({
   onGenerateKeywords,
   onSubmit,
 }: BlogPostFormProps) {
+  const [contentError, setContentError] = useState<{ message: string }>();
   const filteredTags = availableTags.filter((tag) =>
     tag.name.toLowerCase().includes(tagSearchQuery.toLowerCase())
   );
@@ -84,43 +87,21 @@ export default function BlogPostForm({
     }
   };
 
-  const submitCurrentStatus = () => {
-    if (isSubmitting) {
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (isSubmitting) return;
+    if (!aiContent.trim()) {
+      setContentError({ message: "내용을 입력해주세요." });
       return;
     }
 
     void onSubmit(formData.is_published);
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    submitCurrentStatus();
-  };
-
-  const handleFormKeyDown = (event: KeyboardEvent<HTMLFormElement>) => {
-    if (event.key !== "Enter" || event.nativeEvent.isComposing) {
-      return;
-    }
-
-    if (event.metaKey || event.ctrlKey) {
-      event.preventDefault();
-      submitCurrentStatus();
-      return;
-    }
-
-    if (
-      event.target instanceof HTMLInputElement ||
-      event.target instanceof HTMLSelectElement ||
-      event.target instanceof HTMLButtonElement
-    ) {
-      event.preventDefault();
-    }
-  };
-
   return (
     <form
       onSubmit={handleSubmit}
-      onKeyDown={handleFormKeyDown}
+      onKeyDownCapture={handleEditorFormKeyDown}
       className="min-h-screen bg-slate-50 dark:bg-slate-900"
     >
       <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8">
@@ -176,11 +157,14 @@ export default function BlogPostForm({
                 기본 정보
               </h2>
               <div className="mb-4">
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                  제목 *
+                <label htmlFor="blog-post-title" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                  제목 <span aria-hidden="true">*</span>
                 </label>
                 <input
+                  id="blog-post-title"
                   type="text"
+                  required
+                  pattern=".*\S.*"
                   value={formData.title}
                   onChange={(event) => onTitleChange(event.target.value)}
                   className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-slate-900 dark:text-white text-lg font-medium"
@@ -188,7 +172,7 @@ export default function BlogPostForm({
                 />
               </div>
               <div className="mb-4">
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                <label htmlFor="blog-post-slug" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                   슬러그 (URL)
                 </label>
                 <div className="flex items-center space-x-2">
@@ -196,6 +180,7 @@ export default function BlogPostForm({
                     /blog/
                   </span>
                   <input
+                    id="blog-post-slug"
                     type="text"
                     value={formData.slug}
                     onChange={(event) =>
@@ -212,19 +197,25 @@ export default function BlogPostForm({
             </div>
             <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-800 sm:p-6">
               <div className="mb-4 flex items-center justify-between gap-4">
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                  내용 *
-                </label>
+                <h2 id="blog-post-content-label" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                  내용 <span aria-hidden="true">*</span>
+                </h2>
                 <span className="text-xs text-slate-500 dark:text-slate-400">
                   {aiContent.trim().length.toLocaleString("ko-KR")}자
                 </span>
               </div>
               <BlogBlockEditor
+                labelId="blog-post-content-label"
+                required
+                validationError={contentError}
                 value={formData.content_json}
                 legacyMarkdown={formData.content}
                 isDarkMode={isDarkMode}
                 onImageUpload={onImageUpload}
-                onChange={(value) => onContentChange(value.markdown, value)}
+                onChange={(value) => {
+                  if ((value.text || value.markdown).trim()) setContentError(undefined);
+                  onContentChange(value.markdown, value);
+                }}
               />
             </div>
           </div>
@@ -358,6 +349,7 @@ export default function BlogPostForm({
                           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-slate-400" />
                           <input
                             type="text"
+                            aria-label="블로그 태그 검색"
                             placeholder="블로그 태그 검색..."
                             value={tagSearchQuery}
                             onChange={(event) =>
@@ -447,7 +439,7 @@ export default function BlogPostForm({
               <div className="space-y-4">
                 <div>
                   <div className="flex items-center justify-between mb-2">
-                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">
+                    <label htmlFor="blog-post-summary" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
                       포스트 요약
                     </label>
                     <button
@@ -470,6 +462,7 @@ export default function BlogPostForm({
                     </button>
                   </div>
                   <textarea
+                    id="blog-post-summary"
                     value={formData.excerpt}
                     onChange={(event) => {
                       const value = event.target.value;
@@ -500,7 +493,7 @@ export default function BlogPostForm({
                 </div>
                 <div>
                   <div className="flex items-center justify-between mb-2">
-                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">
+                    <label htmlFor="blog-post-keywords" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
                       메타 키워드
                     </label>
                     <button
@@ -522,6 +515,7 @@ export default function BlogPostForm({
                     </button>
                   </div>
                   <input
+                    id="blog-post-keywords"
                     type="text"
                     value={formData.meta_keywords}
                     onChange={(event) =>

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { Suspense } from "react";
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import toast from 'react-hot-toast';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAdmin, useRole } from '@/contexts/AdminContext';
@@ -49,6 +49,14 @@ function EditUserContent() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [passwordError, setPasswordError] = useState<{ field: 'newPassword' | 'confirmPassword'; message: string } | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (passwordError) {
+      formRef.current?.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus();
+    }
+  }, [passwordError]);
+
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
       router.push('/admin-login');
@@ -168,6 +176,9 @@ function EditUserContent() {
    */
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value, type } = e.target;
+    if (name === 'newPassword' || (name === 'confirmPassword' && passwordError?.field === name)) {
+      setPasswordError(null);
+    }
     if (type === 'checkbox') {
       const checked = (e.target as HTMLInputElement).checked;
       setFormData(prev => ({
@@ -196,13 +207,13 @@ function EditUserContent() {
       return;
     }
     if (formData.newPassword && formData.newPassword !== formData.confirmPassword) {
-      toast.error('비밀번호가 일치하지 않습니다.');
+      setPasswordError({ field: 'confirmPassword', message: '비밀번호가 일치하지 않습니다.' });
       return;
     }
     if (formData.newPassword) {
       const passwordPolicyError = getAdminPasswordPolicyError(formData.newPassword);
       if (passwordPolicyError) {
-        toast.error(passwordPolicyError);
+        setPasswordError({ field: 'newPassword', message: passwordPolicyError });
         return;
       }
     }
@@ -314,15 +325,16 @@ function EditUserContent() {
             </div>
           </div>
         )}
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form ref={formRef} onSubmit={handleSubmit} className="space-y-6">
           <div className="bg-white dark:bg-slate-800 rounded-lg shadow-sm border border-slate-200 dark:border-slate-700 p-6">
             <h3 className="text-lg font-semibold text-slate-900 dark:text-white mb-6">기본 정보</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                  사용자명 *
+                <label htmlFor="edit-user-username" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                  사용자명 <span aria-hidden="true">*</span>
                 </label>
                 <input
+                  id="edit-user-username"
                   type="text"
                   name="username"
                   value={formData.username}
@@ -333,10 +345,11 @@ function EditUserContent() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                  이메일 *
+                <label htmlFor="edit-user-email" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                  이메일 <span aria-hidden="true">*</span>
                 </label>
                 <input
+                  id="edit-user-email"
                   type="email"
                   name="email"
                   value={formData.email}
@@ -347,10 +360,12 @@ function EditUserContent() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                  역할 *
+                <label htmlFor="edit-user-role" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                  역할 <span aria-hidden="true">*</span>
                 </label>
                 <select
+                  id="edit-user-role"
+                  required
                   name="role"
                   value={formData.role}
                   onChange={handleInputChange}
@@ -362,9 +377,9 @@ function EditUserContent() {
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                <p className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                   상태
-                </label>
+                </p>
                 <div className="flex items-center space-x-4">
                   <label className="flex items-center space-x-2">
                     <input
@@ -382,19 +397,23 @@ function EditUserContent() {
           </div>
           <div className="bg-white dark:bg-slate-800 rounded-lg shadow-sm border border-slate-200 dark:border-slate-700 p-6">
             <h3 className="text-lg font-semibold text-slate-900 dark:text-white mb-6">비밀번호 변경</h3>
-            <p className="text-sm text-slate-600 dark:text-slate-400 mb-4">
+            <p id="edit-user-password-help" className="text-sm text-slate-600 dark:text-slate-400 mb-4">
               비밀번호를 변경하려면 아래 필드를 입력하세요. 변경하지 않으려면 비워두세요.
               새 비밀번호는 12자 이상이며 영문과 숫자를 포함해야 합니다.
             </p>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                <label htmlFor="edit-user-password" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                   새 비밀번호
                 </label>
                 <div className="relative">
                   <input
+                    id="edit-user-password"
                     type={showPassword ? 'text' : 'password'}
                     name="newPassword"
+                    autoComplete="new-password"
+                    aria-invalid={passwordError?.field === 'newPassword'}
+                    aria-describedby={passwordError?.field === 'newPassword' ? 'edit-user-password-help edit-user-password-error' : 'edit-user-password-help'}
                     value={formData.newPassword}
                     onChange={handleInputChange}
                     className="w-full px-4 py-3 pr-12 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 placeholder-slate-500 dark:placeholder-slate-400"
@@ -409,15 +428,22 @@ function EditUserContent() {
                     {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                   </button>
                 </div>
+                {passwordError?.field === 'newPassword' && (
+                  <p id="edit-user-password-error" className="mt-2 text-sm text-red-600 dark:text-red-400">{passwordError.message}</p>
+                )}
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                <label htmlFor="edit-user-confirm-password" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                   비밀번호 확인
                 </label>
                 <div className="relative">
                   <input
+                    id="edit-user-confirm-password"
                     type={showConfirmPassword ? 'text' : 'password'}
                     name="confirmPassword"
+                    autoComplete="new-password"
+                    aria-invalid={passwordError?.field === 'confirmPassword'}
+                    aria-describedby={passwordError?.field === 'confirmPassword' ? 'edit-user-confirm-password-error' : undefined}
                     value={formData.confirmPassword}
                     onChange={handleInputChange}
                     className="w-full px-4 py-3 pr-12 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 placeholder-slate-500 dark:placeholder-slate-400"
@@ -427,11 +453,14 @@ function EditUserContent() {
                     type="button"
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                     className="absolute right-1 top-1/2 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-700 dark:hover:text-slate-300"
-                    aria-label={showConfirmPassword ? '비밀번호 숨기기' : '비밀번호 보기'}
+                    aria-label={showConfirmPassword ? '비밀번호 확인 숨기기' : '비밀번호 확인 보기'}
                   >
                     {showConfirmPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                   </button>
                 </div>
+                {passwordError?.field === 'confirmPassword' && (
+                  <p id="edit-user-confirm-password-error" className="mt-2 text-sm text-red-600 dark:text-red-400">{passwordError.message}</p>
+                )}
               </div>
             </div>
           </div>

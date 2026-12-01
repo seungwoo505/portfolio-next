@@ -245,10 +245,11 @@ export default function BlogManagement() {
         <div className="bg-white dark:bg-slate-800 rounded-lg shadow-sm border border-slate-200 dark:border-slate-700 p-6 mb-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+              <label htmlFor="blog-list-search" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                 검색
               </label>
               <input
+                id="blog-list-search"
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -257,10 +258,11 @@ export default function BlogManagement() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+              <label htmlFor="blog-status-filter" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                 상태
               </label>
               <select
+                id="blog-status-filter"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as 'all' | 'published' | 'draft')}
                 className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-slate-700 text-slate-900 dark:text-white"
@@ -271,12 +273,12 @@ export default function BlogManagement() {
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+              <p className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                 결과
-              </label>
-              <div className="px-3 py-2 bg-slate-100 dark:bg-slate-600 rounded-lg text-slate-700 dark:text-slate-300">
+              </p>
+              <output className="block px-3 py-2 bg-slate-100 dark:bg-slate-600 rounded-lg text-slate-700 dark:text-slate-300">
                 {filteredPosts.length}개
-              </div>
+              </output>
             </div>
           </div>
         </div>
@@ -288,12 +290,14 @@ export default function BlogManagement() {
           ) : loadError ? (
             <AdminErrorState
               embedded
+              heading="h2"
               description={loadError}
               onRetry={fetchPosts}
             />
           ) : filteredPosts.length === 0 ? (
             <AdminEmptyState
               embedded
+              heading="h2"
               icon={Tag}
               title={searchQuery || statusFilter !== 'all' ? '검색 결과가 없습니다' : '포스트가 없습니다'}
               description={
@@ -324,9 +328,9 @@ export default function BlogManagement() {
                         />
                       )}
                       <div className="flex-1 min-w-0">
-                        <h3 className="text-sm font-medium text-slate-900 dark:text-white line-clamp-2">
+                        <h2 className="text-sm font-medium text-slate-900 dark:text-white line-clamp-2">
                           {post.title}
-                        </h3>
+                        </h2>
                         <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">
                           {post.excerpt}
                         </p>
@@ -393,7 +397,7 @@ export default function BlogManagement() {
                   </div>
                 ))}
               </div>
-              <div className="hidden lg:block overflow-x-auto">
+              <div role="region" aria-label="블로그 포스트 목록" tabIndex={0} className="hidden overflow-x-auto focus-visible:-outline-offset-2 lg:block">
                 <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-700">
                   <thead className="bg-slate-50 dark:bg-slate-700">
                     <tr>

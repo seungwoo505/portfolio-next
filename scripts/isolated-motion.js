@@ -112,23 +112,23 @@ async function visible(page) {
       try {
         const mobilePage = await mobile.newPage();
         await goto(mobilePage);
-        const toggle = mobilePage.locator('button[aria-controls="mobile-navigation"]');
+        const toggle = mobilePage.locator('summary[aria-controls="mobile-navigation"]');
         const wrapper = mobilePage.locator('.mobile-menu');
         const menu = mobilePage.locator('#mobile-navigation');
         assert.equal(await menu.count(), 1);
-        assert.equal(await wrapper.getAttribute('aria-hidden'), 'true');
-        assert.ok(await wrapper.evaluate(element => element.inert));
+        assert.equal(await wrapper.evaluate(element => element.open), false);
+        assert.equal(await menu.isVisible(), false);
         await toggle.focus();
         await mobilePage.keyboard.press('Tab');
         assert.ok(await mobilePage.evaluate(() => !document.querySelector('.mobile-menu').contains(document.activeElement)));
         await toggle.click();
-        assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
-        assert.ok(!(await wrapper.evaluate(element => element.inert)));
+        assert.equal(await wrapper.evaluate(element => element.open), true);
+        assert.equal(await menu.isVisible(), true);
         await menu.getByRole('link').first().focus();
         await mobilePage.keyboard.press('Escape');
-        assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+        assert.equal(await wrapper.evaluate(element => element.open), false);
         assert.ok(await toggle.evaluate(element => element === document.activeElement));
-        assert.ok(await wrapper.evaluate(element => element.inert));
+        assert.equal(await menu.isVisible(), false);
       } finally { await mobile.close(); }
     });
     assert.deepEqual(report.blockedRequests, []);

@@ -169,9 +169,12 @@ export class ApiClient {
     options: RequestInit = {}
   ): Promise<ApiResponse<T>> {
     const normalizedEndpoint = this.normalizeEndpoint(endpoint);
+    const isGet = options.method === "GET" || !options.method;
+    const isPublicGet = isGet && normalizedEndpoint.startsWith("/public/");
+    const isCacheable = isPublicGet && /^\/public\/(?:profile|social-links|tags|skills|experiences|interests)(?:[/?]|$)/.test(normalizedEndpoint);
     let url = `${this.baseURL}${normalizedEndpoint}`;
 
-    if (options.method === "GET" || !options.method) {
+    if (isGet && !isPublicGet) {
       const separator = normalizedEndpoint.includes("?") ? "&" : "?";
       url += `${separator}_t=${Date.now()}`;
     }
@@ -179,7 +182,7 @@ export class ApiClient {
     const config: RequestInit = {
       ...options,
       headers: buildHeaders(
-        {
+        isPublicGet ? { Accept: "application/json" } : {
           "Content-Type": "application/json",
           "Cache-Control": "no-cache, no-store, must-revalidate, max-age=0",
           Pragma: "no-cache",
@@ -188,7 +191,7 @@ export class ApiClient {
         },
         options.headers
       ),
-      cache: options.cache ?? "no-store",
+      cache: options.cache ?? (isCacheable ? "default" : "no-store"),
     };
 
     try {

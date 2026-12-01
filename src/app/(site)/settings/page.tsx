@@ -1,38 +1,23 @@
-'use client';
-import { Fragment, useState, useEffect } from 'react';
+import { Fragment } from 'react';
+import type { Metadata } from 'next';
 import { Heading } from '@/components/ui/heading';
 import { DescriptionList, DescriptionTerm, DescriptionDetails } from '@/components/ui/description-list';
-import { api } from '@/lib/api';
-import toast from 'react-hot-toast';
-import { SitePublicSettings } from '@/types';
+import { getPublicSettings } from '@/lib/public-site-data';
+
+export const metadata: Metadata = {
+  title: '사이트 설정 | 승우의 포트폴리오',
+  description: '포트폴리오에 적용된 공개 사이트 설정을 확인합니다.',
+  alternates: { canonical: '/settings' },
+};
 /**
  * @component SettingsPage
  * @description 방문자가 확인할 수 있는 사이트 설정 정보를 조회하고 표시한다.
  * @returns {JSX.Element} 설정 정보 요약 페이지 컴포넌트.
  */
-export default function SettingsPage() {
-  const [settings, setSettings] = useState<SitePublicSettings>({});
-  const [loading, setLoading] = useState(true);
-  useEffect(() => {
-    fetchSettings();
-  }, []);
-  /**
-   * @function fetchSettings
-   * @description API에서 사이트 설정 값을 가져와 상태를 갱신한다.
-   * @returns {Promise<void>} 설정 로딩이 끝나면 해결되는 프로미스.
-   */
-  const fetchSettings = async () => {
-    try {
-      const response = await api.get<SitePublicSettings>('/settings');
-      if (response.data) {
-        setSettings(response.data);
-      }
-    } catch {
-      toast.error('설정을 가져오는데 실패했습니다.');
-    } finally {
-      setLoading(false);
-    }
-  };
+export default async function SettingsPage() {
+  const response = await getPublicSettings().catch(() => undefined);
+  const failed = response?.success !== true;
+  const settings = response?.success && response.data ? response.data : {};
   /**
    * @function renderSettingValue
    * @description 설정 값 타입에 따라 적절한 렌더링 방식을 반환한다.
@@ -40,7 +25,7 @@ export default function SettingsPage() {
    * @param {string | number | boolean | Record<string, unknown>} value 렌더링할 값.
    * @returns {JSX.Element} 렌더링 결과 요소.
    */
-  const renderSettingValue = (key: string, value: string | number | boolean | Record<string, unknown>) => {
+  const renderSettingValue = (key: string, value: unknown) => {
     if (value === undefined || value === null || value === '') {
       return <span className="muted-text italic">설정되지 않음</span>;
     }
@@ -132,7 +117,7 @@ export default function SettingsPage() {
    * @returns {Record<string, Record<string, string | number | boolean | Record<string, unknown>>>} 그룹화된 설정 객체.
    */
   const groupSettings = () => {
-    const groups: { [key: string]: { [key: string]: string | number | boolean | Record<string, unknown> } } = {
+    const groups: Record<string, Record<string, unknown>> = {
       '사이트 정보': {},
       '연락처 및 소셜': {},
       '디자인': {},
@@ -151,9 +136,6 @@ export default function SettingsPage() {
     });
     return groups;
   };
-  if (loading) {
-    return <div className="site-container site-section" role="status"><p className="section-label">사이트 정보</p><h1 className="page-heading mt-5">사이트 설정</h1><p className="page-intro mt-6">설정을 불러오는 중입니다.</p></div>;
-  }
   const groupedSettings = groupSettings();
   return (
     <div className="site-container site-section">
@@ -163,12 +145,15 @@ export default function SettingsPage() {
           if (Object.keys(groupSettings).length === 0) return null;
           return <section key={groupName} className="surface-card p-6 sm:p-8"><Heading level={2}>{groupName}</Heading><DescriptionList className="mt-6">
             {Object.entries(groupSettings).map(([key, value]) => <Fragment key={key}>
-              <DescriptionTerm><span className="block text-sm text-zinc-700 dark:text-zinc-300">{getSettingDescription(key)}</span><code className="mt-1 block break-all text-xs text-zinc-400 dark:text-zinc-500">{key}</code></DescriptionTerm>
+              <DescriptionTerm><span className="block text-sm text-zinc-700 dark:text-zinc-300">{getSettingDescription(key)}</span><code className="mt-1 block break-all text-xs muted-text">{key}</code></DescriptionTerm>
               <DescriptionDetails className="min-w-0 break-words">{renderSettingValue(key, value)}</DescriptionDetails>
             </Fragment>)}
           </DescriptionList></section>;
         })}
-        {Object.keys(settings).length === 0 && <p className="surface-card p-8 muted-text">표시할 공개 설정이 없습니다.</p>}
+        {failed ? <section role="alert" className="surface-card p-8">
+          <p className="muted-text">공개 설정을 불러오지 못했습니다.</p>
+          <a href="/settings" className="action-secondary mt-4">다시 확인</a>
+        </section> : Object.keys(settings).length === 0 && <p className="surface-card p-8 muted-text">표시할 공개 설정이 없습니다.</p>}
         <p className="border-l-2 border-teal-600 pl-5 text-sm leading-7 muted-text">이 페이지는 사이트의 공개 설정 정보를 보여줍니다. 설정을 변경하려면 관리자 계정으로 로그인하여 관리자 페이지를 이용해 주세요.</p>
       </div>
     </div>

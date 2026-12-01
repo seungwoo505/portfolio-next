@@ -5,7 +5,7 @@ const { createHarness, loadWithMocks, nodes } = require('./helpers/react-harness
 function deferred() { let resolve, reject; const promise = new Promise((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; }
 async function setup(t) {
   const harness = createHarness(), list = deferred(), settings = deferred(), requests = [];
-  const Page = loadWithMocks(path.resolve(__dirname, '../src/app/(site)/projects/page.tsx'), {
+  const Page = loadWithMocks(path.resolve(__dirname, '../src/app/(site)/projects/ProjectsListClient.tsx'), {
     react: harness.react, 'next/link': 'a', 'react-hot-toast': Object.assign(() => {}, { error() {} }),
     '@/components/ScrollProgress': () => null, '@/components/ProjectCoverImage': () => null,
     '@/lib/api': { projectApi: { getAllProjects: () => { requests.push('projects'); return list.promise; } }, api: { get: endpoint => { requests.push(endpoint); return endpoint === '/settings' ? settings.promise : Promise.resolve({ success: true, data: [] }); } } },

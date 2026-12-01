@@ -14,7 +14,28 @@ test('동일한 공개 GET은 정규화된 경로와 쿼리로 진행 중에만 
   assert.equal(calls.length, 1);
   finish(0); assert.deepEqual(await first, await second);
   const fresh = client.get('/settings', { a: 1, b: 2 }); assert.equal(calls.length, 2); finish(1); await fresh;
-  assert.equal(calls[0].init.cache, 'no-store'); assert.match(calls[0].url, /_t=\d+/);
+  assert.equal(calls[0].init.cache, 'no-store');
+  assert.doesNotMatch(calls[0].url, /_t=/);
+  assert.deepEqual([...calls[0].init.headers], [['accept', 'application/json']]);
+});
+
+test('접수 상태와 비공개 GET은 캐시하지 않는다', async t => {
+  const { client, calls, finish } = setup(t);
+  const pending = [client.get('/public/contact/status'), client.get('/admin/settings')];
+  assert.ok(calls.every(call => call.init.cache === 'no-store'));
+  assert.doesNotMatch(calls[0].url, /_t=/);
+  assert.deepEqual([...calls[0].init.headers], [['accept', 'application/json']]);
+  calls.forEach((_, index) => finish(index));
+  await Promise.all(pending);
+});
+
+test('브라우저의 프로젝트·블로그 조회도 이전 HTTP 캐시를 우회한다', async t => {
+  const { client, calls, finish } = setup(t);
+  const paths = ['/projects', '/public/projects/project-a', '/public/posts', '/public/posts/tag/tag-a'];
+  const pending = paths.map(path => client.get(path));
+  calls.forEach((_, index) => finish(index));
+  await Promise.all(pending);
+  assert.ok(calls.every(call => call.init.cache === 'no-store'));
 });
 test('실패한 공개 GET은 제거해 다음 요청에서 재시도한다', async t => {
   const { client, calls, finish } = setup(t);

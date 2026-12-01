@@ -49,6 +49,7 @@ function createFixtureRouter() {
     const search = params.get('search')?.toLowerCase();
     if (search) found = found.filter((item) => `${item.title || item.name} ${item.description || item.excerpt || ''}`.toLowerCase().includes(search));
     if (params.get('featured') === 'true') found = found.filter((item) => item.featured);
+    if (params.get('featured') === 'false') found = found.filter((item) => !item.featured);
     if (params.get('status') === 'published') found = found.filter((item) => item.is_published);
     if (params.get('status') === 'draft') found = found.filter((item) => !item.is_published);
     for (const field of ['tags', 'skills']) {

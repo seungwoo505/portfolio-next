@@ -214,10 +214,11 @@ export default function ProjectsPage() {
         <div className="bg-white dark:bg-slate-800 rounded-lg shadow-sm border border-slate-200 dark:border-slate-700 p-6 mb-6">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+              <label htmlFor="project-list-search" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                 검색
               </label>
               <input
+                id="project-list-search"
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -226,10 +227,11 @@ export default function ProjectsPage() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+              <label htmlFor="project-status-filter" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                 상태
               </label>
               <select
+                id="project-status-filter"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as 'all' | 'published' | 'draft')}
                 className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-slate-700 text-slate-900 dark:text-white"
@@ -240,10 +242,11 @@ export default function ProjectsPage() {
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+              <label htmlFor="project-featured-filter" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                 대표 프로젝트
               </label>
               <select
+                id="project-featured-filter"
                 value={featuredFilter}
                 onChange={(e) => setFeaturedFilter(e.target.value as 'all' | 'featured' | 'not-featured')}
                 className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-slate-700 text-slate-900 dark:text-white"
@@ -254,12 +257,12 @@ export default function ProjectsPage() {
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+              <p className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                 결과
-              </label>
-              <div className="px-3 py-2 bg-slate-100 dark:bg-slate-600 rounded-lg text-slate-700 dark:text-slate-300">
+              </p>
+              <output className="block px-3 py-2 bg-slate-100 dark:bg-slate-600 rounded-lg text-slate-700 dark:text-slate-300">
                 {filteredProjects.length}개
-              </div>
+              </output>
             </div>
           </div>
         </div>
@@ -271,12 +274,14 @@ export default function ProjectsPage() {
           ) : loadError ? (
             <AdminErrorState
               embedded
+              heading="h2"
               description={loadError}
               onRetry={fetchProjects}
             />
           ) : filteredProjects.length === 0 ? (
             <AdminEmptyState
               embedded
+              heading="h2"
               icon={Star}
               title={searchQuery || statusFilter !== 'all' || featuredFilter !== 'all' ? '검색 결과가 없습니다' : '프로젝트가 없습니다'}
               description={
@@ -431,7 +436,7 @@ export default function ProjectsPage() {
                   );
                 })}
               </div>
-              <div className="hidden overflow-x-auto lg:block">
+              <div role="region" aria-label="프로젝트 목록" tabIndex={0} className="hidden overflow-x-auto focus-visible:-outline-offset-2 lg:block">
               <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-700">
                 <thead className="bg-slate-50 dark:bg-slate-700">
                   <tr>

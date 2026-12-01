@@ -35,9 +35,10 @@ async function contextFor(options = {}) {
     const state = window.__connectedMotion = { animations: [], cssAnimations: [], overlays: [], layouts: [], maxOverlays: 0, idFor(element) { if (!ids.has(element)) ids.set(element, ++sequence); return ids.get(element); } };
     const original = Element.prototype.animate;
     Element.prototype.animate = function (...args) {
-      const animation = original.apply(this, args);
       const kind = this.matches('[data-hero-line]') ? 'hero' : this.matches('[data-nav-indicator]') ? 'nav' : this.matches('[data-layout-id]') ? 'layout' : this.matches('.project-image-transition') ? 'overlay' : null;
-      if (kind) state.animations.push({ kind, id: state.idFor(this), layoutId: this.getAttribute('data-layout-id'), frames: args[0], duration: typeof args[1] === 'number' ? args[1] : args[1]?.duration, actualDuration: animation.effect?.getTiming().duration, playState: animation.playState, time: performance.now() });
+      const baseBounds = kind === 'overlay' ? this.getBoundingClientRect().toJSON() : undefined;
+      const animation = original.apply(this, args);
+      if (kind) state.animations.push({ kind, id: state.idFor(this), layoutId: this.getAttribute('data-layout-id'), frames: args[0], baseBounds, duration: typeof args[1] === 'number' ? args[1] : args[1]?.duration, actualDuration: animation.effect?.getTiming().duration, playState: animation.playState, time: performance.now() });
       return animation;
     };
     document.addEventListener('animationstart', event => {
@@ -96,9 +97,16 @@ async function assertSharedImageAnimation(page, slug, viewport) {
   assert.equal(animation.actualDuration, 380);
   assert.equal(animation.playState, 'running', 'The shared-image animation was created without playing');
   assert.ok(Array.isArray(animation.frames) && animation.frames.length >= 2);
-  const bounds = frame => Object.fromEntries(['left', 'top', 'width', 'height'].map(key => [key, Number.parseFloat(frame[key])]));
-  const source = bounds(animation.frames[0]);
-  const destination = bounds(animation.frames.at(-1));
+  assert.ok(animation.frames.every(frame => Object.keys(frame).every(key => ['transform', 'opacity', 'offset'].includes(key))), 'The overlay should animate only transform and opacity');
+  const [source, destination] = await page.evaluate(({ baseBounds, frames }) => [frames[0], frames.at(-1)].map(frame => {
+    const matrix = new DOMMatrixReadOnly(frame.transform);
+    return {
+      left: baseBounds.left + matrix.e,
+      top: baseBounds.top + matrix.f,
+      width: baseBounds.width * matrix.a,
+      height: baseBounds.height * matrix.d,
+    };
+  }), animation);
   const target = await page.locator(`[data-project-image="${slug}"][data-project-image-role="detail"]`).evaluate(element => {
     const rect = element.getBoundingClientRect();
     return { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
@@ -317,7 +325,7 @@ async function assertSupersededRouteCleanup(page) {
       report.backNavigationScope = {
         verified: 'Default all-projects list keys, visible card area, native Back, and detail view increment; filtered list movement is checked separately.',
         limitation: 'Filtered state persistence across route remount is not a pre-existing behavior and is not claimed by this test.',
-        evidence: 'HEAD and current src/app/(site)/projects/page.tsx initialize selectedTechs with useState<string[]>([]) and provide no URL/history/session restoration.',
+        evidence: 'The default URL has no technology filters. Interactive filter changes remain local unless applied with a native GET form.',
       };
       await page.locator('[data-project-image-role="list"]').first().scrollIntoViewIfNeeded();
       const beforeKeys = await page.locator('[data-animated-list] [data-layout-id]').evaluateAll(elements => elements.map(element => element.getAttribute('data-layout-id')));
@@ -354,9 +362,8 @@ async function assertSupersededRouteCleanup(page) {
       await image.click({ modifiers: ['Control'] });
       const popup = await popupPromise;
       try {
-        await popup.waitForLoadState('domcontentloaded');
+        await popup.waitForURL(url => url.origin === new URL(baseUrl).origin && url.pathname.startsWith('/projects/'), { waitUntil: 'domcontentloaded' });
         assert.equal(new URL(page.url()).pathname, '/projects');
-        assert.ok(new URL(popup.url()).pathname.startsWith('/projects/'));
         assert.equal(await page.evaluate(() => window.__connectedMotion.overlays.length), 0);
       } finally { await popup.close(); }
     });

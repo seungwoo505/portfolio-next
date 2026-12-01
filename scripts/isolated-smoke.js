@@ -15,8 +15,8 @@ fs.mkdirSync(output, { recursive: true });
 const report = { startedAt: new Date().toISOString(), baseUrl, apiUrl, checks: [], blockedRequests: [], browserErrors: [], fixture: true };
 let browser;
 
-async function createContext({ mobile = false, theme = 'light' } = {}) {
-  const context = await browser.newContext({ viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 1000 }, isMobile: mobile, deviceScaleFactor: 1, colorScheme: theme, reducedMotion: 'reduce', serviceWorkers: 'block' });
+async function createContext({ mobile = false, theme = 'light', javaScriptEnabled = true } = {}) {
+  const context = await browser.newContext({ viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 1000 }, isMobile: mobile, deviceScaleFactor: 1, colorScheme: theme, reducedMotion: 'reduce', serviceWorkers: 'block', javaScriptEnabled });
   await context.addInitScript((value) => {
     if (!['http:', 'https:'].includes(location.protocol)) return;
     try {
@@ -84,20 +84,45 @@ async function publicInteractions() {
     assert.equal(await page.locator('[aria-label="기술 스택 필터"] button[aria-pressed="true"]').count(), 2);
     await page.locator('[data-all-projects]').click();
     await page.getByRole('combobox', { name: '프로젝트 정렬 방식 선택' }).selectOption('title');
-    await page.getByRole('button', { name: '다음', exact: true }).click();
-    await page.getByRole('button', { name: '이전', exact: true }).click();
+    const pagination = page.getByRole('navigation', { name: '페이지 이동' });
+    await pagination.getByRole('link', { name: '다음', exact: true }).click();
+    await page.waitForFunction(() => document.activeElement?.id === 'project-list-results');
+    await page.getByRole('status').filter({ hasText: '2페이지.' }).waitFor({ state: 'attached' });
+    await pagination.getByRole('link', { name: '이전', exact: true }).click();
   });
   await check('blog search, multiple tags and sorting', async () => {
     await goto(page, '/blog');
-    await page.getByRole('searchbox', { name: '블로그 포스트 검색' }).fill('no-matching-fixture');
+    await page.getByRole('searchbox', { name: '글 검색' }).fill('no-matching-fixture');
     await page.getByRole('heading', { name: '검색 결과가 없습니다.' }).waitFor();
-    await page.getByRole('searchbox', { name: '블로그 포스트 검색' }).fill('');
+    await page.getByRole('searchbox', { name: '글 검색' }).fill('');
     const tags = page.locator('[data-blog-tag]');
     assert.ok(await tags.count() >= 2);
     await tags.nth(0).click(); await tags.nth(1).click();
     assert.equal(await page.locator('[data-blog-tag][aria-pressed="true"]').count(), 2);
     await page.locator('[data-all-posts]').click();
     await page.getByRole('combobox', { name: '블로그 정렬 방식 선택' }).selectOption('view_count');
+  });
+  await check('contact pointer submits an invalid focused draft to native validation on the first click', async () => {
+    await goto(page, '/contact');
+    const email = page.locator('#email');
+    await email.pressSequentially('invalid-email');
+    const contactPosts = [];
+    const collectPost = (request) => {
+      if (request.url() === `${apiUrl}/public/contact` && request.method() === 'POST') contactPosts.push(request);
+    };
+    page.on('request', collectPost);
+    try {
+      await page.getByRole('button', { name: '메시지 전송', exact: true }).click();
+      await page.waitForFunction(() => document.activeElement?.id === 'name');
+      await page.locator('#name-error').waitFor();
+      await page.locator('#email-error').waitFor();
+      await page.locator('#message-error').waitFor();
+      assert.equal(await email.getAttribute('aria-invalid'), 'true');
+      assert.equal(await email.getAttribute('aria-describedby'), 'email-error');
+      assert.equal(contactPosts.length, 0);
+    } finally {
+      page.off('request', collectPost);
+    }
   });
   await check('contact submits only to local fixture', async () => {
     await goto(page, '/contact');
@@ -128,7 +153,7 @@ async function publicInteractions() {
       await page.locator('#email').fill('browser@example.invalid');
       await page.locator('#message').fill(draft);
       await page.getByRole('button', { name: '메시지 전송', exact: true }).click();
-      await page.getByText(message, { exact: true }).waitFor();
+      await page.locator('form [role="alert"]').getByText(message, { exact: true }).waitFor();
       await page.getByRole('button', { name: '다시 전송', exact: true }).waitFor();
       assert.equal(await page.locator('#message').inputValue(), draft);
     } finally {
@@ -143,24 +168,22 @@ async function publicInteractions() {
     await goto(page, '/about');
     assert.notEqual(await page.evaluate(() => document.documentElement.classList.contains('dark')), before);
   });
-  await check('failed project request displays recoverable error state', async () => {
-    const pattern = `${apiUrl}/public/projects**`;
-    await context.route(pattern, (route) => route.fulfill({ status: 503, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': new URL(baseUrl).origin }, body: JSON.stringify({ success: false, message: '로컬 fixture 실패 상태 검증' }) }));
-    await goto(page, '/projects');
-    await page.getByRole('button', { name: /다시/ }).waitFor();
-    await context.unroute(pattern);
-  });
-  await check('project loading state remains visible while local response is pending', async () => {
-    const pattern = `${apiUrl}/public/projects**`;
-    let release;
-    const waiting = new Promise((resolve) => { release = resolve; });
-    await context.route(pattern, async (route) => { await waiting; await route.continue(); });
+  await check('public lists render without duplicate browser list requests', async () => {
+    const requests = [];
+    const collectList = request => {
+      const url = new URL(request.url());
+      if (url.origin === new URL(apiUrl).origin && ['/public/projects', '/public/posts'].includes(url.pathname)) requests.push(url.href);
+    };
+    page.on('request', collectList);
     try {
-      await page.goto(`${baseUrl}/projects`, { waitUntil: 'domcontentloaded' });
-      await page.locator('[aria-label="프로젝트 목록"][aria-busy="true"]').waitFor();
-    } finally { release(); }
-    await page.locator('[aria-label="프로젝트 목록"][aria-busy="false"]').waitFor();
-    await context.unroute(pattern);
+      for (const [path, label] of [['/projects', '프로젝트 목록'], ['/blog', '블로그 목록']]) {
+        await goto(page, path);
+        const list = page.getByRole('region', { name: label, exact: true });
+        assert.equal(await list.getAttribute('aria-busy'), 'false');
+        assert.equal(await list.getByRole('article').count(), 6);
+      }
+      assert.deepEqual(requests, []);
+    } finally { page.off('request', collectList); }
   });
   await check('fresh contact status overrides cached public settings', async () => {
     const settingsPattern = `${apiUrl}/public/settings**`;
@@ -184,13 +207,44 @@ async function publicInteractions() {
   const mobilePage = await mobileContext.newPage();
   await check('mobile menu opens and navigates', async () => {
     await goto(mobilePage, '/');
-    await mobilePage.getByRole('button', { name: '메뉴 열기', exact: true }).click();
-    await mobilePage.getByRole('button', { name: '메뉴 닫기', exact: true }).waitFor();
-    await mobilePage.getByRole('link', { name: '소개', exact: true }).filter({ visible: true }).last().click();
+    await mobilePage.locator('summary[aria-controls="mobile-navigation"]').click();
+    const menu = mobilePage.getByRole('navigation', { name: '모바일 메뉴', exact: true });
+    await menu.getByRole('link', { name: '소개', exact: true }).click();
     await mobilePage.waitForURL(`${baseUrl}/about`);
     await noOverflow(mobilePage, 'mobile menu');
   });
   await mobileContext.close();
+  await check('no-JavaScript mobile pages show real lists, search, pagination and detail body', async () => {
+    const readingContext = await createContext({ mobile: true, javaScriptEnabled: false });
+    try {
+      const reading = await readingContext.newPage();
+      for (const [path, label, searchLabel, searchValue] of [
+        ['/projects', '프로젝트 목록', '프로젝트 검색', '프로젝트 14'],
+        ['/blog', '블로그 목록', '글 검색', '개발 기록 14'],
+      ]) {
+        await goto(reading, path);
+        const list = reading.getByRole('region', { name: label, exact: true });
+        assert.equal(await list.getByRole('article').count(), 6);
+        if (path === '/projects') {
+          const covers = list.locator('[data-project-image] img');
+          assert.equal(await covers.first().getAttribute('fetchpriority'), 'high');
+          assert.equal(await covers.nth(1).getAttribute('loading'), 'lazy');
+        }
+        const firstItem = await list.getByRole('heading', { level: 3 }).first().textContent();
+        const pagination = reading.getByRole('navigation', { name: '페이지 이동' });
+        await pagination.getByRole('link', { name: '2 페이지', exact: true }).click();
+        await reading.waitForURL(url => url.searchParams.get('page') === '2');
+        assert.notEqual(await list.getByRole('heading', { level: 3 }).first().textContent(), firstItem);
+        await reading.getByRole('searchbox', { name: searchLabel }).fill(searchValue);
+        await reading.getByRole('button', { name: '검색 및 정렬 적용' }).click();
+        await reading.waitForURL(url => url.searchParams.get('q') === searchValue);
+        assert.equal(await list.getByRole('article').count(), 1);
+        await list.getByRole('heading', { level: 3 }).getByRole('link').click();
+        await reading.getByRole('heading', { name: '로컬 검증 데이터', exact: true }).waitFor();
+        await noOverflow(reading, `${path} without JavaScript`);
+      }
+    } finally { await readingContext.close(); }
+  });
 }
 async function responsiveAdminScreens() {
   for (const options of [{ mobile: false, theme: 'dark' }, { mobile: true, theme: 'light' }, { mobile: true, theme: 'dark' }]) {
@@ -210,6 +264,19 @@ async function responsiveAdminScreens() {
         await page.screenshot({ path: path.join(output, `${label.replace(/ /g, '-')}-${pathname.replace(/\//g, '_')}.png`), fullPage: true });
       }
       if (options.mobile) {
+        await goto(page, '/admin/contacts');
+        await page.locator('button[aria-controls="contact-message-detail"]').first().click();
+        const deleteMessage = page.locator('#contact-message-detail').getByRole('button', { name: '삭제', exact: true });
+        await deleteMessage.waitFor({ state: 'visible' });
+        for (const width of [390, 320]) {
+          await page.setViewportSize({ width, height: 844 });
+          await noOverflow(page, `${label} selected contact at ${width}px`);
+          const rect = await deleteMessage.boundingBox();
+          assert.ok(rect && rect.x >= 0 && rect.x + rect.width <= width + 1, `${label} contact delete is outside ${width}px: ${JSON.stringify(rect)}`);
+        }
+        await deleteMessage.click();
+        await page.getByRole('dialog').getByRole('button', { name: '취소', exact: true }).click();
+        await page.setViewportSize({ width: 390, height: 844 });
         const toggle = page.getByRole('button', { name: '관리자 메뉴 열기', exact: true });
         await toggle.click();
         await page.getByRole('navigation', { name: '관리자 메뉴', exact: true }).getByRole('link', { name: '대시보드', exact: true }).click();

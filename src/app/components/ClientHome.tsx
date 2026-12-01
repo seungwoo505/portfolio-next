@@ -83,14 +83,14 @@ export default function ClientHome({ blogPosts: initialBlogPosts = EMPTY_POSTS, 
   const currentSkills = activeSkillTab === 'all' ? skills : categorizedSkills[activeSkillTab] || [];
   const featuredProjects = projects.filter(project => project.featured);
   if (error) return <HomeErrorState />;
-  if (isDataLoading) return <HomeLoadingState />;
-
   return <div>
     <ScrollProgress />
     <HomeHeroSection displayName={personalInfo?.full_name || personalInfo?.name || FALLBACK_PROFILE.name} displayDescription={personalInfo?.bio || personalInfo?.about || FALLBACK_PROFILE.description} titleWords={FALLBACK_PROFILE.titleWords} />
+    {isDataLoading ? <HomeLoadingState /> : <>
     <HomeFeaturedProjects loading={loading} projects={featuredProjects} />
     <HomeSkillsSection loading={loading} activeSkillTab={activeSkillTab} setActiveSkillTab={setActiveSkillTab} categorizedSkills={categorizedSkills} currentSkills={currentSkills} />
     <HomeLatestArticles loading={loading} posts={blogPosts} />
+    </>}
     <Container className="pb-16 sm:pb-24"><div className="flex flex-col items-start justify-between gap-6 rounded-2xl border border-zinc-200 bg-zinc-50 p-7 sm:flex-row sm:items-center sm:p-10 dark:border-zinc-800 dark:bg-zinc-800/40"><div><p className="section-label">연락하기</p><h2 className="mt-3 text-2xl font-semibold tracking-tight">함께 이야기 나눠요.</h2><p className="muted-text mt-3 text-sm leading-7">프로젝트에 대한 질문이나 협업 이야기를 기다립니다.</p></div><Link href="/contact" prefetch={false} className="action-primary shrink-0">연락처 보기<ArrowUpRight size={16} aria-hidden="true" /></Link></div></Container>
   </div>;
 }

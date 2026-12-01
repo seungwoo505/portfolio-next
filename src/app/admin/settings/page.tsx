@@ -1,11 +1,24 @@
 'use client';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef, type KeyboardEvent } from 'react';
 import { useAdmin } from '@/contexts/AdminContext';
 import { authApi } from '@/lib/api';
 import toast from 'react-hot-toast';
 import { AdminSettingEntry, AdminSettingsMap } from '@/types';
 import { ensureApiSuccess, getErrorMessage } from '@/utils/api-response';
 import { AdminErrorState } from '../components/AdminState';
+
+const settingsTabs = [
+  { id: 'general', title: '사이트 기본' },
+  { id: 'seo', title: 'SEO 및 메타' },
+  { id: 'contact', title: '연락처' },
+  { id: 'social', title: '소셜 미디어' },
+  { id: 'features', title: '기능 설정' },
+  { id: 'design', title: '디자인' },
+  { id: 'security', title: '보안' },
+  { id: 'other', title: '기타' },
+] as const;
+type SettingsTab = typeof settingsTabs[number]['id'];
+
 /**
  * @description 사이트 전역 설정을 관리하는 관리자 페이지입니다.
  * @returns {JSX.Element} 설정 관리 페이지 컴포넌트.
@@ -16,7 +29,8 @@ export default function SettingsPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [activeTab, setActiveTab] = useState('general');
+  const [activeTab, setActiveTab] = useState<SettingsTab>('general');
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [changedSettings, setChangedSettings] = useState<{ [key: string]: string | number | boolean | Record<string, unknown> }>({});
   const getDefaultSettings = (): AdminSettingsMap => {
     return {
@@ -624,23 +638,19 @@ export default function SettingsPage() {
     });
     return tabSettings;
   };
-  /**
-   * @description 탭 이름에 해당하는 한국어 제목을 반환합니다.
-   * @param {string} tabName 탭 이름.
-   * @returns {string} 탭 제목.
-   */
-  const getTabTitle = (tabName: string) => {
-    const titles: { [key: string]: string } = {
-      general: '사이트 기본',
-      seo: 'SEO 및 메타',
-      contact: '연락처',
-      social: '소셜 미디어',
-      features: '기능 설정',
-      design: '디자인',
-      security: '보안',
-      other: '기타'
-    };
-    return titles[tabName] || tabName;
+  const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const count = settingsTabs.length;
+    let nextIndex: number;
+    switch (event.key) {
+      case 'ArrowLeft': nextIndex = (index + count - 1) % count; break;
+      case 'ArrowRight': nextIndex = (index + 1) % count; break;
+      case 'Home': nextIndex = 0; break;
+      case 'End': nextIndex = count - 1; break;
+      default: return;
+    }
+    event.preventDefault();
+    setActiveTab(settingsTabs[nextIndex].id);
+    tabRefs.current[nextIndex]?.focus();
   };
   if (!isAuthenticated) {
     return (
@@ -675,6 +685,7 @@ export default function SettingsPage() {
       </div>
     );
   }
+  const currentSettings = Object.entries(getTabSettings(activeTab));
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 py-8">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -684,61 +695,71 @@ export default function SettingsPage() {
             <p className="text-gray-600 dark:text-gray-400 mt-1">사이트의 다양한 설정을 관리할 수 있습니다.</p>
           </div>
           <div className="overflow-x-auto border-b border-gray-200 dark:border-slate-700">
-            <nav className="-mb-px flex min-w-max gap-6 px-4 sm:px-6">
-              {['general', 'seo', 'contact', 'social', 'features', 'design', 'security', 'other'].map((tab) => (
+            <div role="tablist" aria-label="설정 분류" className="-mb-px flex min-w-max gap-6 px-4 sm:px-6">
+              {settingsTabs.map(({ id, title }, index) => (
                 <button
-                  key={tab}
-                  onClick={() => setActiveTab(tab)}
+                  key={id}
+                  ref={element => { tabRefs.current[index] = element; }}
+                  type="button"
+                  role="tab"
+                  id={`settings-tab-${id}`}
+                  aria-controls={`settings-panel-${id}`}
+                  aria-selected={activeTab === id}
+                  tabIndex={activeTab === id ? 0 : -1}
+                  onClick={() => setActiveTab(id)}
+                  onKeyDown={event => handleTabKeyDown(event, index)}
                   className={`whitespace-nowrap border-b-2 px-1 py-3 text-sm font-medium ${
-                    activeTab === tab
+                    activeTab === id
                       ? 'border-blue-500 text-blue-600 dark:text-blue-400'
                       : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:border-gray-300 dark:hover:border-slate-600'
                   }`}
                 >
-                  {getTabTitle(tab)}
+                  {title}
                 </button>
               ))}
-            </nav>
+            </div>
           </div>
           <form onSubmit={handleSubmit} className="p-4 sm:p-6">
-            {(() => {
-              const currentSettings = getTabSettings(activeTab);
-              if (Object.keys(currentSettings).length === 0) {
-                return (
+            {settingsTabs.map(({ id }) => (
+              <div
+                key={id}
+                role="tabpanel"
+                id={`settings-panel-${id}`}
+                aria-labelledby={`settings-tab-${id}`}
+                className="space-y-4"
+                hidden={activeTab !== id}
+                tabIndex={activeTab === id && currentSettings.length === 0 ? 0 : undefined}
+              >
+                {activeTab === id && (currentSettings.length ? currentSettings.map(([key, setting]) => (
+                  <div key={key} className="flex flex-col gap-3 rounded-lg bg-gray-50 p-4 dark:bg-slate-800 sm:flex-row sm:items-start sm:gap-4">
+                    <div className="min-w-0 flex-1">
+                      <div className="mb-1 flex flex-wrap items-center gap-2">
+                        <label htmlFor={`setting-${key}`} className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                          {setting.description || key}
+                        </label>
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${
+                          Boolean(setting.is_public)
+                            ? 'bg-green-100 dark:bg-green-900/20 text-green-800 dark:text-green-300'
+                            : 'bg-red-100 dark:bg-red-900/20 text-red-800 dark:text-red-300'
+                        }`}>
+                          {Boolean(setting.is_public) ? '공개' : '비공개'}
+                        </span>
+                        {changedSettings[key] !== undefined && (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-yellow-100 dark:bg-yellow-900/20 text-yellow-800 dark:text-yellow-300">
+                            변경됨
+                          </span>
+                        )}
+                      </div>
+                      {renderSettingInput(key, setting)}
+                    </div>
+                  </div>
+                )) : (
                   <div className="text-center py-8 text-gray-500 dark:text-gray-400">
                     이 탭에는 설정이 없습니다.
                   </div>
-                );
-              }
-              return (
-                <div className="space-y-4">
-                  {Object.entries(currentSettings).map(([key, setting]) => (
-                    <div key={key} className="flex flex-col gap-3 rounded-lg bg-gray-50 p-4 dark:bg-slate-800 sm:flex-row sm:items-start sm:gap-4">
-                      <div className="min-w-0 flex-1">
-                        <div className="mb-1 flex flex-wrap items-center gap-2">
-                          <label htmlFor={`setting-${key}`} className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                            {setting.description || key}
-                          </label>
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${
-                            Boolean(setting.is_public)
-                              ? 'bg-green-100 dark:bg-green-900/20 text-green-800 dark:text-green-300' 
-                              : 'bg-red-100 dark:bg-red-900/20 text-red-800 dark:text-red-300'
-                          }`}>
-                            {Boolean(setting.is_public) ? '공개' : '비공개'}
-                          </span>
-                          {changedSettings[key] !== undefined && (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-yellow-100 dark:bg-yellow-900/20 text-yellow-800 dark:text-yellow-300">
-                              변경됨
-                            </span>
-                          )}
-                        </div>
-                        {renderSettingInput(key, setting)}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              );
-            })()}
+                ))}
+              </div>
+            ))}
             <div className="flex flex-col gap-3 border-t border-gray-200 pt-6 dark:border-slate-700 sm:flex-row sm:items-center sm:justify-between">
               <div className="text-sm text-gray-600 dark:text-gray-400">
                 {Object.keys(changedSettings).length > 0 && (

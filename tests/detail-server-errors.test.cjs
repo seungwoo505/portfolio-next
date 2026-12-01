@@ -57,7 +57,7 @@ test('앞의 404 뒤 fallback 503도 일시적 오류를 보존한다', async t 
   await assert.rejects(server.serverFetch('/public/projects/local'), error => error.status === 503);
 });
 
-test('기본 캐시와 primary/fallback 제한 시간을 유지하며 정상 fallback 데이터를 반환한다', async t => {
+test('프로젝트는 primary/fallback 모두 캐시를 우회하며 기존 제한 시간을 유지한다', async t => {
   const delays = [];
   const realSetTimeout = global.setTimeout;
   t.mock.method(global, 'setTimeout', (fn, delay, ...args) => {
@@ -68,7 +68,17 @@ test('기본 캐시와 primary/fallback 제한 시간을 유지하며 정상 fal
   const { server, requests } = setupFetch(t, [{ status: 503 }, { status: 200, data: { success: true, data } }]);
   assert.deepEqual(await server.serverFetch('/public/projects/local'), { success: true, data });
   assert.deepEqual(delays, [1500, 5000]);
-  assert.deepEqual(requests.map(({ init }) => [init.cache, init.next.revalidate]), [['force-cache', 300], ['force-cache', 300]]);
+  assert.deepEqual(requests.map(({ init }) => [init.cache, init.next]), [['no-store', undefined], ['no-store', undefined]]);
+});
+
+test('프로젝트와 블로그 목록 및 상세, 공개 설정은 서버 캐시를 우회한다', async t => {
+  const { server, requests } = setupFetch(t, [{ status: 200 }]);
+  for (const path of ['/public/projects', '/public/posts', '/public/posts/detail', '/public/posts/tag/tag-a', '/public/settings', '/public/profile']) {
+    await server.serverFetch(path);
+  }
+  assert.deepEqual(requests.map(({ init }) => init.cache), [
+    'no-store', 'no-store', 'no-store', 'no-store', 'no-store', 'force-cache',
+  ]);
 });
 
 for (const kind of ['projects', 'blog']) {

@@ -5,17 +5,17 @@ import dynamic from "next/dynamic";
 import toast from "react-hot-toast";
 import { ImagePlus, Plus, Save, Search, Sparkles, Tag, X } from "lucide-react";
 import ProjectCoverImage from "@/components/ProjectCoverImage";
+import { authApi } from "@/lib/api";
 import type {
   ChangeEvent,
   Dispatch,
   FormEvent,
-  KeyboardEvent,
   SetStateAction,
 } from "react";
-import { authApi } from "@/lib/api";
 import type { AdminProjectForm, AdminTagOption } from "@/types";
 import type { BlockEditorValue } from "@/utils/block-content";
 import { ensureApiSuccess, getErrorMessage } from "@/utils/api-response";
+import { handleEditorFormKeyDown } from "../../components/editor-form-keyboard";
 import { preprocessProjectContentForAI } from "./projectFormUtils";
 
 const BlockContentEditor = dynamic(
@@ -116,43 +116,15 @@ export default function ProjectAdminForm({
     }
   };
 
-  const submitProject = () => {
-    if (isSubmitting) {
-      return;
-    }
-
-    void onSubmit();
-  };
-
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    submitProject();
-  };
-
-  const handleFormKeyDown = (event: KeyboardEvent<HTMLFormElement>) => {
-    if (event.key !== "Enter" || event.nativeEvent.isComposing) {
-      return;
-    }
-
-    if (event.metaKey || event.ctrlKey) {
-      event.preventDefault();
-      submitProject();
-      return;
-    }
-
-    if (
-      event.target instanceof HTMLInputElement ||
-      event.target instanceof HTMLSelectElement ||
-      event.target instanceof HTMLButtonElement
-    ) {
-      event.preventDefault();
-    }
+    if (!isSubmitting) void onSubmit();
   };
 
   return (
     <form
       onSubmit={handleSubmit}
-      onKeyDown={handleFormKeyDown}
+      onKeyDownCapture={handleEditorFormKeyDown}
       className="min-h-screen bg-slate-50 dark:bg-slate-900"
     >
       <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8">
@@ -208,11 +180,14 @@ export default function ProjectAdminForm({
                 기본 정보
               </h2>
               <div className="mb-4">
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                  제목 *
+                <label htmlFor="project-title" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                  제목 <span aria-hidden="true">*</span>
                 </label>
                 <input
+                  id="project-title"
                   type="text"
+                  required
+                  pattern=".*\S.*"
                   value={formData.title}
                   onChange={(event) => onTitleChange(event.target.value)}
                   className="w-full px-4 py-3 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 placeholder-slate-500 dark:placeholder-slate-400"
@@ -220,7 +195,7 @@ export default function ProjectAdminForm({
                 />
               </div>
               <div className="mb-4">
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                <label htmlFor="project-slug" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                   슬러그 (URL)
                 </label>
                 <div className="flex items-center space-x-2">
@@ -228,6 +203,7 @@ export default function ProjectAdminForm({
                     /projects/
                   </span>
                   <input
+                    id="project-slug"
                     type="text"
                     value={formData.slug}
                     onChange={(event) =>
@@ -242,10 +218,11 @@ export default function ProjectAdminForm({
                 </div>
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                <label htmlFor="project-description" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                   한 줄 소개 *
                 </label>
                 <textarea
+                  id="project-description"
                   value={formData.description}
                   onChange={(event) =>
                     setFormData((prev) => ({
@@ -261,7 +238,7 @@ export default function ProjectAdminForm({
             </div>
             <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-800 sm:p-6">
               <div className="mb-4 flex items-center justify-between gap-4">
-                <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+                <h2 id="project-content-label" className="text-lg font-semibold text-slate-900 dark:text-white">
                   상세 내용
                 </h2>
                 <span className="text-xs text-slate-500 dark:text-slate-400">
@@ -269,6 +246,7 @@ export default function ProjectAdminForm({
                 </span>
               </div>
               <BlockContentEditor
+                labelId="project-content-label"
                 value={formData.content_json}
                 legacyMarkdown={formData.content}
                 isDarkMode={isDarkMode}
@@ -282,10 +260,11 @@ export default function ProjectAdminForm({
               </h2>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                  <label htmlFor="project-url" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                     프로젝트 URL
                   </label>
                   <input
+                    id="project-url"
                     type="url"
                     value={formData.project_url}
                     onChange={(event) =>
@@ -299,10 +278,11 @@ export default function ProjectAdminForm({
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                  <label htmlFor="project-github-url" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                     GitHub URL
                   </label>
                   <input
+                    id="project-github-url"
                     type="url"
                     value={formData.github_url}
                     onChange={(event) =>
@@ -316,10 +296,11 @@ export default function ProjectAdminForm({
                   />
                 </div>
                 <div className="md:col-span-2">
-                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                  <label htmlFor="project-image-url" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                     대표 이미지 URL
                   </label>
                   <input
+                    id="project-image-url"
                     type="url"
                     value={formData.featured_image}
                     onChange={(event) =>
@@ -332,10 +313,11 @@ export default function ProjectAdminForm({
                     placeholder="https://example.com/image.jpg"
                   />
                   <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center">
-                    <label className="inline-flex w-fit cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700">
+                    <label htmlFor="project-image-upload" className="inline-flex w-fit cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-blue-600 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700 dark:has-[:focus-visible]:outline-blue-400">
                       <ImagePlus className="h-4 w-4" />
                       이미지 업로드
                       <input
+                        id="project-image-upload"
                         type="file"
                         accept="image/jpeg,image/jpg,image/png,image/gif,image/webp"
                         onChange={handleFeaturedImageUpload}
@@ -437,7 +419,7 @@ export default function ProjectAdminForm({
               <div className="space-y-4">
                 <div>
                   <div className="flex items-center justify-between mb-2">
-                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">
+                    <label htmlFor="project-summary" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
                       프로젝트 요약
                     </label>
                     <button
@@ -460,6 +442,7 @@ export default function ProjectAdminForm({
                     </button>
                   </div>
                   <textarea
+                    id="project-summary"
                     value={formData.excerpt}
                     onChange={(event) => {
                       const value = event.target.value;
@@ -490,7 +473,7 @@ export default function ProjectAdminForm({
                 </div>
                 <div>
                   <div className="flex items-center justify-between mb-2">
-                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">
+                    <label htmlFor="project-keywords" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
                       메타 키워드
                     </label>
                     <button
@@ -512,6 +495,7 @@ export default function ProjectAdminForm({
                     </button>
                   </div>
                   <input
+                    id="project-keywords"
                     type="text"
                     value={formData.meta_keywords || ""}
                     onChange={(event) =>
@@ -565,6 +549,7 @@ export default function ProjectAdminForm({
                         <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-slate-400" />
                         <input
                           type="text"
+                          aria-label="프로젝트 태그 검색"
                           placeholder="프로젝트 태그 검색..."
                           value={tagSearchQuery}
                           onChange={(event) =>
@@ -646,11 +631,13 @@ export default function ProjectAdminForm({
               </h3>
               <div className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                    시작일 *
+                  <label htmlFor="project-start-date" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                    시작일 <span aria-hidden="true">*</span>
                   </label>
                   <input
+                    id="project-start-date"
                     type="date"
+                    required
                     value={formData.start_date}
                     onChange={(event) =>
                       setFormData((prev) => ({
@@ -662,11 +649,13 @@ export default function ProjectAdminForm({
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                    종료일 {!formData.is_ongoing && "*"}
+                  <label htmlFor="project-end-date" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                    종료일 {!formData.is_ongoing && <span aria-hidden="true">*</span>}
                   </label>
                   <input
+                    id="project-end-date"
                     type="date"
+                    required={!formData.is_ongoing}
                     value={formData.end_date}
                     onChange={(event) =>
                       setFormData((prev) => ({

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import toast from "react-hot-toast";
 import { ArrowLeft } from "lucide-react";
@@ -15,7 +15,6 @@ import {
   fetchProjectTagOptions,
   generateProjectAIKeywords,
   generateProjectAISummary,
-  generateProjectSlug,
   normalizeProjectTagOption,
   uploadProjectImage,
 } from "../components/projectFormUtils";
@@ -55,6 +54,7 @@ function EditProjectContent() {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isDarkMode, setIsDarkMode] = useState(false);
+  const originalSlug = useRef("");
 
   useEffect(() => {
     const checkDarkMode = () => {
@@ -82,10 +82,11 @@ function EditProjectContent() {
       const response = await authApi.get(`/admin/projects/slug/${encodeURIComponent(projectSlug)}`);
       ensureApiSuccess(response, "프로젝트를 불러오는데 실패했습니다.");
       const project = response.data as Project;
+      originalSlug.current = project.slug || "";
 
       setFormData({
         title: project.title || "",
-        slug: project.slug || "",
+        slug: originalSlug.current,
         description: project.description || "",
         content: project.content || "",
         content_json: project.content_json ?? null,
@@ -162,11 +163,7 @@ function EditProjectContent() {
   }, [showTagDropdown]);
 
   const handleTitleChange = (title: string) => {
-    setFormData((prev) => ({
-      ...prev,
-      title,
-      slug: generateProjectSlug(title),
-    }));
+    setFormData((prev) => ({ ...prev, title }));
   };
 
   const toggleTag = (tag: AdminTagOption) => {
@@ -214,7 +211,7 @@ function EditProjectContent() {
     try {
       const projectData = {
         title: formData.title,
-        slug: formData.slug,
+        ...(formData.slug !== originalSlug.current && { slug: formData.slug }),
         description: projectDescription,
         content: formData.content,
         content_json: formData.content_json ?? null,

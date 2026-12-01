@@ -5,7 +5,7 @@ import './responsive-list-filters.css';
 interface Props { id: string; selectedCount: number; sortLabel: string; hasSearch?: boolean; children: ReactNode; }
 export default function ResponsiveListFilters({ id, selectedCount, sortLabel, hasSearch = true, children }: Props) {
   const [open, setOpen] = useState(false);
-  const [desktop, setDesktop] = useState(false);
+  const [desktop, setDesktop] = useState<boolean | null>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const [search, sort, filters] = Children.toArray(children);
   useEffect(() => {
@@ -23,9 +23,9 @@ export default function ResponsiveListFilters({ id, selectedCount, sortLabel, ha
         필터{selectedCount > 0 && <span className="font-semibold text-teal-700 dark:text-teal-300">{selectedCount}개</span>}
         <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="list-filter-chevron" data-open={open}><path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </button>
-      <p className="muted-text text-xs" aria-live="polite">{sortLabel}{selectedCount > 0 ? ` · ${selectedCount}개 선택` : ' · 전체'}</p>
+      <p className="muted-text text-xs">{sortLabel}{selectedCount > 0 ? ` · ${selectedCount}개 선택` : ' · 전체'}</p>
     </div>
-    <div id={id} data-list-filter-panel data-open={open} className="list-filter-panel" inert={!open && !desktop}
+    <div id={id} data-list-filter-panel data-open={open} className="list-filter-panel" inert={!open && desktop === false}
       onKeyDown={event => {
         if (event.key !== 'Escape' || desktop || !open) return;
         event.preventDefault(); event.stopPropagation(); setOpen(false); toggle.current?.focus();
@@ -33,4 +33,41 @@ export default function ResponsiveListFilters({ id, selectedCount, sortLabel, ha
       <div className="list-filter-body"><div className="list-filter-sort">{sort}</div><div className="list-filter-tags">{filters}</div></div>
     </div>
   </div>;
+}
+
+interface ListResultsStatusProps {
+  ready: boolean;
+  itemLabel: string;
+  count: number;
+  sortLabel: string;
+  searchQuery: string;
+  selectedFilters: readonly string[];
+  page?: number;
+}
+
+export function ListResultsStatus({ ready, itemLabel, count, sortLabel, searchQuery, selectedFilters, page = 1 }: ListResultsStatusProps) {
+  const criteria = JSON.stringify([sortLabel, searchQuery.trim(), selectedFilters]);
+  const lastAnnouncedCriteria = useRef(criteria);
+  const lastAnnouncedPage = useRef(page);
+  const [announcement, setAnnouncement] = useState<{ criteria: string; text: string } | null>(null);
+
+  useEffect(() => {
+    const criteriaChanged = criteria !== lastAnnouncedCriteria.current;
+    const pageChanged = page !== lastAnnouncedPage.current;
+    if (!ready || (!criteriaChanged && !pageChanged)) return;
+
+    // Wait until rapid input settles while keeping visible results up to date.
+    const timeout = setTimeout(() => {
+      lastAnnouncedCriteria.current = criteria;
+      lastAnnouncedPage.current = page;
+      const pageText = pageChanged ? `${page}페이지. ` : '';
+      setAnnouncement({ criteria: `${criteria}:${page}`, text: `${pageText}${itemLabel} ${count}개. ${sortLabel}.` });
+    }, 250);
+    return () => clearTimeout(timeout);
+  }, [ready, criteria, itemLabel, count, sortLabel, page]);
+
+  return <p role="status" aria-atomic="true" className="sr-only">
+    {/* New criteria can produce the same count and sort label. */}
+    {announcement && <span key={announcement.criteria}>{announcement.text}</span>}
+  </p>;
 }

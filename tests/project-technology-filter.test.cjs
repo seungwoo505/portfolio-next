@@ -10,7 +10,7 @@ for (const data of [
 ]) test(`카드에 표시한 React는 기술 필터에서도 일치한다: ${JSON.stringify(data)}`, async t => {
   const harness = createHarness();
   const noop = () => null;
-  const Page = loadWithMocks(path.resolve(__dirname, '../src/app/(site)/projects/page.tsx'), {
+  const Page = loadWithMocks(path.resolve(__dirname, '../src/app/(site)/projects/ProjectsListClient.tsx'), {
     react: harness.react, 'next/link': 'a',
     'react-hot-toast': Object.assign(() => {}, { error() {} }),
     '@/components/ScrollProgress': noop, '@/components/ProjectCoverImage': noop, '@/components/Pagination': noop,

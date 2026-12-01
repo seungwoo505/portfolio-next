@@ -188,14 +188,15 @@ export default function PersonalInfoPage() {
         <div className="px-6 py-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-4">
-              <h3 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">
+              <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">
                 기본 정보
-              </h3>
+              </h2>
               <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                <label htmlFor="personal-full-name" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                   이름 (full_name)
                 </label>
                 <input
+                  id="personal-full-name"
                   type="text"
                   value={personalInfo.full_name || ''}
                   onChange={(e) => handleInputChange('full_name', e.target.value)}
@@ -204,10 +205,11 @@ export default function PersonalInfoPage() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                <label htmlFor="personal-name" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                   이름 (name) - 백업용
                 </label>
                 <input
+                  id="personal-name"
                   type="text"
                   value={personalInfo.name || ''}
                   onChange={(e) => handleInputChange('name', e.target.value)}
@@ -216,10 +218,11 @@ export default function PersonalInfoPage() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                <label htmlFor="personal-title" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                   직책/타이틀
                 </label>
                 <input
+                  id="personal-title"
                   type="text"
                   value={personalInfo.title || ''}
                   onChange={(e) => handleInputChange('title', e.target.value)}
@@ -228,10 +231,11 @@ export default function PersonalInfoPage() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                <label htmlFor="personal-bio" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                   짧은 소개 (bio)
                 </label>
                 <textarea
+                  id="personal-bio"
                   value={personalInfo.bio || ''}
                   onChange={(e) => handleInputChange('bio', e.target.value)}
                   rows={3}
@@ -240,10 +244,11 @@ export default function PersonalInfoPage() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                <label htmlFor="personal-about" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                   상세 소개 (about)
                 </label>
                 <textarea
+                  id="personal-about"
                   value={personalInfo.about || ''}
                   onChange={(e) => handleInputChange('about', e.target.value)}
                   rows={4}
@@ -253,14 +258,15 @@ export default function PersonalInfoPage() {
               </div>
             </div>
             <div className="space-y-4">
-              <h3 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">
+              <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">
                 연락처 정보
-              </h3>
+              </h2>
               <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                <label htmlFor="personal-email" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                   이메일
                 </label>
                 <input
+                  id="personal-email"
                   type="email"
                   value={personalInfo.email || ''}
                   onChange={(e) => handleInputChange('email', e.target.value)}
@@ -269,10 +275,11 @@ export default function PersonalInfoPage() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                <label htmlFor="personal-phone" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                   전화번호
                 </label>
                 <input
+                  id="personal-phone"
                   type="tel"
                   value={personalInfo.phone || ''}
                   onChange={(e) => handleInputChange('phone', e.target.value)}
@@ -281,10 +288,11 @@ export default function PersonalInfoPage() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                <label htmlFor="personal-location" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                   위치
                 </label>
                 <input
+                  id="personal-location"
                   type="text"
                   value={personalInfo.location || ''}
                   onChange={(e) => handleInputChange('location', e.target.value)}
@@ -298,10 +306,11 @@ export default function PersonalInfoPage() {
                 </h3>
                 <div className="space-y-4">
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                    <label htmlFor="personal-github-url" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                       GitHub URL
                     </label>
                     <input
+                      id="personal-github-url"
                       type="url"
                       value={personalInfo.github_url || ''}
                       onChange={(e) => handleInputChange('github_url', e.target.value)}
@@ -310,10 +319,11 @@ export default function PersonalInfoPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                    <label htmlFor="personal-linkedin-url" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                       LinkedIn URL
                     </label>
                     <input
+                      id="personal-linkedin-url"
                       type="url"
                       value={personalInfo.linkedin_url || ''}
                       onChange={(e) => handleInputChange('linkedin_url', e.target.value)}
@@ -322,10 +332,11 @@ export default function PersonalInfoPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                    <label htmlFor="personal-twitter-url" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                       Twitter URL
                     </label>
                     <input
+                      id="personal-twitter-url"
                       type="url"
                       value={personalInfo.twitter_url || ''}
                       onChange={(e) => handleInputChange('twitter_url', e.target.value)}
@@ -334,10 +345,11 @@ export default function PersonalInfoPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                    <label htmlFor="personal-instagram-url" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                       Instagram URL
                     </label>
                     <input
+                      id="personal-instagram-url"
                       type="url"
                       value={personalInfo.instagram_url || ''}
                       onChange={(e) => handleInputChange('instagram_url', e.target.value)}
@@ -353,10 +365,11 @@ export default function PersonalInfoPage() {
                 </h3>
                 <div className="space-y-4">
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                    <label htmlFor="personal-avatar-url" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                       프로필 이미지 URL
                     </label>
                     <input
+                      id="personal-avatar-url"
                       type="url"
                       value={personalInfo.avatar_url || ''}
                       onChange={(e) => handleInputChange('avatar_url', e.target.value)}
@@ -365,10 +378,11 @@ export default function PersonalInfoPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                    <label htmlFor="personal-resume-url" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                       이력서 URL
                     </label>
                     <input
+                      id="personal-resume-url"
                       type="url"
                       value={personalInfo.resume_url || ''}
                       onChange={(e) => handleInputChange('resume_url', e.target.value)}

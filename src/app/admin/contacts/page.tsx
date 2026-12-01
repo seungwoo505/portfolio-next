@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAdmin } from '@/contexts/AdminContext';
 import ConfirmModal from '@/components/ConfirmModal';
@@ -34,6 +34,8 @@ export default function ContactsManagement() {
   const [selectedMessage, setSelectedMessage] = useState<AdminContactMessage | null>(null);
   const [filter, setFilter] = useState<'all' | 'unread' | 'read'>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const messageTriggerRef = useRef<HTMLButtonElement>(null);
+  const messageHeadingRef = useRef<HTMLHeadingElement>(null);
   const [deleteModal, setDeleteModal] = useState<{ isOpen: boolean; messageId: string | null }>({
     isOpen: false,
     messageId: null
@@ -72,6 +74,15 @@ export default function ContactsManagement() {
   useEffect(() => {
     fetchMessages();
   }, [fetchMessages]);
+  useEffect(() => {
+    const trigger = messageTriggerRef.current;
+    if (trigger && !trigger.isConnected) {
+      messageTriggerRef.current = null;
+      if (document.activeElement === document.body) {
+        messageHeadingRef.current?.focus();
+      }
+    }
+  }, [filter, messages]);
   /**
    * @description 메시지를 읽음 상태로 변경합니다.
    * @param {string} messageId 메시지 ID.
@@ -121,9 +132,13 @@ export default function ContactsManagement() {
   /**
    * @description 메시지를 선택하고 필요 시 읽음 처리합니다.
    * @param {AdminContactMessage} message 선택한 메시지.
+   * @param {HTMLButtonElement} trigger 메시지 선택 버튼.
    * @returns {Promise<void>}
    */
-  const selectMessage = async (message: AdminContactMessage) => {
+  const selectMessage = async (message: AdminContactMessage, trigger: HTMLButtonElement) => {
+    if (filter === 'unread' && document.activeElement === trigger) {
+      messageTriggerRef.current = trigger;
+    }
     setSelectedMessage(message);
     if (message.status === 'unread') {
       await markAsRead(message.id);
@@ -155,14 +170,15 @@ export default function ContactsManagement() {
                   <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
                     메시지 목록
                   </h2>
-                  <span className="text-sm text-slate-500 dark:text-slate-400">
+                  <output className="text-sm text-slate-500 dark:text-slate-400">
                     {filteredMessages.length}개
-                  </span>
+                  </output>
                 </div>
                 <div className="relative mb-4">
                   <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-slate-400" />
                   <input
                     type="text"
+                    aria-label="메시지 검색"
                     placeholder="메시지 검색..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
@@ -171,6 +187,8 @@ export default function ContactsManagement() {
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <button
+                    type="button"
+                    aria-pressed={filter === 'all'}
                     onClick={() => setFilter('all')}
                     className={`inline-flex min-h-9 items-center rounded-full px-3 py-1.5 text-xs transition-colors ${
                       filter === 'all'
@@ -181,6 +199,9 @@ export default function ContactsManagement() {
                     전체
                   </button>
                   <button
+                    type="button"
+                    id="contact-unread-filter"
+                    aria-pressed={filter === 'unread'}
                     onClick={() => setFilter('unread')}
                     className={`inline-flex min-h-9 items-center rounded-full px-3 py-1.5 text-xs transition-colors ${
                       filter === 'unread'
@@ -191,6 +212,9 @@ export default function ContactsManagement() {
                     읽지 않음
                   </button>
                   <button
+                    type="button"
+                    id="contact-read-filter"
+                    aria-pressed={filter === 'read'}
                     onClick={() => setFilter('read')}
                     className={`inline-flex min-h-9 items-center rounded-full px-3 py-1.5 text-xs transition-colors ${
                       filter === 'read'
@@ -218,15 +242,19 @@ export default function ContactsManagement() {
                   </div>
                 ) : filteredMessages.length > 0 ? (
                   filteredMessages.map((message) => (
-                    <div
+                    <button
                       key={message.id}
-                      onClick={() => selectMessage(message)}
-                      className={`p-4 border-b border-slate-200 dark:border-slate-700 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors ${
+                      type="button"
+                      aria-describedby={message.status === 'unread' ? 'contact-unread-filter' : 'contact-read-filter'}
+                      aria-pressed={selectedMessage?.id === message.id}
+                      aria-controls="contact-message-detail"
+                      onClick={(event) => selectMessage(message, event.currentTarget)}
+                      className={`block w-full p-4 text-left border-b border-slate-200 dark:border-slate-700 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600 dark:focus-visible:outline-blue-400 ${
                         selectedMessage?.id === message.id ? 'bg-blue-50 dark:bg-blue-900/20' : ''
                       }`}
                     >
-                      <div className="flex items-start space-x-3">
-                        <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
+                      <span className="flex items-start space-x-3">
+                        <span className={`w-8 h-8 rounded-full flex items-center justify-center ${
                           message.status === 'unread' 
                             ? 'bg-blue-100 dark:bg-blue-900' 
                             : 'bg-slate-100 dark:bg-slate-700'
@@ -236,29 +264,29 @@ export default function ContactsManagement() {
                           ) : (
                             <MailOpen className="w-4 h-4 text-slate-600 dark:text-slate-400" />
                           )}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center justify-between">
-                            <p className={`text-sm font-medium truncate ${
+                        </span>
+                        <span className="flex-1 min-w-0">
+                          <span className="flex items-center justify-between">
+                            <span className={`text-sm font-medium truncate ${
                               message.status === 'unread' 
                                 ? 'text-slate-900 dark:text-white' 
                                 : 'text-slate-600 dark:text-slate-400'
                             }`}>
                               {message.name}
-                            </p>
+                            </span>
                             <span className="text-xs text-slate-500 dark:text-slate-400">
                               {new Date(message.created_at).toLocaleDateString('ko-KR')}
                             </span>
-                          </div>
-                          <p className="text-sm text-slate-600 dark:text-slate-400 truncate">
+                          </span>
+                          <span className="block text-sm text-slate-600 dark:text-slate-400 truncate">
                             {message.subject || '제목 없음'}
-                          </p>
-                          <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-1">
+                          </span>
+                          <span className="block text-xs text-slate-500 dark:text-slate-400 truncate mt-1">
                             {message.message}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
+                          </span>
+                        </span>
+                      </span>
+                    </button>
                   ))
                 ) : (
                   <div className="p-4">
@@ -278,31 +306,31 @@ export default function ContactsManagement() {
               </div>
             </div>
           </div>
-          <div className="lg:col-span-2">
+          <div id="contact-message-detail" className="min-w-0 [overflow-wrap:anywhere] lg:col-span-2">
             {selectedMessage ? (
               <div className="bg-white dark:bg-slate-800 rounded-lg shadow-sm border border-slate-200 dark:border-slate-700">
                 <div className="p-6 border-b border-slate-200 dark:border-slate-700">
-                  <div className="flex items-start justify-between">
-                    <div className="flex-1">
-                      <h3 className="text-xl font-semibold text-slate-900 dark:text-white mb-2">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="min-w-0 flex-1">
+                      <h3 ref={messageHeadingRef} tabIndex={-1} className="text-xl font-semibold text-slate-900 dark:text-white mb-2">
                         {selectedMessage.subject || '제목 없음'}
                       </h3>
-                      <div className="flex items-center space-x-4 text-sm text-slate-600 dark:text-slate-400">
-                        <div className="flex items-center space-x-2">
-                          <User className="w-4 h-4" />
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-slate-600 dark:text-slate-400">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <User className="size-4 shrink-0" aria-hidden="true" />
                           <span>{selectedMessage.name}</span>
                         </div>
-                        <div className="flex items-center space-x-2">
-                          <Mail className="w-4 h-4" />
+                        <div className="flex min-w-0 items-center gap-2">
+                          <Mail className="size-4 shrink-0" aria-hidden="true" />
                           <span>{selectedMessage.email}</span>
                         </div>
-                        <div className="flex items-center space-x-2">
-                          <Calendar className="w-4 h-4" />
+                        <div className="flex min-w-0 items-center gap-2">
+                          <Calendar className="size-4 shrink-0" aria-hidden="true" />
                           <span>{new Date(selectedMessage.created_at).toLocaleString('ko-KR')}</span>
                         </div>
                       </div>
                     </div>
-                    <div className="flex items-center space-x-2">
+                    <div className="flex shrink-0 items-center">
                       <button
                         onClick={() => openDeleteModal(selectedMessage.id)}
                         className="flex items-center space-x-1 px-3 py-2 text-sm text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 border border-red-300 dark:border-red-600 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
@@ -315,7 +343,7 @@ export default function ContactsManagement() {
                 </div>
                 <div className="p-6">
                   <div className="prose prose-slate dark:prose-invert max-w-none">
-                    <p className="whitespace-pre-wrap text-slate-700 dark:text-slate-300 leading-relaxed">
+                    <p className="whitespace-pre-wrap [overflow-wrap:anywhere] text-slate-700 dark:text-slate-300 leading-relaxed">
                       {selectedMessage.message}
                     </p>
                   </div>

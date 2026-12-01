@@ -13,6 +13,9 @@ import {
 } from "@/utils/block-content";
 
 interface BlockContentEditorProps {
+  labelId: string;
+  required?: boolean;
+  validationError?: { message: string };
   value: unknown;
   legacyMarkdown: string;
   isDarkMode: boolean;
@@ -21,6 +24,9 @@ interface BlockContentEditorProps {
 }
 
 export default function BlockContentEditor({
+  labelId,
+  required = false,
+  validationError,
   value,
   legacyMarkdown,
   isDarkMode,
@@ -40,6 +46,14 @@ export default function BlockContentEditor({
     {
       initialContent: initialContentRef.current,
       uploadFile: onImageUpload,
+      domAttributes: {
+        editor: {
+          role: "textbox",
+          "aria-labelledby": labelId,
+          "aria-multiline": "true",
+          ...(required && { "aria-required": "true" }),
+        },
+      },
     },
     []
   );
@@ -62,6 +76,19 @@ export default function BlockContentEditor({
       setInitialization("error");
     }
   }, [editor]);
+
+  const errorId = `${labelId}-error`;
+  useEffect(() => {
+    const editable = editor.domElement;
+    if (!editable) return;
+    editable.setAttribute("aria-invalid", String(Boolean(validationError)));
+    if (validationError) {
+      editable.setAttribute("aria-describedby", errorId);
+      if (initialization === "ready") editable.focus();
+    } else {
+      editable.removeAttribute("aria-describedby");
+    }
+  }, [editor, errorId, initialization, validationError]);
 
   const emitChange = () => {
     if (!readyRef.current) return;
@@ -90,6 +117,11 @@ export default function BlockContentEditor({
         editable={initialization === "ready"}
         onChange={emitChange}
       />
+      {validationError && (
+        <p id={errorId} className="px-4 pb-3 text-sm text-red-600 dark:text-red-400">
+          {validationError.message}
+        </p>
+      )}
     </div>
   );
 }

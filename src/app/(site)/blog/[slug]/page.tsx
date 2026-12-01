@@ -5,6 +5,7 @@ import BlogPostClient from "./BlogPostClient";
 import { getReadingTimeMinutes } from "@/lib/blog-reading-time";
 import { generateMetadata as createMetadata } from "@/lib/seo";
 import { serverFetch, ServerFetchError } from "@/lib/server-fetch";
+import { renderServerRichText } from "@/lib/server-rich-text";
 import type { BlogPost } from "@/types";
 
 const SITE_URL = "https://seungwoo.i234.me";
@@ -170,7 +171,12 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
           __html: toJsonLd(createBlogPostStructuredData(post, slug)),
         }}
       />
-      <BlogPostClient slug={slug} initialPost={post} />
+      <BlogPostClient
+        key={slug}
+        slug={slug}
+        initialPost={{ ...post, content_html: undefined, content_json: undefined, content_text: undefined, content: '' }}
+        initialContentHtml={renderServerRichText(post)}
+      />
     </>
   );
 }
