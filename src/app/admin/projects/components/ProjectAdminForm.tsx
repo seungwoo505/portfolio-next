@@ -12,9 +12,11 @@ import type {
   KeyboardEvent,
   SetStateAction,
 } from "react";
+import { authApi } from "@/lib/api";
 import type { AdminProjectForm, AdminTagOption } from "@/types";
 import type { BlockEditorValue } from "@/utils/block-content";
-import { getErrorMessage } from "@/utils/api-response";
+import { ensureApiSuccess, getErrorMessage } from "@/utils/api-response";
+import { preprocessProjectContentForAI } from "./projectFormUtils";
 
 const BlockContentEditor = dynamic(
   () => import("../../components/BlockContentEditor"),
@@ -77,25 +79,17 @@ export default function ProjectAdminForm({
 
   const handleGenerateAll = async () => {
     try {
-      const [summary, keywords] = await Promise.all([
-        onGenerateSummary(aiContent),
-        onGenerateKeywords(aiContent),
-      ]);
+      const content = preprocessProjectContentForAI(aiContent, formData.title);
+      const response = await authApi.generateSummary(content, true);
+      const { data } = ensureApiSuccess(response, "AI 요약 & 키워드 생성에 실패했습니다.");
+      if (!data) throw new Error("요약과 키워드 생성 결과를 받지 못했습니다.");
 
-      if (summary) {
-        setFormData((prev) => ({
-          ...prev,
-          excerpt: summary,
-          meta_description: summary,
-        }));
-      }
-
-      if (keywords) {
-        setFormData((prev) => ({
-          ...prev,
-          meta_keywords: keywords,
-        }));
-      }
+      setFormData((prev) => ({
+        ...prev,
+        excerpt: data.summary || prev.excerpt,
+        meta_description: data.summary || prev.meta_description,
+        meta_keywords: data.keywordsString || prev.meta_keywords,
+      }));
     } catch (error) {
       toast.error(getErrorMessage(error, "AI 요약 & 키워드 생성에 실패했습니다."));
     }

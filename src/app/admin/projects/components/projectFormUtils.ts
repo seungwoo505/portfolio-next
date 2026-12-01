@@ -134,7 +134,7 @@ export async function generateProjectAIKeywords(
 
   try {
     const preprocessedContent = preprocessProjectContentForAI(content, title);
-    const response = await authApi.generateSummary(preprocessedContent, true);
+    const response = await authApi.generateKeywords(preprocessedContent);
     const successResponse = ensureApiSuccess(response, "키워드 생성에 실패했습니다.");
 
     if (successResponse.data) {

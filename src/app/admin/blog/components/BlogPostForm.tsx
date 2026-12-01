@@ -5,9 +5,11 @@ import dynamic from "next/dynamic";
 import toast from "react-hot-toast";
 import { Plus, Save, Search, Tag, X } from "lucide-react";
 import type { Dispatch, FormEvent, KeyboardEvent, SetStateAction } from "react";
+import { authApi } from "@/lib/api";
 import type { AdminBlogPostForm, AdminTagOption } from "@/types";
 import type { BlockEditorValue } from "@/utils/block-content";
-import { getErrorMessage } from "@/utils/api-response";
+import { ensureApiSuccess, getErrorMessage } from "@/utils/api-response";
+import { preprocessContentForAI } from "./blogPostFormUtils";
 
 const BlogBlockEditor = dynamic(() => import("./BlogBlockEditor"), { ssr: false });
 
@@ -67,16 +69,15 @@ export default function BlogPostForm({
 
   const handleGenerateAll = async () => {
     try {
-      const [summary, keywords] = await Promise.all([
-        onGenerateSummary(aiContent),
-        onGenerateKeywords(aiContent),
-      ]);
+      const response = await authApi.generateSummary(preprocessContentForAI(aiContent), true);
+      const { data } = ensureApiSuccess(response, "AI 요약 & 키워드 생성에 실패했습니다.");
+      if (!data) throw new Error("요약과 키워드 생성 결과를 받지 못했습니다.");
 
       setFormData((prev) => ({
         ...prev,
-        excerpt: summary || prev.excerpt,
-        meta_description: summary || prev.meta_description,
-        meta_keywords: keywords || prev.meta_keywords,
+        excerpt: data.summary || prev.excerpt,
+        meta_description: data.summary || prev.meta_description,
+        meta_keywords: data.keywordsString || prev.meta_keywords,
       }));
     } catch (error) {
       toast.error(getErrorMessage(error, "AI 요약 & 키워드 생성에 실패했습니다."));
