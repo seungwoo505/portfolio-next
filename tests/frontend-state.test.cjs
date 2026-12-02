@@ -133,6 +133,40 @@ for (const succeeds of [true, false]) {
   });
 }
 
+for (const [scenario, existingValue, isPublic] of [
+  ['새 푸터 소개를 등록한다', undefined, true],
+  ['기존 푸터 소개를 수정한다', '기존 푸터 소개', true],
+  ['값과 공개 상태가 없는 푸터 소개를 수정한다', null, null],
+]) {
+  test(`사이트 기본 설정에서 ${scenario}`, async t => {
+    const entry = { type: 'string', is_public: isPublic, description: '사이트 소개 짧은 소개' };
+    const requests = [];
+    const { harness, mocks } = setup(t, { '@/lib/api': { authApi: {
+      get: async () => ({ success: true, data: existingValue === undefined ? {} : {
+        personal_bio: { ...entry, value: existingValue, updated_at: '2026-12-01T00:00:00Z' },
+      } }),
+      put: async (url, body) => { requests.push({ url, body }); return { success: true }; },
+    } } });
+    harness.mount(loadWithMocks(source('app/admin/settings/page.tsx'), mocks).default);
+    await harness.flush();
+
+    const panel = nodes(harness.tree(), node => node.props.id === 'settings-panel-general')[0];
+    const label = nodes(panel, node => node.type === 'label' && textContent(node) === '푸터 소개 문구')[0];
+    assert.ok(label, '사이트 기본 탭에 푸터 소개 문구가 있어야 한다.');
+    const input = nodes(panel, node => node.type === 'input' && node.props.id === label.props.htmlFor)[0];
+    assert.equal(input.props.value, existingValue ?? '');
+    input.props.onChange({ target: { value: '새로운 푸터 소개' } });
+    await harness.flush();
+    nodes(harness.tree(), node => node.type === 'form')[0].props.onSubmit({ preventDefault() {} });
+    await harness.flush();
+
+    assert.equal(requests[0].url, '/admin/settings');
+    assert.deepEqual(Object.keys(requests[0].body.settings), ['personal_bio']);
+    assert.equal(requests[0].body.settings.personal_bio.value, '새로운 푸터 소개');
+    assert.equal(requests[0].body.settings.personal_bio.is_public, isPublic ?? undefined);
+  });
+}
+
 test('숙련도 0은 슬라이더와 저장 payload에서 0으로 유지된다', async t => {
   let saved;
   const { harness, mocks } = setup(t);

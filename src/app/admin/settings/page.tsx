@@ -371,10 +371,10 @@ export default function SettingsPage() {
         updated_at: new Date().toISOString()
       },
       personal_bio: {
-        value: '안녕하세요! 웹 개발자 승우입니다.',
+        value: '',
         type: 'string',
         is_public: true,
-        description: '사이트 소개 짧은 소개',
+        description: '푸터 소개 문구',
         updated_at: new Date().toISOString()
       },
       personal_about: {
@@ -509,14 +509,14 @@ export default function SettingsPage() {
     }
     setSaving(true);
     try {
-      const settingsToUpdate: { [key: string]: { value: string | number | boolean | Record<string, unknown>; type: string; is_public: boolean; description: string } } = {};
+      const settingsToUpdate: { [key: string]: { value: string | number | boolean | Record<string, unknown>; type: string; is_public?: boolean; description: string } } = {};
       Object.entries(changedSettings).forEach(([key]) => {
         const setting = settings?.[key];
         if (setting) {
           settingsToUpdate[key] = {
             value: setting.value,
             type: setting.type,
-            is_public: setting.is_public,
+            is_public: setting.is_public ?? undefined,
             description: setting.description
           };
         }
@@ -606,7 +606,8 @@ export default function SettingsPage() {
           <input
             id={`setting-${key}`}
             type="text"
-            value={typeof setting.value === 'string' ? setting.value : String(setting.value) || ''}
+            aria-describedby={key === 'personal_bio' ? 'setting-personal_bio-help' : undefined}
+            value={String(setting.value ?? '')}
             onChange={(e) => handleSettingChange(key, e.target.value)}
             className="w-full px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-700 text-gray-900 dark:text-white"
           />
@@ -620,7 +621,7 @@ export default function SettingsPage() {
    */
   const getTabSettings = (tabName: string) => {
     const tabGroups: { [key: string]: string[] } = {
-      general: ['site_title', 'site_description', 'site_logo', 'favicon'],
+      general: ['site_title', 'site_description', 'site_logo', 'favicon', 'personal_bio'],
       seo: ['meta_keywords', 'meta_author', 'seo_title', 'seo_description', 'og_title', 'og_description', 'og_image', 'og_alt', 'twitter_title', 'twitter_description', 'twitter_username', 'google_verification', 'robots_index', 'robots_follow', 'canonical_url'],
       contact: ['contact_email', 'contact_phone', 'contact_address', 'business_hours', 'contact_form_name_placeholder', 'contact_form_email_placeholder', 'contact_form_subject_placeholder', 'contact_form_message_placeholder', 'contact_form_submit_text', 'contact_form_success_message', 'contact_form_error_message'],
       social: ['github_url', 'linkedin_url', 'social_twitter', 'social_instagram'],
@@ -735,7 +736,7 @@ export default function SettingsPage() {
                     <div className="min-w-0 flex-1">
                       <div className="mb-1 flex flex-wrap items-center gap-2">
                         <label htmlFor={`setting-${key}`} className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                          {setting.description || key}
+                          {key === 'personal_bio' ? '푸터 소개 문구' : setting.description || key}
                         </label>
                         <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${
                           Boolean(setting.is_public)
@@ -750,6 +751,11 @@ export default function SettingsPage() {
                           </span>
                         )}
                       </div>
+                      {key === 'personal_bio' && (
+                        <p id="setting-personal_bio-help" className="mb-2 text-sm text-gray-600 dark:text-gray-400">
+                          푸터와 소개 페이지에 표시되는 짧은 문구입니다.
+                        </p>
+                      )}
                       {renderSettingInput(key, setting)}
                     </div>
                   </div>
