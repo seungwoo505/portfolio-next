@@ -7,6 +7,7 @@ import { Container } from "@/components/site/Container";
 import { blogApi, personalApi, projectApi } from "@/lib/api";
 import { toHomePersonalInfo, toHomePost, toHomeProject, toHomeSkill } from "@/lib/home-payload";
 import HomeHeroSection from "./home/HomeHeroSection";
+import HomeContributionsSection from "./home/HomeContributionsSection";
 import { HomeFeaturedProjects, HomeLatestArticles } from "./home/HomeLatestContent";
 import HomeSkillsSection from "./home/HomeSkillsSection";
 import { HomeErrorState, HomeLoadingState } from "./home/HomeStateViews";
@@ -18,7 +19,7 @@ const EMPTY_POSTS: HomePost[] = [];
 const EMPTY_PROJECTS: HomeProject[] = [];
 const EMPTY_SKILLS: HomeSkill[] = [];
 
-export default function ClientHome({ blogPosts: initialBlogPosts = EMPTY_POSTS, projects: initialProjects = EMPTY_PROJECTS, skills: initialSkills = EMPTY_SKILLS, loading: initialLoading = false, error, personalInfo: initialPersonalInfo }: ClientHomeProps) {
+export default function ClientHome({ blogPosts: initialBlogPosts = EMPTY_POSTS, projects: initialProjects = EMPTY_PROJECTS, skills: initialSkills = EMPTY_SKILLS, contributions, loading: initialLoading = false, error, personalInfo: initialPersonalInfo }: ClientHomeProps) {
   const [activeSkillTab, setActiveSkillTab] = useState('all');
   const [isDataLoading, setIsDataLoading] = useState(() => !initialBlogPosts.length && !initialProjects.length && !initialSkills.length);
   const [personalInfo, setPersonalInfo] = useState(() => toHomePersonalInfo(initialPersonalInfo));
@@ -86,8 +87,9 @@ export default function ClientHome({ blogPosts: initialBlogPosts = EMPTY_POSTS, 
   return <div>
     <ScrollProgress />
     <HomeHeroSection displayName={personalInfo?.full_name || personalInfo?.name || FALLBACK_PROFILE.name} displayDescription={personalInfo?.bio || personalInfo?.about || FALLBACK_PROFILE.description} titleWords={FALLBACK_PROFILE.titleWords} />
-    {isDataLoading ? <HomeLoadingState /> : <>
+    {isDataLoading && !contributions?.length ? <HomeLoadingState /> : <>
     <HomeFeaturedProjects loading={loading} projects={featuredProjects} />
+    <HomeContributionsSection contributions={contributions} />
     <HomeSkillsSection loading={loading} activeSkillTab={activeSkillTab} setActiveSkillTab={setActiveSkillTab} categorizedSkills={categorizedSkills} currentSkills={currentSkills} />
     <HomeLatestArticles loading={loading} posts={blogPosts} />
     </>}

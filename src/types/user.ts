@@ -28,11 +28,13 @@ export interface AdminUser {
   last_login_at?: string;
   created_at: string;
 }
-export interface AdminLoginResponse {
+export interface AdminProfileResponse {
   user: AdminUser;
+  permissions: Array<string | { name: string }>;
+}
+export interface AdminLoginResponse extends AdminProfileResponse {
   token: string;
   refreshToken?: string;
-  permissions: string[];
 }
 export interface AuthState {
   isAuthenticated: boolean | null;

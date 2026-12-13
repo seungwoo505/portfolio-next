@@ -304,6 +304,7 @@ NEXT_PUBLIC_GTM_ID=GTM-XXXXXXX      # Google Tag Manager
 | 대시보드      | `/admin`          | 관리자 대시보드    |
 | 블로그 관리   | `/admin/blog`     | 블로그 포스트 관리 |
 | 프로젝트 관리 | `/admin/projects` | 프로젝트 관리      |
+| 오픈소스 기여 관리 | `/admin/contributions` | 저장소, 기여 설명, PR 링크와 상태 관리 |
 | 연락처 관리   | `/admin/contacts` | 연락처 메시지 관리 |
 | 설정 관리     | `/admin/settings` | 사이트 설정        |
 | 사용자 관리   | `/admin/users`    | 관리자 계정 관리   |

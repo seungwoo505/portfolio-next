@@ -38,6 +38,10 @@ function fixture() {
     ],
     skills: [{ id: 'react', name: 'React', category_name: '프론트엔드', proficiency_level: 90,
       years_of_experience: 5, icon: large, color: '#fff', extra: { content: large } }],
+    contributions: [
+      { id: 2, repository: 'example/library', title: '문서 보완', description: '사용 예제를 추가했습니다.', pr_url: 'https://example.org/library/pull/2', status: 'open' },
+      { id: 1, repository: 'example/core', title: '파일 처리 수정', description: '실패 경로를 수정했습니다.', pr_url: 'https://example.org/core/pull/1', status: 'merged' },
+    ],
     personalInfo: { full_name: '', name: '표시 이름', bio: '', about: '표시 소개', email: 'local@example.invalid',
       phone: '미표시', avatar_url: large, extra: { content: large } },
   };
@@ -47,6 +51,7 @@ async function serverProps(data, overrides = {}) {
   const responses = {
     '/public/posts': data.blogPosts, '/public/projects': data.projects,
     '/public/skills/featured': data.skills, '/public/profile': data.personalInfo,
+    '/public/contributions': data.contributions,
   };
   const requests = [];
   const ClientHome = () => null;
@@ -102,8 +107,50 @@ test('실제 홈 서버 props는 표시용 필드만 전달하고 상세 본문�
     { url: '/public/posts', options: { searchParams: { limit: 2, featured: true } } },
     { url: '/public/projects', options: { searchParams: { limit: 2, featured: true } } },
     { url: '/public/skills/featured', options: undefined }, { url: '/public/profile', options: undefined },
+    { url: '/public/contributions', options: undefined },
   ]);
   assert.ok(propsBytes < inputBytes / 20, '상세 본문이 큰 응답의 홈 전달 바이트가 95% 이상 줄어야 합니다');
+});
+
+const ContributionsSection = require(source('app/components/home/HomeContributionsSection.tsx')).default;
+
+test('홈은 등록된 기여의 저장소, 설명, PR 상태와 링크를 API 순서대로 표시한다', async () => {
+  const input = fixture();
+  for (const count of [0, 1, 2]) {
+    const contributions = input.contributions.slice(0, count);
+    const { props } = await serverProps({ ...input, contributions });
+    const html = renderToStaticMarkup(React.createElement(ContributionsSection, { contributions: props.contributions }));
+    if (!count) assert.equal(html, '');
+    for (const item of contributions) {
+      assert.ok(html.includes(item.repository));
+      assert.ok(html.includes(item.description));
+      assert.ok(html.includes(`href="${item.pr_url}"`));
+      assert.ok(html.includes(item.status === 'merged' ? '병합됨' : '진행 중'));
+    }
+    if (count === 2) assert.ok(html.indexOf(contributions[0].title) < html.indexOf(contributions[1].title));
+  }
+});
+
+test('기여만 서버 조회에 실패하면 다른 홈 정보를 보존하고 브라우저에서 기여 목록을 복구한다', async t => {
+  const data = fixture();
+  const { props } = await serverProps(data, { '/public/contributions': new Error('기여 조회 실패') });
+  assert.equal(props.contributions, undefined);
+  assert.deepEqual(serialized(props.projects), expectedProjects);
+  const harness = createHarness();
+  const getContributions = t.mock.fn(async () => ({ success: true, data: data.contributions }));
+  const Section = loadWithMocks(source('app/components/home/HomeContributionsSection.tsx'), {
+    react: harness.react,
+    '@/lib/public-api': { personalApi: { getContributions } },
+  }).default;
+  t.after(() => harness.cleanup());
+  harness.mount(Section, { contributions: props.contributions });
+  await harness.flush();
+  assert.equal(getContributions.mock.callCount(), 1);
+  assert.deepEqual(nodes(harness.tree(), n => n.type === 'a').map(n => n.props.href), data.contributions.map(item => item.pr_url));
+  harness.mount(Section, { contributions: [] });
+  await harness.flush();
+  assert.equal(harness.tree(), null);
+  assert.equal(getContributions.mock.callCount(), 1);
 });
 
 const { HomeFeaturedProjects, HomeLatestArticles } = loadWithMocks(source('app/components/home/HomeLatestContent.tsx'), {

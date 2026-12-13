@@ -1,3 +1,5 @@
+import type { Contribution } from '@/types/contribution';
+
 export interface HomePost {
   id: string;
   title: string;
@@ -37,6 +39,7 @@ export interface HomePageData {
   blogPosts: HomePost[];
   projects: HomeProject[];
   skills: HomeSkill[];
+  contributions?: Contribution[];
   personalInfo?: HomePersonalInfo;
 }
 
@@ -44,6 +47,7 @@ export interface ClientHomeProps {
   blogPosts?: HomePost[];
   projects?: HomeProject[];
   skills?: HomeSkill[];
+  contributions?: Contribution[];
   loading?: boolean;
   error?: string;
   personalInfo?: HomePersonalInfo;

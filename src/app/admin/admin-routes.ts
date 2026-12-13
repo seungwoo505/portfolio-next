@@ -12,6 +12,7 @@ export const adminRoutes: Record<string, AdminPageInfo> = {
   '/admin/blog/new': { title: '새 블로그 포스트 작성', backLink: '/admin/blog', backText: '블로그 관리로 돌아가기' },
   '/admin/blog/edit': { title: '블로그 포스트 수정', backLink: '/admin/blog', backText: '블로그 관리로 돌아가기' },
   '/admin/projects': { title: '프로젝트 관리' },
+  '/admin/contributions': { title: '오픈소스 기여 관리' },
   '/admin/projects/new': { title: '새 프로젝트 작성', backLink: '/admin/projects', backText: '프로젝트 목록으로 돌아가기' },
   '/admin/projects/edit': { title: '프로젝트 수정', backLink: '/admin/projects', backText: '프로젝트 관리로 돌아가기' },
   '/admin/interests': { title: '관심사 관리' },

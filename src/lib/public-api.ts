@@ -3,6 +3,7 @@ import type {
   BlogPost,
   BlogTag,
   ContactMessage,
+  Contribution,
   Interest,
   PersonalInfo,
   Project,
@@ -112,6 +113,7 @@ export const contactApi = {
 
 export const personalApi = {
   getPersonalInfo: () => api.get<PersonalInfo>("/public/profile"),
+  getContributions: () => api.get<Contribution[]>("/public/contributions"),
   getSkills: () =>
     api.get<{
       skills: Skill[];

@@ -2,7 +2,7 @@ import ClientHome from "../components/ClientHome";
 import { Metadata } from "next";
 import { serverFetch } from "@/lib/server-fetch";
 import { toHomePersonalInfo, toHomePost, toHomeProject, toHomeSkill } from "@/lib/home-payload";
-import type { ApiResponse, BlogPost } from "@/types";
+import type { ApiResponse, BlogPost, Contribution } from "@/types";
 import type { HomePageData } from "../components/home/homeTypes";
 
 export const metadata: Metadata = {
@@ -71,7 +71,7 @@ function getSettledData<T>(
  */
 async function getHomeData(): Promise<HomePageData> {
   try {
-    const [blogResponse, projectResponse, skillsResponse, personalResponse] = await Promise.allSettled([
+    const [blogResponse, projectResponse, skillsResponse, personalResponse, contributionsResponse] = await Promise.allSettled([
       serverFetch<BlogPost[]>('/public/posts', {
         searchParams: { limit: 2, featured: true }
       }),
@@ -79,7 +79,8 @@ async function getHomeData(): Promise<HomePageData> {
         searchParams: { limit: 2, featured: true }
       }),
       serverFetch<HomePageData['skills']>('/public/skills/featured'),
-      serverFetch<HomePageData['personalInfo']>('/public/profile')
+      serverFetch<HomePageData['personalInfo']>('/public/profile'),
+      serverFetch<Contribution[]>('/public/contributions')
     ]);
 
     const blogPosts = getSettledData(blogResponse, []).map(toHomePost);
@@ -91,6 +92,7 @@ async function getHomeData(): Promise<HomePageData> {
       blogPosts,
       projects,
       skills,
+      contributions: getSettledData(contributionsResponse, undefined),
       personalInfo
     };
   } catch (error) {
@@ -118,6 +120,7 @@ export default async function Home() {
         blogPosts={homeData.blogPosts}
         projects={homeData.projects}
         skills={homeData.skills}
+        contributions={homeData.contributions}
         personalInfo={homeData.personalInfo}
         loading={false}
       />

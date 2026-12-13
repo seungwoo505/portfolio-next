@@ -39,6 +39,7 @@ function createFixtureRouter() {
     tags, projects, 'blog/posts': posts, skills, 'skills/categories': categories,
     contacts: [{ id: 'contact-1', name: '[검증] 방문자', email: 'fixture@example.invalid', subject: '[검증] 문의', message: '명시적인 로컬 검증 메시지', status: 'unread', ...dates }],
     experiences: [{ id: 'experience-1', title: '[검증 데이터] 경험', company: '[검증] 가상 기관', company_or_institution: '[검증] 가상 기관', type: 'work', description: '실제 경력과 무관한 화면 검증 데이터', start_date: '2026-01-01', end_date: '2026-02-01', achievements: [], ...dates }],
+    contributions: [{ id: 1, repository: 'example/project', title: '[검증 데이터] 문서 예제 수정', description: '로컬 화면 확인용 기여 항목입니다.', pr_url: 'https://example.invalid/project/pull/1', status: 'merged' }],
     interests: [{ id: 'interest-1', title: '[검증 데이터] 기술 탐구', description: '로컬 검증 관심사', category: 'technical', display_order: 1, ...dates }],
     users: [{ id: 'user-1', username: credentials.username, email: 'fixture@example.invalid', role: 'super_admin', status: 'active', is_active: 1, ...dates }], logs: [],
   };
@@ -137,15 +138,16 @@ function createFixtureRouter() {
       : body;
     const remainder = resource.slice(key.length).replace(/^\/slug\//, '/').replace(/^\//, '');
     if (!remainder) {
-      if (method === 'GET') return list(items, url.searchParams);
+      if (method === 'GET') return key === 'contributions' ? success(items) : list(items, url.searchParams);
       if (!isPublic && method === 'POST') {
-        const item = { ...dates, ...storedBody, id: `fixture-${++sequence}` };
-        items.push(item);
+        const item = { ...dates, ...storedBody, id: key === 'contributions' ? ++sequence : `fixture-${++sequence}` };
+        if (key === 'contributions') items.unshift(item);
+        else items.push(item);
         return success(item);
       }
     }
     const [id, action] = remainder.split('/');
-    const index = items.findIndex((item) => item.id === id || item.slug === id);
+    const index = items.findIndex((item) => String(item.id) === id || item.slug === id);
     if (index === -1) return failure(404, '로컬 검증 데이터를 찾을 수 없습니다.');
     if (isPublic && action === 'view' && method === 'POST' && ['blog/posts', 'projects'].includes(key)) {
       const item = items[index];

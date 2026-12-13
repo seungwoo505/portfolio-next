@@ -25,6 +25,17 @@ for (const field of ['blogPosts', 'projects', 'skills']) test(`홈은 서버 ${f
   assert.match(html, /<h1>서버에서 준비한 첫 화면<\/h1>/);
   assert.doesNotMatch(html, /role="status"/);
 });
+test('기여만 등록한 홈도 첫 HTML에 항목과 원문 링크를 표시한다', () => {
+  const contribution = {
+    id: 1, status: 'closed', title: '문서 수정', repository: 'example/docs',
+    description: '설정 예시를 보완했습니다.', pr_url: 'https://example.org/docs/pull/3',
+  };
+  const html = renderToStaticMarkup(React.createElement(home(), { contributions: [contribution] }));
+  assert.match(html, /오픈소스 기여/);
+  assert.match(html, /종료됨/);
+  assert.ok(html.includes(`href="${contribution.pr_url}"`));
+  assert.doesNotMatch(html, /role="status"/);
+});
 test('홈은 초기 데이터가 없을 때도 서버에서 기본 소개를 먼저 표시한다', () => {
   const html = renderToStaticMarkup(React.createElement(home(), {}));
   assert.match(html, /<h1>서버에서 준비한 첫 화면<\/h1>/);

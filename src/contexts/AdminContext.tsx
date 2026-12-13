@@ -2,7 +2,11 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { adminApi, authApi } from '@/lib/api';
 import { ApiRequestError } from '@/lib/api-client';
-import { AdminUser } from '@/types';
+import type { AdminProfileResponse, AdminUser } from '@/types';
+
+function permissionNames(permissions: AdminProfileResponse['permissions']) {
+  return permissions.map(permission => typeof permission === 'string' ? permission : permission.name);
+}
 interface AdminContextType {
   user: AdminUser | null;
   permissions: string[];
@@ -37,12 +41,11 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
         setIsLoading(false);
         return;
       }
-      const response = await authApi.get('/admin/me');
+      const response = await authApi.get<AdminProfileResponse>('/admin/me');
       if (version !== authCheckVersion.current) return;
       if (response.success && response.data) {
-        const authData = response.data as { user: AdminUser; permissions: string[] };
-        setUser(authData.user);
-        setPermissions(authData.permissions);
+        setUser(response.data.user);
+        setPermissions(permissionNames(response.data.permissions));
         setAuthError(null);
       } else {
         authApi.clearToken();
@@ -75,7 +78,7 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
           authApi.setRefreshToken(refreshToken);
         }
         setUser(user);
-        setPermissions(permissions);
+        setPermissions(permissionNames(permissions));
         setAuthError(null);
         authApi.startTokenValidation();
         return true;
@@ -130,8 +133,8 @@ export function useAdmin() {
   return context;
 }
 export function usePermission(permission: string) {
-  const { permissions } = useAdmin();
-  return permissions.includes(permission);
+  const { user, permissions } = useAdmin();
+  return user?.role === 'super_admin' || permissions.includes(permission);
 }
 export function useRole(role: string) {
   const { user } = useAdmin();

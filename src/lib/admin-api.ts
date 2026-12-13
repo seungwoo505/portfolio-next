@@ -1,6 +1,7 @@
 import type {
   ActivityLog,
   AdminLoginResponse,
+  AdminProfileResponse,
   AdminUser,
   BlogPost,
   BlogTag,
@@ -33,7 +34,7 @@ export const adminApi = {
   logout: () => authApi.post<{ message: string }>("/admin/logout"),
   refresh: (refreshToken: string) =>
     api.post<{ token: string }>("/admin/refresh", { refreshToken }),
-  getMe: () => authApi.get<{ user: AdminUser; permissions: string[] }>("/admin/me"),
+  getMe: () => authApi.get<AdminProfileResponse>("/admin/me"),
   changePassword: (oldPassword: string, newPassword: string) =>
     authApi.put<{ message: string }>("/admin/password", {
       oldPassword,
