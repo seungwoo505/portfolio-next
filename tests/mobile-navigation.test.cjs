@@ -14,6 +14,7 @@ test('모바일 메뉴는 HTML disclosure로 열리고 라우트 변경과 Escap
   t.after(() => { harness.cleanup(); Object.assign(global, previous); });
   let pathname = '/about';
   const Header = loadWithMocks(path.resolve(__dirname, '../src/components/Header.tsx'), {
+    'next/image': 'img',
     react: { ...harness.react, useLayoutEffect: harness.react.useEffect },
     './site/brand-motion.css': {}, 'next/link': noop,
     'next/navigation': { usePathname: () => pathname },

@@ -28,6 +28,7 @@ export interface Project {
   title: string;
   description: string;
   long_description?: string;
+  detailed_description?: string;
   content?: string; 
   content_json?: unknown;
   content_html?: string;
@@ -44,11 +45,12 @@ export interface Project {
   slug: string;
   status: 'planning' | 'in_progress' | 'completed' | 'on_hold';
   featured: boolean;
+  is_featured?: boolean | 0 | 1;
   is_published?: boolean | 0 | 1;
   is_ongoing?: boolean | 0 | 1;
   start_date?: string;
   end_date?: string;
-  view_count: number;
+  view_count?: number;
   display_order: number;
   created_at: string;
   updated_at: string;

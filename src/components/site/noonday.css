@@ -1,0 +1,157 @@
+/* 공개 화면 전용 색상과 글꼴 */
+body:has(.site-shell), .site-shell {
+  --surface: #fafaf9;
+  background: var(--surface);
+  @variant dark { --surface: #0a0a0b; }
+}
+.site-shell {
+  --foreground: #171716;
+  --surface-soft: #f3f3f1;
+  --muted: #626260;
+  --border: #d8d8d5;
+  --accent: #a34510;
+  --accent-soft: #ffefe2;
+  --noon-display: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --color-zinc-50: var(--surface-soft);
+  --color-zinc-100: #f1f1ef;
+  --color-zinc-200: var(--border);
+  --color-zinc-600: #51514f;
+  --color-zinc-900: var(--foreground);
+  --color-teal-50: #fff5ed;
+  --color-teal-100: #ffe7d3;
+  --color-teal-200: #ffd1ab;
+  --color-teal-300: #ffb57e;
+  --color-teal-400: #ffa262;
+  --color-teal-500: #e88340;
+  --color-teal-600: #b75018;
+  --color-teal-700: #a34510;
+  --color-teal-800: #85340d;
+  --color-teal-900: #592609;
+  --color-teal-950: #341b0e;
+  font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  letter-spacing: -.018em;
+  text-rendering: optimizeLegibility;
+  @variant dark {
+    --foreground: #f4f4f1;
+    --surface-soft: #171718;
+    --muted: #a4a4a1;
+    --border: #323233;
+    --accent: #ffad70;
+    --accent-soft: #331e11;
+    --color-zinc-50: #fafaf9;
+    --color-zinc-100: var(--foreground);
+    --color-zinc-200: #e1e1de;
+    --color-zinc-300: #d8d8d4;
+    --color-zinc-400: var(--muted);
+    --color-zinc-700: #424244;
+    --color-zinc-800: var(--border);
+    --color-zinc-900: var(--surface-soft);
+    --color-zinc-950: #09090a;
+  }
+}
+.high-contrast .site-shell {
+  --foreground: #000;
+  --muted: #333;
+  --border: #666;
+  @variant dark { --foreground: #fff; --muted: #ededeb; --border: #aaa; }
+}
+.site-shell ::selection { background: #ffc895; color: #301709; }
+.site-masthead { background: var(--surface); }
+.noon-bar {
+  display: flex;
+  align-items: center;
+  gap: clamp(1.5rem, 2.5vw, 2.625rem);
+  height: clamp(4.75rem, 6.65vw, 6.6875rem);
+  font-size: clamp(.9375rem, 1.12vw, 1.125rem);
+  font-weight: 540;
+  letter-spacing: -.032em;
+}
+.noon-brand {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  margin-right: auto;
+  gap: .32em;
+  font: 550 clamp(1.5625rem, 2.03vw, 2.25rem)/1.25 var(--noon-display);
+  letter-spacing: -.058em;
+}
+.noon-mark {
+  display: block;
+  flex: none;
+  width: .84em;
+  aspect-ratio: 1;
+  background: url("/images/logo.svg") center / contain no-repeat;
+}
+.noon-bar .brand-navigation {
+  gap: inherit;
+  color: var(--color-zinc-600);
+  @variant dark { color: var(--color-zinc-300); }
+}
+.noon-bar .brand-navigation a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  gap: .38em;
+}
+.noon-bar .brand-navigation a[href="/contact"]:not([aria-current]) { color: var(--foreground); }
+.noon-bar .brand-navigation a:hover { color: var(--accent); }
+.site-masthead .icon-button {
+  color: var(--foreground);
+  background: transparent;
+  border: 0;
+}
+.site-masthead .icon-button:hover { color: var(--accent); }
+.noon-bar .site-header-actions { margin-inline: -.625rem; }
+@media (width < 48rem) {
+  .noon-bar { height: 4.375rem; gap: 1.25rem; }
+  .noon-brand { font-size: 1.4375rem; }
+  .noon-bar .site-header-actions { padding-inline-end: 2.75rem; }
+  .site-masthead .mobile-menu-toggle {
+    inset-block-start: .8125rem;
+    inset-inline-end: calc(var(--site-container-gutter) - .625rem);
+  }
+  .mobile-menu-content a { border-radius: .3125rem; }
+}
+
+.site-shell :is(.action-primary, .action-secondary, .icon-button, .filter-chip, .tag, .field-input) { border-radius: .3125rem; }
+.site-shell :is(.surface-card, .empty-panel) { border-radius: .625rem; }
+.site-shell .action-primary {
+  border-color: var(--foreground);
+  background: var(--foreground);
+  color: var(--surface);
+}
+.site-shell .action-primary:hover { background: color-mix(in srgb, var(--foreground) 85%, var(--surface)); }
+.site-shell .action-secondary { border-color: color-mix(in srgb, var(--foreground) 24%, var(--surface)); }
+.noon-contact {
+  border-top: 1px solid var(--border);
+  padding: clamp(2.5rem, 5vw, 4rem) 0 0;
+}
+.site-footer { border-top: 1px solid var(--border); }
+.noon-signature {
+  display: inline-flex;
+  align-items: center;
+  gap: .625rem;
+  min-height: 2.75rem;
+  color: var(--foreground);
+  font-weight: 600;
+}
+.noon-signature .noon-mark { width: 1.125rem; }
+.noon-signature span:last-child { color: var(--muted); font-weight: 500; }
+.noon-signature:hover { color: var(--accent); }
+.noon-story {
+  display: flex;
+  align-items: center;
+  gap: clamp(1.25rem, 4vw, 3rem);
+  margin-top: 4rem;
+  padding-top: clamp(2.5rem, 5vw, 4rem);
+  border-top: 1px solid var(--border);
+}
+.noon-story .noon-mark { width: clamp(3rem, 6vw, 5rem); }
+.noon-story h2 { font-size: clamp(1.35rem, 2.5vw, 1.8rem); font-weight: 620; letter-spacing: -.045em; }
+.noon-story p { max-width: 40rem; margin-top: .65rem; line-height: 1.9; color: var(--muted); }
+@media (width < 40rem) {
+  .noon-story { flex-direction: column; align-items: flex-start; }
+}
+@media (forced-colors: active) {
+  .site-shell .action-primary, .site-shell .action-secondary { border: 1px solid ButtonText; }
+}

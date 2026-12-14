@@ -33,6 +33,7 @@ function setup(t, { reduced = false, customReduced = false } = {}) {
   global.getComputedStyle = node => node.style;
   const noop = () => null;
   const Header = loadWithMocks(path.resolve(__dirname, '../src/components/Header.tsx'), {
+    'next/image': 'img',
     react: { ...harness.react, useLayoutEffect: harness.react.useEffect },
     './site/brand-motion.css': {},
     'next/navigation': { usePathname: () => pathname },
@@ -125,13 +126,13 @@ function heroSetup(t, { reduced = false, customReduced = false, desktop = true }
   const noop = () => null;
   const Hero = loadWithMocks(path.resolve(__dirname, '../src/app/components/home/HomeHeroSection.tsx'), {
     react: harness.react,
-    '@/components/site/brand-motion.css': {},
+    'next/image': 'img',
     'next/link': noop,
     'lucide-react': { ArrowDown: noop, ArrowUpRight: noop },
     '@/components/site/Container': { Container: noop },
   }).default;
   const render = () => {
-    const tree = Hero({ displayName: '로컬', displayDescription: '본문', titleWords: [] });
+    const tree = Hero({ displayName: '로컬', displayDescription: '본문', titleWords: ['개발자'] });
     const pathNode = nodes(tree, node => node.props?.['data-hero-line'] !== undefined)[0];
     if (pathNode?.props.ref) pathNode.props.ref.current = line;
     return tree;
@@ -140,7 +141,7 @@ function heroSetup(t, { reduced = false, customReduced = false, desktop = true }
   return { harness, animations, classes, mediaListeners, mutate: () => mutation?.(), async render() { harness.mount(render); await harness.flush(); } };
 }
 
-test('Hero 도식 선은 첫 렌더에서만 완성 방향으로 한 번 그린다', async t => {
+test('소개에서 이름과 직무 사이의 구분선은 첫 렌더에서만 완성 방향으로 한 번 그린다', async t => {
   const env = heroSetup(t);
   await env.render();
   assert.equal(env.animations.length, 1);

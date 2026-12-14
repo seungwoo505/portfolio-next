@@ -1,4 +1,6 @@
 @import "tailwindcss";
+@import "../components/site/noonday.css";
+@import "./components/home/noon-hero.css";
 @custom-variant dark {
   &:where(.dark, .dark *) { @slot; }
   @media (prefers-color-scheme: dark) {
@@ -64,9 +66,16 @@
   input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color: #0f766e; }
 }
 @layer components {
-  .site-shell { width: 100%; max-width: 1280px; min-height: 100vh; margin-inline: auto; background: var(--surface); border-inline: 1px solid var(--border); }
-  .site-container { --site-container-gutter: clamp(1.5rem, 5vw, 3rem); width: 100%; max-width: 1216px; margin-inline: auto; padding-inline: var(--site-container-gutter); }
-  .site-section { padding-block: clamp(3.5rem, 7vw, 6rem); }
+  .site-shell { width: 100%; max-width: 1680px; min-height: 100vh; margin-inline: auto; background: var(--surface); color: var(--foreground); }
+  .site-container { --site-container-gutter: clamp(1.25rem, 7.2vw, 7.5rem); width: 100%; max-width: calc(77rem + 2 * var(--site-container-gutter)); margin-inline: auto; padding-inline: var(--site-container-gutter); }
+  @media (width < 64rem) { .site-container { --site-container-gutter: 5.5vw; } }
+  @media (width < 48rem) { .site-container { --site-container-gutter: max(1.125rem, 6.2vw); } }
+  .site-section { padding-block: clamp(2.25rem, 5vw, 4rem); }
+  .content-list-header { margin-bottom: clamp(1.5rem, 3vw, 2.25rem); }
+  .content-list-header h1 { font-size: clamp(2.125rem, 4.5vw, 3.25rem); font-weight: 700; letter-spacing: -.045em; line-height: 1.24; }
+  .content-list-header h1::after { content: ""; display: inline-block; width: .12em; height: .12em; margin-inline-start: .08em; background: var(--accent); border-radius: 50%; }
+  .content-list-header p { margin-top: .75rem; max-width: 40rem; font-size: 1rem; line-height: 1.7; color: var(--muted); text-wrap: pretty; }
+  .site-shell :is(h1, h2, h3, p, li, .text-link) { overflow-wrap: anywhere; }
   .section-label { display: flex; align-items: center; gap: .75rem; color: var(--accent); font-size: .75rem; font-weight: 600; letter-spacing: .1em; line-height: 1.6; }
   .section-label::before { content: ""; display: inline-block; height: 1px; width: 1.5rem; background: currentColor; }
   .page-heading { max-width: 56rem; font-size: clamp(2.25rem, 4.5vw, 3.75rem); font-weight: 700; line-height: 1.25; letter-spacing: -.045em; text-wrap: balance; }
@@ -163,7 +172,7 @@ html.reduced-motion { scroll-behavior: auto; }
 @media (width < 48rem) {
   .site-header-actions { padding-inline-end: 3.25rem; }
 }
-.mobile-menu-toggle { position: absolute; inset-block-start: 1.125rem; inset-inline-end: var(--site-container-gutter); list-style: none; }
+.mobile-menu-toggle { position: absolute; inset-block-start: .75rem; inset-inline-end: var(--site-container-gutter); list-style: none; }
 .mobile-menu-toggle::-webkit-details-marker { display: none; }
 .mobile-menu-toggle .mobile-menu-open, .mobile-menu[open] .mobile-menu-closed { display: none; }
 .mobile-menu[open] .mobile-menu-open { display: inline-flex; }

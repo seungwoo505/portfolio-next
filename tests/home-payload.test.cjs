@@ -6,6 +6,7 @@ const { renderToStaticMarkup } = require('react-dom/server');
 const { createHarness, loadWithMocks, nodes } = require('./helpers/react-harness.cjs');
 
 const source = name => path.resolve(__dirname, '../src', name);
+const RenderHome = require('@/app/components/ClientHome').default;
 const empty = () => null;
 const large = '홈에서 전달하면 안 되는 상세 본문 '.repeat(8_000);
 const expectedExcerpt = '  앞 &amp; 뒤' + '가'.repeat(129);
@@ -57,6 +58,14 @@ async function serverProps(data, overrides = {}) {
   const ClientHome = () => null;
   const Home = loadWithMocks(source('app/(site)/page.tsx'), {
     '../components/ClientHome': ClientHome,
+    '@/lib/public-site-data': {
+      ...require('@/lib/public-site-data'),
+      getPublicSettings: async () => overrides['/public/settings'] || { success: true, data: {} },
+      getPublicProfile: async () => {
+        requests.push({ url: '/public/profile', options: undefined });
+        return overrides['/public/profile'] || { success: true, data: data.personalInfo };
+      },
+    },
     '@/lib/server-fetch': { serverFetch: async (url, options) => {
       requests.push({ url, options });
       if (overrides[url] instanceof Error) throw overrides[url];
@@ -104,8 +113,8 @@ test('실제 홈 서버 props는 표시용 필드만 전달하고 상세 본문�
   assert.deepEqual(serialized(props.personalInfo), { full_name: '', name: '표시 이름', bio: '', about: '표시 소개' });
   assert.equal(props.loading, false);
   assert.deepEqual(requests, [
-    { url: '/public/posts', options: { searchParams: { limit: 2, featured: true } } },
-    { url: '/public/projects', options: { searchParams: { limit: 2, featured: true } } },
+    { url: '/public/posts', options: { searchParams: { limit: 2, featured: true, view: 'list' } } },
+    { url: '/public/projects', options: { searchParams: { limit: 2, featured: true, view: 'list' } } },
     { url: '/public/skills/featured', options: undefined }, { url: '/public/profile', options: undefined },
     { url: '/public/contributions', options: undefined },
   ]);
@@ -131,13 +140,52 @@ test('홈은 등록된 기여의 저장소, 설명, PR 상태와 링크를 API �
   }
 });
 
+const prList = 'https://github.com/example/core/pulls?q=is%3Apr+author%3Adev-one';
+const showcase = { pulls_url: prList, project_name: 'Example Core' };
+
+test('오픈소스 기여 제목 옆에 전체 PR 주소를 한 번만 표시하고 대표 PR은 최대 3개까지 제공한다', async () => {
+  const input = fixture();
+  const data = Array.from({ length: 100 }, (_, i) => ({
+    ...input.contributions[0], id: i + 1, title: '항목-' + (i + 1),
+    pr_url: 'https://github.com/example/core/pull/' + (i + 1),
+  }));
+  const { props } = await serverProps(input, { '/public/contributions': { success: true, data, showcase } });
+  assert.deepEqual(props.contributions.map(item => item.id), [1, 2, 3]);
+  const html = renderToStaticMarkup(React.createElement(RenderHome, props));
+  assert.ok(!html.includes('항목-4'));
+  assert.equal(html.split(prList).length, 2);
+  assert.ok(html.includes('Example Core 전체 PR 보기'));
+  assert.doesNotMatch(html, /(?:전체|병합|기여|풀 리퀘스트) \d+건/);
+  assert.ok(html.indexOf(prList) > html.indexOf('id="open-source-heading"'));
+  assert.ok(html.indexOf(prList) < html.indexOf('항목-1'));
+  assert.match(html, /target="_blank" rel="noopener noreferrer"/);
+});
+
+test('대표 기여가 없어도 전체 링크를 표시하고, 주소가 없거나 유효하지 않으면 빈 섹션을 숨긴다', async () => {
+  async function render(link) {
+    const { props } = await serverProps(fixture(), {
+      '/public/contributions': { success: true, data: [], showcase: link },
+    });
+    return renderToStaticMarkup(React.createElement(RenderHome, props));
+  }
+  const html = await render({ pulls_url: prList, project_name: '' });
+  assert.ok(html.includes(prList));
+  assert.match(html, /GitHub에서 전체 PR 보기/);
+  assert.doesNotMatch(html, /href="#open-source"/);
+  for (const pulls_url of ['', null, 'https://github.com/example/core/commits?author=dev-one',
+    prList.replace('github.com', 'github.com.example.org'), prList.replace('github.com', 'user@github.com'),
+    prList.replace('https:', 'http:'), prList + '+is%3Aclosed', prList + '&q=other']) {
+    assert.doesNotMatch(await render({ pulls_url }), /id="open-source"|전체 PR 보기/);
+  }
+});
+
 test('기여만 서버 조회에 실패하면 다른 홈 정보를 보존하고 브라우저에서 기여 목록을 복구한다', async t => {
   const data = fixture();
   const { props } = await serverProps(data, { '/public/contributions': new Error('기여 조회 실패') });
   assert.equal(props.contributions, undefined);
   assert.deepEqual(serialized(props.projects), expectedProjects);
   const harness = createHarness();
-  const getContributions = t.mock.fn(async () => ({ success: true, data: data.contributions }));
+  const getContributions = t.mock.fn(async () => ({ success: true, data: data.contributions, showcase }));
   const Section = loadWithMocks(source('app/components/home/HomeContributionsSection.tsx'), {
     react: harness.react,
     '@/lib/public-api': { personalApi: { getContributions } },
@@ -146,7 +194,7 @@ test('기여만 서버 조회에 실패하면 다른 홈 정보를 보존하고 
   harness.mount(Section, { contributions: props.contributions });
   await harness.flush();
   assert.equal(getContributions.mock.callCount(), 1);
-  assert.deepEqual(nodes(harness.tree(), n => n.type === 'a').map(n => n.props.href), data.contributions.map(item => item.pr_url));
+  assert.deepEqual(nodes(harness.tree(), n => n.type === 'a').map(n => n.props.href), [prList, ...data.contributions.map(item => item.pr_url)]);
   harness.mount(Section, { contributions: [] });
   await harness.flush();
   assert.equal(harness.tree(), null);
@@ -173,7 +221,7 @@ test('경량 홈 글은 기존 요약 우선순위와 HTML 제거 140자, 날짜
   assert.match(html, /조회 18</);
 });
 
-test('서버 일부 조회 실패와 빈 데이터는 성공한 영역과 기존 빈 화면을 보존한다', async () => {
+test('조회 실패를 기록하고 정상적으로 비어 있는 홈 섹션을 숨긴다', async () => {
   const { props } = await serverProps(fixture(), {
     '/public/posts': new Error('격리 실패'), '/public/projects': { success: true, data: [] },
     '/public/profile': { success: false },
@@ -182,8 +230,9 @@ test('서버 일부 조회 실패와 빈 데이터는 성공한 영역과 기존
   assert.deepEqual(props.projects, []);
   assert.equal(props.skills[0].name, 'React');
   assert.equal(props.personalInfo, undefined);
-  assert.match(renderToStaticMarkup(React.createElement(HomeLatestArticles, { loading: false, posts: props.blogPosts })), /다음 기록을 준비하고 있습니다/);
-  assert.match(renderToStaticMarkup(React.createElement(HomeFeaturedProjects, { loading: false, projects: props.projects })), /프로젝트를 준비하고 있습니다/);
+  assert.deepEqual([...props.failedSections].sort(), ['blog', 'profile']);
+  assert.equal(renderToStaticMarkup(React.createElement(HomeLatestArticles, { loading: false, posts: props.blogPosts })), '');
+  assert.equal(renderToStaticMarkup(React.createElement(HomeFeaturedProjects, { loading: false, projects: props.projects })), '');
 });
 
 async function client(t, data, refreshData, initialProps) {
@@ -236,8 +285,8 @@ test('빈 서버 데이터의 대체 API 응답도 홈 DTO로 투영하고 이�
   assert.deepEqual(serialized(output.skills), [{ id: 'react', name: 'React', category_name: '프론트엔드' }]);
   assert.equal(output.hero.displayName, '표시 이름');
   assert.equal(output.hero.displayDescription, '표시 소개');
-  assert.deepEqual(env.calls.posts, [{ limit: 2, featured: true }]);
-  assert.deepEqual(env.calls.projects, [{ limit: 2, featured: true }]);
+  assert.deepEqual(env.calls.posts, [{ limit: 2, featured: true, view: 'list' }]);
+  assert.deepEqual(env.calls.projects, [{ limit: 2, featured: true, view: 'list' }]);
   const html = renderToStaticMarkup(React.createElement(HomeFeaturedProjects, { loading: false, projects: output.projects }));
   assert.match(html, /src="\/fixture\/featured.svg"/);
   assert.match(html, /요약 유지/);
@@ -277,4 +326,92 @@ test('빈 서버 프로필은 기존 대체조회를 유지하고 표시 이름�
   assert.equal(output.hero.displayDescription, '표시 소개');
   assert.equal(env.calls.posts.length, 0);
   assert.equal(env.calls.projects.length, 0);
+});
+
+test('프로젝트 조회만 실패한 홈은 원인을 표시하고 프로젝트만 다시 조회한다', async t => {
+  const data = fixture();
+  const { props } = await serverProps(data, { '/public/projects': new Error('조회 실패') });
+  const html = renderToStaticMarkup(React.createElement(RenderHome, props));
+  assert.match(html, /프로젝트를 불러오지 못했습니다/);
+  assert.doesNotMatch(html, /프로젝트를 준비하고 있습니다/);
+  assert.match(html, /기존 요약 우선/);
+  const env = await client(t, data, undefined, props);
+  assert.equal(env.calls.posts.length, 0);
+  assert.equal(env.calls.projects.length, 1);
+  assert.equal(env.output().projects[0].title, '대표 작업');
+});
+
+test('정상적으로 빈 목록은 조회 오류와 구분하며 대체 요청을 보내지 않는다', async t => {
+  const empty = { ...fixture(), blogPosts: [], projects: [], skills: [] };
+  const { props } = await serverProps(empty);
+  const env = await client(t, fixture(), undefined, props);
+  assert.deepEqual(env.calls, { posts: [], projects: [] });
+  assert.deepEqual(env.output().skills, []);
+});
+
+test('첫 화면은 직무, 기술, 대표 작업과 실제 기여를 순서대로 표시하고 기여 내용을 중복하지 않는다', async () => {
+  const data = fixture();
+  data.personalInfo.title = '서버 엔지니어';
+  data.blogPosts[0].published_at = '2026-09-01T21:00:00Z';
+  const { props } = await serverProps(data);
+  const html = renderToStaticMarkup(React.createElement(RenderHome, props));
+  const intro = html.split('id="selected-work"')[0];
+  for (const word of ['서버 엔지니어', 'href="#open-source"', 'href="#selected-work"']) assert.ok(intro.includes(word), word);
+  assert.doesNotMatch(intro, /example\/library|병합됨/);
+  const work = html.indexOf('id="selected-work"');
+  const contributions = html.indexOf('id="open-source"');
+  assert.ok(work > 0 && contributions > work);
+  assert.match(html.slice(work, contributions), /React/);
+  for (const word of ['example/library', '#2', '병합됨']) assert.ok(html.slice(contributions).includes(word), word);
+  assert.equal(html.split(data.contributions[0].pr_url).length, 2);
+  assert.doesNotMatch(intro, /병합 \d+건/);
+  assert.match(html, /dateTime="2026-09-01T21:00:00Z"/i);
+  assert.doesNotMatch(html, /IDEA → EXPERIENCE/);
+});
+
+test('공개 프로필의 GitHub 주소는 관리자 설정 우선순위를 따르며 빈 주소를 대체하지 않는다', async () => {
+  for (const [profile, setting, expected] of [
+    ['https://github.com/profile', 'https://github.com/override', 'https://github.com/override'],
+    ['https://github.com/profile', '', 'https://github.com/profile'],
+    ['https://github.com/', '', undefined],
+    ['javascript:bad', '', undefined],
+  ]) {
+    const input = fixture();
+    input.personalInfo.github_url = profile;
+    const { props } = await serverProps(input, { '/public/settings': { success: true, data: { personal_github_url: setting } } });
+    assert.equal(props.personalInfo.github_url, expected);
+    const html = renderToStaticMarkup(React.createElement(RenderHome, props)).split('id="selected-work"')[0];
+    if (expected) assert.ok(html.includes('href="' + expected + '"'));
+    else assert.doesNotMatch(html, /github\.com|javascript:bad/);
+  }
+});
+
+test('비활성화한 프로젝트와 블로그는 홈에서 요청하거나 노출하지 않는다', async () => {
+  const { props, requests } = await serverProps(fixture(), {
+    '/public/settings': { success: true, data: { enable_blog: false, enable_projects: false } },
+  });
+  const html = renderToStaticMarkup(React.createElement(RenderHome, props));
+  assert.doesNotMatch(html, /href="\/(projects|blog)|대표 작업|기존 요약 우선/);
+  assert.ok(requests.every(r => !['/public/posts', '/public/projects'].includes(r.url)));
+  assert.match(html, /오픈소스 기여/);
+});
+
+
+test('프로필이 미등록일 때는 다시 요청하지 않는다', async t => {
+  const data = fixture();
+  const { props: empty } = await serverProps(data, { '/public/profile': { success: true, data: null } });
+  const blank = await client(t, data, undefined, empty);
+  assert.equal(blank.output().hero.displayName, '');
+  assert.equal(blank.output().hero.displayDescription, '');
+  assert.deepEqual(blank.output().hero.titleWords, []);
+});
+
+test('프로필 오류를 복구하더라도 공개 설정을 우선 적용한다', async t => {
+  const data = fixture();
+  const status = { success: true, data: { personal_bio: '공개 설정에서 가져온 설명' } };
+  const { props: missing } = await serverProps(data, { '/public/profile': { success: false }, '/public/settings': status });
+  const recovered = await client(t, data, undefined, missing);
+  assert.equal(recovered.output().hero.displayName, '표시 이름');
+  assert.equal(recovered.output().hero.displayDescription, '공개 설정에서 가져온 설명');
+  assert.equal(nodes(recovered.harness.tree(), n => n.props?.role === 'alert').length, 0);
 });

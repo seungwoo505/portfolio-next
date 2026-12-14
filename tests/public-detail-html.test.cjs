@@ -31,6 +31,7 @@ for (const section of ['blog', 'projects']) {
     const detail = { id: '1', slug, title: '기존 상세', tags: [], skills: [], content: '기존 본문', created_at: '2026-01-01T00:00:00Z' };
     const canonicalFile = path.resolve(__dirname, `../src/app/(site)/${section}/[slug]/page.tsx`);
     const canonical = loadWithMocks(canonicalFile, {
+      '@/lib/public-site-data': { getPublicSite: async () => ({ settings: {}, profile: {} }) },
       '@/lib/server-fetch': { serverFetch: async () => ({ success: true, data: detail }) },
     });
     const legacy = loadWithMocks(path.resolve(__dirname, `../src/app/(site)/${section}/${slug}/page.tsx`), {
@@ -72,13 +73,48 @@ test('home and blog detail display a Seoul date regardless of the renderer time 
   }
 });
 
-async function renderDetail(section, content) {
+async function renderDetail(section, content, settings = {}) {
   const detail = {
     id: '1', slug: 'local', title: '로컬 상세', tags: [], skills: [],
     created_at: '2026-01-01T00:00:00Z', excerpt: '상세 요약', ...content,
   };
   const route = loadWithMocks(path.resolve(__dirname, `../src/app/(site)/${section}/[slug]/page.tsx`), {
+    '@/lib/public-site-data': { getPublicSite: async () => ({ settings, profile: {} }) },
     '@/lib/server-fetch': { serverFetch: async () => ({ success: true, data: detail }) },
   });
   return renderToStaticMarkup(await route.default({ params: Promise.resolve({ slug: detail.slug }) }));
+}
+
+test('블로그 상세는 작성일과 발행일이 다르면 발행일을 서울 시간으로 표시한다', async () => {
+  const html = await renderDetail('blog', { published_at: '2026-04-08T22:45:00Z', content: '본문' });
+  assert.match(html, /<time dateTime="2026-04-08T22:45:00Z">2026년 4월 9일<\/time>/i);
+});
+
+test('이미지 없는 프로젝트는 같은 소개를 반복하지 않고 본문보다 먼저 링크를 제공한다', async () => {
+  const html = await renderDetail('projects', {
+    description: '프로젝트의 목적', excerpt: '', tags: ['React'], skills: ['React', 'Redis'],
+    technologies: 'Redis', github_url: 'https://github.com/sample/project', content_html: '<p>구현 기록</p>',
+  });
+  const visible = html.replace(/<script[^>]*>[\s\S]*?<\/script>/g, '');
+  assert.equal((visible.match(/프로젝트의 목적/g) || []).length, 1);
+  assert.equal((visible.match(/>React</g) || []).length, 1);
+  assert.equal((visible.match(/>Redis</g) || []).length, 1);
+  assert.doesNotMatch(visible, /대표 이미지가 등록|대표 이미지 없음/);
+  assert.ok(visible.includes('GitHub 저장소') && visible.indexOf('GitHub 저장소') < visible.indexOf('구현 기록'));
+});
+
+test('상세 하단에는 비활성화한 다른 섹션으로 가는 링크를 숨긴다', async () => {
+  assert.doesNotMatch(await renderDetail('blog', { content: '글' }, { enable_projects: false }), /href="\/projects"/);
+  assert.doesNotMatch(await renderDetail('projects', { content: '내용' }, { enable_blog: false }), /href="\/blog"/);
+});
+
+
+for (const section of ['blog', 'projects']) {
+  test(section + ' 본문의 첫 제목은 기본 문단 여백이 중복되지 않도록 본문 컨테이너 바로 아래에 둔다', async () => {
+    const { JSDOM } = require('jsdom');
+    const html = await renderDetail(section, { content_html: '<h2>첫 제목</h2><p>설명</p>' });
+    const dom = new JSDOM(html);
+    assert.equal(dom.window.document.querySelector('article .prose-content > h2:first-child')?.textContent, '첫 제목');
+    dom.window.close();
+  });
 }

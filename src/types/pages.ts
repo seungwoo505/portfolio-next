@@ -1,5 +1,8 @@
+import type { ExperienceDates } from '@/lib/experience';
+
 export interface AboutPersonalInfo {
   id?: number;
+  name?: string;
   full_name?: string;
   title?: string;
   bio?: string;
@@ -18,19 +21,17 @@ export interface AboutPersonalInfo {
 export interface AboutSkill {
   id: number;
   name: string;
-  proficiency_level: number;
+  proficiency_level?: number | null;
   category_name?: string;
   type?: string;
   category?: string;
 }
 
-export interface AboutExperience {
+export interface AboutExperience extends ExperienceDates {
   id: number;
   title: string;
   company?: string;
   company_or_institution?: string;
-  start_date: string;
-  end_date?: string;
   description?: string;
   type: string;
 }

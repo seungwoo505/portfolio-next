@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import toast from "react-hot-toast";
 import ScrollProgress from "@/components/ScrollProgress";
 import ProjectCoverImage from "@/components/ProjectCoverImage";
+import ProjectPoster from "@/components/site/ProjectPoster";
 import { projectApi, api } from "@/lib/api";
 import { Project } from "@/types";
 import { AnimatedList } from '@/components/site/AnimatedList';
@@ -306,10 +307,9 @@ export default function ProjectsListClient({ initialList, initialQuery, initialT
     <>
       <ScrollProgress />
       <div className="site-container site-section">
-        <header className="mb-12 max-w-3xl">
-          <p className="section-label">프로젝트</p>
-          <h1 className="page-heading mt-4">만들고, 개선해 온 것들.</h1>
-          <p className="page-intro mt-6">프로젝트의 목적과 구현 과정, 사용한 기술을 정리했습니다. 각 작업의 상세 내용과 코드를 함께 살펴보세요.</p>
+        <header className="content-list-header">
+          <h1>프로젝트</h1>
+          <p>직접 만든 서비스와 도구의 구현 과정과 사용 기술을 소개합니다.</p>
         </header>
 
         <section aria-label="프로젝트 검색 및 필터" className="mb-10 space-y-5 border-y border-zinc-200 py-6 dark:border-zinc-800">
@@ -358,7 +358,10 @@ export default function ProjectsListClient({ initialList, initialQuery, initialT
                 return (
                   <article data-reveal data-layout-id={project.id} data-project-card={project.slug} key={project.id} className="project-card surface-card group flex min-w-0 flex-col overflow-hidden">
                     <Link data-project-link={project.slug} href={href} prefetch={false} aria-label={`${project.title} 상세 보기`} className="block overflow-hidden border-b border-zinc-200 dark:border-zinc-800">
-                      <ProjectCoverImage transitionKey={project.slug} src={project.featured_image || project.image_url} alt="" className="project-cover aspect-[16/10] w-full rounded-t-[19px]" imageClassName="object-cover" sizes="(min-width: 1216px) 544px, (min-width: 960px) calc(50vw - 4rem), (min-width: 768px) calc(45vw - 1rem), (min-width: 480px) 90vw, calc(100vw - 3rem)" priority={index === 0} fallbackLabel="대표 이미지가 등록되지 않았습니다." />
+                      <ProjectCoverImage transitionKey={project.slug} src={project.featured_image?.trim() || project.image_url?.trim()} alt=""
+                        className="project-cover aspect-[16/10] w-full" imageClassName="object-cover"
+                        sizes="(min-width: 1440px) 600px, (min-width: 1024px) calc(43vw - 1rem), (min-width: 768px) calc(45vw - 1rem), 88vw"
+                        priority={index === 0} fallback={<ProjectPoster slug={project.slug} />} />
                     </Link>
                     <div className="flex flex-1 flex-col p-6 sm:p-7">
                       <div className="muted-text mb-3 flex items-center justify-between gap-3 text-xs"><time dateTime={project.created_at}>{project.created_at ? new Date(project.created_at).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' }) : '날짜 미등록'}</time>{project.featured && <span className="font-medium text-teal-700 dark:text-teal-400">대표 프로젝트</span>}</div>

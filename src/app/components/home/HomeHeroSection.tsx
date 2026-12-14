@@ -1,60 +1,118 @@
 "use client";
+
 import { useEffect, useRef } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowDown, ArrowUpRight } from "lucide-react";
-import { Container } from "@/components/site/Container";
-import "@/components/site/brand-motion.css";
+import { startGlassMotion } from "./glass-motion";
+
+const glassImages = [
+  { theme: 'light', src: '/images/noonday-glass-light.webp' },
+  { theme: 'dark', src: '/images/noonday-glass.webp' },
+];
 
 interface HomeHeroSectionProps {
+  siteTitle?: string;
   displayName: string;
   displayDescription: string;
   titleWords: string[];
+  githubUrl?: string;
+  hasContributions?: boolean;
+  hasFeaturedProjects?: boolean;
+  showProjects?: boolean;
 }
 
-export default function HomeHeroSection({ displayName, displayDescription, titleWords }: HomeHeroSectionProps) {
+function Statement({ text }: { text: string }) {
+  const punctuation = /[.!?。]$/.test(text);
+  return (
+    <p className={text.length > 30 ? 'noon-statement noon-statement-long' : 'noon-statement'}>
+      {punctuation ? <>{text.slice(0, -1)}<span>{text.slice(-1)}</span></> : text}
+    </p>
+  );
+}
+
+export default function HomeHeroSection({
+  siteTitle, displayName, displayDescription, titleWords, githubUrl,
+  hasContributions, hasFeaturedProjects, showProjects = true,
+}: HomeHeroSectionProps) {
+  const heading = displayName || siteTitle || '포트폴리오';
+  const useStatement = Boolean(displayName && displayDescription && displayDescription.length <= 72);
   const connection = useRef<SVGPathElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    const hero = stage.current;
     const line = connection.current;
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const reduce = () => preference.matches || document.documentElement.classList.contains('reduced-motion');
-    if (!line?.animate || reduce() || document.hidden || !window.matchMedia('(min-width: 1024px)').matches) return;
-    const animation = line.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 650, easing: 'ease-out', iterations: 1 });
-    const stopIfNeeded = () => { if (reduce() || document.hidden) animation.cancel(); };
-    preference.addEventListener('change', stopIfNeeded);
-    document.addEventListener('visibilitychange', stopIfNeeded);
-    const classes = typeof MutationObserver !== 'undefined' ? new MutationObserver(stopIfNeeded) : null;
+    const reduce = () => preference.matches || document.documentElement.classList.contains('reduced-motion') || Boolean(hero?.closest('.reduced-motion'));
+    const glass = hero && startGlassMotion(hero, reduce);
+    const animation = line?.animate && !reduce() && !document.hidden && window.matchMedia('(min-width: 1024px)').matches
+      ? line.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 650, easing: 'ease-out', iterations: 1 })
+      : null;
+    const sync = () => {
+      if (reduce() || document.hidden) animation?.cancel();
+      glass?.sync();
+    };
+    preference.addEventListener('change', sync);
+    document.addEventListener('visibilitychange', sync);
+    const classes = typeof MutationObserver !== 'undefined' ? new MutationObserver(sync) : null;
     classes?.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
     return () => {
-      animation.cancel();
-      preference.removeEventListener('change', stopIfNeeded);
-      document.removeEventListener('visibilitychange', stopIfNeeded);
+      glass?.dispose();
+      animation?.cancel();
+      preference.removeEventListener('change', sync);
+      document.removeEventListener('visibilitychange', sync);
       classes?.disconnect();
     };
   }, []);
+
   return (
-    <Container className="pb-16 pt-16 sm:pb-24 sm:pt-24 lg:pt-28">
-      <div className="grid items-center gap-12 lg:grid-cols-[1.4fr_0.8fr] lg:gap-16">
-        <div>
-          <p className="section-label">{titleWords.join(' · ')}</p>
-          <h1 className="mt-7 max-w-3xl text-[clamp(2.75rem,calc(1.75rem_+_3vw),4.5rem)] font-bold leading-[1.2] tracking-[-0.055em]">생각을 구조로,<br />경험을 코드로<span className="text-teal-600 dark:text-teal-400">.</span></h1>
-          <p className="mt-7 text-lg font-semibold tracking-tight">안녕하세요, {displayName}입니다.</p>
-          <p className="muted-text mt-4 max-w-xl text-base leading-8">{displayDescription}</p>
-          <div className="mt-9 flex flex-wrap gap-3">
-            <Link href="/projects" prefetch={false} className="action-primary">프로젝트 보기<ArrowUpRight size={16} aria-hidden="true" /></Link>
-            <Link href="/about" prefetch={false} className="action-secondary">소개 보기</Link>
+    <section className="site-container noon-hero" aria-labelledby="noon-heading">
+      <div ref={stage} className="noon-stage">
+        <div className="noon-intro">
+          <div className={useStatement ? 'noon-byline' : 'noon-profile'}>
+            <h1 id="noon-heading">{heading}</h1>
+            {titleWords.length > 0 && <>
+              <svg viewBox="0 0 32 2" width="32" height="2" aria-hidden="true" focusable="false">
+                <path ref={connection} data-hero-line d="M0 1H32" pathLength="1" strokeDasharray="1" stroke="currentColor" />
+              </svg>
+              <span className="noon-role">{titleWords.join(' · ')}</span>
+            </>}
           </div>
-          <a href="#selected-work" className="muted-text mt-10 inline-flex min-h-11 items-center gap-2 text-xs"><ArrowDown size={14} aria-hidden="true" />작업과 기록을 살펴보세요</a>
+          {useStatement ? <Statement text={displayDescription} />
+            : displayDescription && <p className="noon-bio">{displayDescription}</p>}
+          <div className="noon-actions">
+            {showProjects && hasFeaturedProjects ? (
+              <a href="#selected-work" className="action-primary">프로젝트 보기<ArrowDown size={17} aria-hidden="true" /></a>
+            ) : (
+              <Link href={showProjects ? '/projects' : '/about'} prefetch={false} className="action-primary">
+                {showProjects ? '프로젝트 보기' : '소개 보기'}<ArrowUpRight size={17} aria-hidden="true" />
+              </Link>
+            )}
+            {githubUrl ? (
+              <a href={githubUrl} target="_blank" rel="noopener noreferrer" className="noon-link">
+                GitHub<ArrowUpRight size={17} aria-hidden="true" /><span className="sr-only">새 탭에서 열기</span>
+              </a>
+            ) : hasContributions ? (
+              <a href="#open-source" className="noon-link">오픈소스 기여<ArrowDown size={17} aria-hidden="true" /></a>
+            ) : (
+              <Link href={showProjects ? '/about' : '/contact'} prefetch={false} className="noon-link">
+                {showProjects ? '소개 보기' : '연락하기'}<ArrowUpRight size={17} aria-hidden="true" />
+              </Link>
+            )}
+          </div>
         </div>
-        <div aria-hidden="true" className="relative hidden min-h-[460px] overflow-hidden rounded-[28px] border border-zinc-200 bg-zinc-50 p-7 lg:block dark:border-zinc-800 dark:bg-zinc-950/50">
-          <div className="absolute inset-0 opacity-40 [background-image:radial-gradient(var(--border)_1px,transparent_1px)] [background-size:18px_18px]" />
-          <div className="relative flex items-center justify-between border-b border-zinc-200 pb-5 font-mono text-[0.625rem] tracking-[0.15em] muted-text dark:border-zinc-800"><span>IDEA → EXPERIENCE</span><span>WORKING PROCESS</span></div>
-          <div className="relative mt-12 rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
-            <div className="flex items-center gap-1.5 border-b border-zinc-100 pb-4 dark:border-zinc-800"><span className="size-1.5 rounded-full bg-teal-600" /><span className="size-1.5 rounded-full bg-zinc-200 dark:bg-zinc-700" /><span className="size-1.5 rounded-full bg-zinc-200 dark:bg-zinc-700" /><span className="ml-auto font-mono text-[0.5625rem] muted-text">CRAFTED WITH CARE</span></div>
-            <div className="mt-5 flex gap-4"><div className="w-10 space-y-2 border-r border-zinc-100 pr-3 dark:border-zinc-800"><div className="h-2 rounded bg-teal-100 dark:bg-teal-900" /><div className="h-2 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-2 rounded bg-zinc-100 dark:bg-zinc-800" /></div><div className="flex-1"><div className="h-2.5 w-20 rounded bg-zinc-800 dark:bg-zinc-200" /><div className="mt-3 h-1.5 w-full rounded bg-zinc-100 dark:bg-zinc-800" /><div className="mt-2 h-1.5 w-3/4 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="mt-5 grid grid-cols-3 gap-2"><div className="h-14 rounded-lg border border-teal-100 bg-teal-50 dark:border-teal-900 dark:bg-teal-950" /><div className="h-14 rounded-lg border border-zinc-100 dark:border-zinc-800" /><div className="h-14 rounded-lg border border-zinc-100 dark:border-zinc-800" /></div></div></div>
-          </div>
-          <div className="hero-process relative mt-8 space-y-3"><svg className="hero-process-connection" viewBox="0 0 8 64" fill="none" aria-hidden="true"><path ref={connection} data-hero-line d="M4 5 V25 M4 37 V57" pathLength="1" /></svg><div className="flex items-center gap-3 text-xs text-zinc-600 dark:text-zinc-400"><span className="font-mono text-[10px] text-teal-700 dark:text-teal-400">01</span><span>문제를 이해하고</span></div><div className="flex items-center gap-3 text-xs text-zinc-600 dark:text-zinc-400"><span className="font-mono text-[10px] text-teal-700 dark:text-teal-400">02</span><span>더 나은 방법을 고민하고</span></div><div className="flex items-center gap-3 text-xs text-zinc-600 dark:text-zinc-400"><span className="font-mono text-[10px] text-teal-700 dark:text-teal-400">03</span><span>작은 디테일까지 다듬습니다</span></div></div>
+        <div className="noon-art">
+          {glassImages.map(({ theme, src }) => (
+            <Image key={theme} data-glass={theme} src={src} alt="" width={2180} height={1635}
+              sizes="(max-width: 767px) 100vw, (min-width: 1440px) 958px, (min-width: 1024px) 67vw, 70vw"
+              loading="lazy" fetchPriority="high" />
+          ))}
+          <canvas aria-hidden="true" width={0} height={0} />
+          <Link href="/about#noonday" prefetch={false} className="noon-meaning" title="왜 Noonday인가요?">
+            <span className="sr-only">Noonday 이름에 담긴 뜻</span>
+          </Link>
         </div>
       </div>
-    </Container>
+    </section>
   );
 }

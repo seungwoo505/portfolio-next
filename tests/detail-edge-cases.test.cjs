@@ -92,6 +92,7 @@ for (const [fields, minutes] of [
     react: { cache: callback => callback },
     'next/navigation': { notFound() { throw new Error('unexpected missing post'); } },
     './BlogPostClient': () => null,
+    '@/lib/public-site-data': { getPublicSite: async () => ({ settings: {}, profile: {} }) },
     '@/lib/server-fetch': { serverFetch: async () => ({ success: true, data: post }) },
   }).default;
   const html = await serverPage({ params: Promise.resolve({ slug: post.slug }) });
@@ -107,4 +108,22 @@ test('프로젝트 HTML이 공백이면 실제 Markdown 변환으로 본문을 �
 test('프로젝트 본문이 모두 공백이면 영구 렌더링 상태를 표시하지 않는다', async t => {
   const rendered = await detail(t, 'projects', { content_html: ' \n ', content: ' \t ' });
   assert.doesNotMatch(textContent(rendered.tree), /렌더링하는 중/);
+});
+
+
+for (const kind of ['projects', 'blog']) {
+  test(kind + ' 조회수를 확인할 수 없는 경우 집계 응답에도 값이 없으면 조회 항목을 숨긴다', async t => {
+    const { tree } = await detail(t, kind, { view_count: null }, { success: true, data: { view_count: null } });
+    assert.doesNotMatch(textContent(tree), /조회/);
+  });
+}
+
+test('과거 진행 상태와 관리자 설정이 충돌하면 완료로 추정하지 않는다', async t => {
+  const { tree } = await detail(t, 'projects', { status: 'in_progress', is_ongoing: false });
+  assert.doesNotMatch(textContent(tree), /완료된 프로젝트|진행 중|상태/);
+});
+
+test('진행 여부 필드가 없는 이전 프로젝트의 명시적 상태는 보존한다', async t => {
+  const { tree } = await detail(t, 'projects', { status: 'in_progress' });
+  assert.match(textContent(tree), /진행 중/);
 });

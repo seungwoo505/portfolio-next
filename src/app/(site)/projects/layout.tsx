@@ -1,15 +1,20 @@
+import { notFound } from "next/navigation";
+import { getPublicSettings, getPublicSite } from "@/lib/public-site-data";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { generateMetadata as createMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = createMetadata({
-  title: "프로젝트",
-  description: "React, Next.js, TypeScript 기반으로 구현한 웹 서비스와 운영 도구 프로젝트를 확인할 수 있는 포트폴리오 목록입니다.",
-  keywords: "승우, 프로젝트, 포트폴리오, Next.js, TypeScript, React, 웹 서비스, 프론트엔드",
-  image: "/og-image.svg",
-  url: "/projects",
-});
+export async function generateMetadata(): Promise<Metadata> {
+  const site = await getPublicSite();
+  return createMetadata({
+    title: '프로젝트',
+    description: '프로젝트 목록과 상세 기록을 살펴보세요.',
+    url: '/projects',
+  }, site);
+}
 
-export default function ProjectsLayout({ children }: { children: ReactNode }) {
+export default async function ProjectsLayout({ children }: { children: ReactNode }) {
+  const settings = await getPublicSettings().catch(() => null);
+  if (settings?.success && settings.data?.enable_projects === false) notFound();
   return children;
 }

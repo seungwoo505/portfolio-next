@@ -1,4 +1,4 @@
-import type { Contribution } from '@/types/contribution';
+import type { Contribution, PullRequestLink } from '@/types/contribution';
 
 export interface HomePost {
   id: string;
@@ -6,6 +6,7 @@ export interface HomePost {
   excerpt?: string;
   slug: string;
   created_at: string;
+  published_at?: string;
   view_count?: number;
 }
 
@@ -30,43 +31,30 @@ export interface HomeSkill {
 
 export interface HomePersonalInfo {
   full_name?: string;
+  title?: string;
   name?: string;
   bio?: string;
   about?: string;
+  github_url?: string;
 }
 
+export type HomeSection = 'profile' | 'blog' | 'projects' | 'skills';
+
 export interface HomePageData {
+  siteTitle?: string;
+  settingsUnavailable?: boolean;
+  failedSections: HomeSection[];
+  showBlog: boolean;
+  showProjects: boolean;
   blogPosts: HomePost[];
   projects: HomeProject[];
   skills: HomeSkill[];
   contributions?: Contribution[];
+  allPullRequests?: PullRequestLink;
   personalInfo?: HomePersonalInfo;
 }
 
-export interface ClientHomeProps {
-  blogPosts?: HomePost[];
-  projects?: HomeProject[];
-  skills?: HomeSkill[];
-  contributions?: Contribution[];
+export interface ClientHomeProps extends Partial<HomePageData> {
   loading?: boolean;
   error?: string;
-  personalInfo?: HomePersonalInfo;
-  hasError?: boolean;
-}
-
-export interface MousePosition {
-  x: number;
-  y: number;
-}
-
-export interface GalaxyConfig {
-  mouseRepulsion: boolean;
-  mouseInteraction: boolean;
-  density: number;
-  glowIntensity: number;
-  saturation: number;
-  hueShift: number;
-  transparent: boolean;
-  disableAnimation: boolean;
-  speed: number;
 }

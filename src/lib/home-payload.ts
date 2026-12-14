@@ -1,3 +1,6 @@
+import { profileGithub, publicText } from './public-settings';
+import { isProjectFlagEnabled, technologyNames } from '@/utils/project-state';
+import { contentText } from './content-summary';
 import type {
   HomePersonalInfo,
   HomePost,
@@ -6,20 +9,16 @@ import type {
 } from "@/app/components/home/homeTypes";
 
 // 홈에서는 본문을 사용하지 않으므로 기존 표시용 요약을 데이터 경계에서 계산합니다.
-export function toHomePost(post: HomePost & { content?: string }): HomePost {
+export function toHomePost(post: HomePost & { content?: string; content_html?: string; content_text?: string }): HomePost {
   return {
     id: post.id,
     title: post.title,
-    excerpt: post.excerpt || post.content?.replace(/<[^>]*>/g, '').slice(0, 140),
+    excerpt: post.excerpt || post.content?.replace(/<[^>]*>/g, '').slice(0, 140) || contentText(post).slice(0, 140),
     slug: post.slug,
     created_at: post.created_at,
+    published_at: post.published_at,
     view_count: post.view_count,
   };
-}
-
-function normalizeTechnologyNames(values: unknown): string[] {
-  if (!Array.isArray(values)) return [];
-  return values.map(value => typeof value === 'string' ? value : (value as { name?: string }).name || String(value));
 }
 
 export function toHomeProject(project: unknown): HomeProject {
@@ -30,16 +29,16 @@ export function toHomeProject(project: unknown): HomeProject {
     description: String(value.description || ''),
     excerpt: value.excerpt ? String(value.excerpt) : undefined,
     slug: String(value.slug || ''),
-    featured: Boolean(value.featured || value.is_featured),
-    image_url: value.image_url || value.featured_image ? String(value.image_url || value.featured_image) : undefined,
-    tags: normalizeTechnologyNames(value.tags),
-    skills: normalizeTechnologyNames(value.skills),
+    featured: isProjectFlagEnabled(value.is_featured ?? value.featured),
+    image_url: publicText(value.image_url) || publicText(value.featured_image) || undefined,
+    tags: technologyNames(value.tags),
+    skills: technologyNames(value.skills),
     view_count: typeof value.view_count === 'number' ? value.view_count : undefined,
   };
 }
 
 export function toHomeSkill(skill: HomeSkill): HomeSkill {
-  return { id: skill.id, name: skill.name, category_name: skill.category_name };
+  return { id: skill.id, name: publicText(skill.name), category_name: publicText(skill.category_name) || undefined };
 }
 
 export function toHomePersonalInfo(personalInfo?: HomePersonalInfo): HomePersonalInfo | undefined {
@@ -47,8 +46,10 @@ export function toHomePersonalInfo(personalInfo?: HomePersonalInfo): HomePersona
   if (!Object.keys(personalInfo).length) return {};
   return {
     full_name: personalInfo.full_name,
+    title: personalInfo.title,
     name: personalInfo.name,
     bio: personalInfo.bio,
     about: personalInfo.about,
+    github_url: profileGithub(undefined, personalInfo.github_url),
   };
 }

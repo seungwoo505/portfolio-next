@@ -1,13 +1,13 @@
-<svg width="256" height="256" viewBox="0 0 256 256" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <rect width="256" height="256" rx="64" fill="url(#gradient)"/>
-  <path d="M82 96L50 128L82 160" stroke="white" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M174 96L206 128L174 160" stroke="white" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M148 64L108 192" stroke="white" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
   <defs>
-    <linearGradient id="gradient" x1="0" y1="0" x2="256" y2="256" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#3B82F6"/>
-      <stop offset="0.5" stop-color="#8B5CF6"/>
-      <stop offset="1" stop-color="#EC4899"/>
+    <linearGradient id="silver" x1=".1" x2=".9" y1=".1" y2=".9">
+      <stop stop-color="#fff"/>
+      <stop offset=".46" stop-color="#f8f8f7"/>
+      <stop offset=".51" stop-color="#aaa"/>
+      <stop offset=".88" stop-color="#343434"/>
+      <stop offset="1" stop-color="#171718"/>
     </linearGradient>
   </defs>
+  <circle cx="24" cy="24" r="23.5" fill="url(#silver)" stroke="#888" stroke-opacity=".3"/>
+  <ellipse cx="14" cy="13" rx="7.5" ry="3" transform="rotate(-44 14 13)" fill="white" opacity=".64"/>
 </svg>

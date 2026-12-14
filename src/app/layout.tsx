@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { ThemeSync } from '@/components/SiteTheme';
+import { SITE_URL } from '@/lib/site-config';
 import { Toaster } from 'react-hot-toast';
 
 const themeInitializer = `(function() {
@@ -38,58 +39,9 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://seungwoo.i234.me"),
-  title: "승우의 포트폴리오 | 프론트엔드 개발자",
-  description: "Next.js와 TypeScript로 빠르고 안정적인 웹 경험을 만드는 프론트엔드 개발자 승우의 포트폴리오입니다.",
-  keywords: ["승우", "포트폴리오", "프론트엔드 개발자", "Next.js", "TypeScript", "React", "웹개발"],
-  authors: [{ name: "승우", url: "https://seungwoo.i234.me" }],
-  creator: "승우",
-  publisher: "승우의 포트폴리오",
-  icons: {
-    icon: '/favicon.svg',
-    shortcut: '/favicon.svg',
-    apple: '/favicon.svg',
-  },
-  robots: {
-    index: true,
-    follow: true,
-    googleBot: {
-      index: true,
-      follow: true,
-      'max-video-preview': -1,
-      'max-image-preview': 'large',
-      'max-snippet': -1,
-    },
-  },
-  openGraph: {
-    title: "승우의 포트폴리오 | 프론트엔드 개발자",
-    description: "Next.js와 TypeScript로 빠르고 안정적인 웹 경험을 만드는 프론트엔드 개발자 승우의 포트폴리오입니다.",
-    type: "website",
-    url: "https://seungwoo.i234.me",
-    siteName: "승우의 포트폴리오",
-    locale: "ko_KR",
-    images: [
-      {
-        url: "https://seungwoo.i234.me/og-image.svg",
-        width: 1200,
-        height: 630,
-        alt: "승우의 포트폴리오",
-      },
-    ],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "승우의 포트폴리오 | 프론트엔드 개발자",
-    description: "Next.js와 TypeScript로 빠르고 안정적인 웹 경험을 만드는 프론트엔드 개발자 승우의 포트폴리오입니다.",
-    creator: "@seungwoo",
-    images: ["https://seungwoo.i234.me/og-image.svg"],
-  },
-  alternates: {
-    canonical: "https://seungwoo.i234.me",
-  },
-  verification: {
-    google: "Vl181oV3jRYtolyEhTMDgGAlcusVl2qWA71k43xV_YQ",
-  },
+  metadataBase: new URL(SITE_URL),
+  title: '포트폴리오',
+  icons: { icon: '/favicon.svg', shortcut: '/favicon.svg', apple: '/favicon.svg' },
 };
 /**
  * @component RootLayout

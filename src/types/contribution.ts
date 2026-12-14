@@ -6,6 +6,17 @@ export const contributionStatusLabels = {
 
 export type ContributionStatus = keyof typeof contributionStatusLabels;
 
+export interface ContributionShowcase {
+  featured_ids: number[];
+  pulls_url: string;
+  project_name: string;
+}
+
+export interface PullRequestLink {
+  href: string;
+  label: string;
+}
+
 export interface Contribution {
   id: number;
   repository: string;

@@ -32,6 +32,7 @@ function setupFetch(t, replies) {
 
 function loadRoute(kind, server) {
   return loadWithMocks(source(`app/(site)/${kind}/[slug]/page.tsx`), {
+    '@/lib/public-site-data': { getPublicSite: async () => ({ settings: {}, profile: {} }) },
     '@/lib/server-fetch': server,
     'next/navigation': { notFound() { throw notFoundError; } },
     [kind === 'projects' ? './ProjectDetailClient' : './BlogPostClient']: () => null,
@@ -71,13 +72,13 @@ test('프로젝트는 primary/fallback 모두 캐시를 우회하며 기존 제�
   assert.deepEqual(requests.map(({ init }) => [init.cache, init.next]), [['no-store', undefined], ['no-store', undefined]]);
 });
 
-test('프로젝트와 블로그 목록 및 상세, 공개 설정은 서버 캐시를 우회한다', async t => {
+test('프로젝트와 블로그 목록 및 상세, 공개 설정과 대표 PR은 서버 캐시를 우회한다', async t => {
   const { server, requests } = setupFetch(t, [{ status: 200 }]);
-  for (const path of ['/public/projects', '/public/posts', '/public/posts/detail', '/public/posts/tag/tag-a', '/public/settings', '/public/profile']) {
+  for (const path of ['/public/projects', '/public/posts', '/public/posts/detail', '/public/posts/tag/tag-a', '/public/settings', '/public/contributions', '/public/profile']) {
     await server.serverFetch(path);
   }
   assert.deepEqual(requests.map(({ init }) => init.cache), [
-    'no-store', 'no-store', 'no-store', 'no-store', 'no-store', 'force-cache',
+    'no-store', 'no-store', 'no-store', 'no-store', 'no-store', 'no-store', 'force-cache',
   ]);
 });
 

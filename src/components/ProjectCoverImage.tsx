@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { normalizeImageUrl } from "@/utils/image-url";
 import { shouldBypassImageOptimization } from "@/lib/image-policy";
 
@@ -13,6 +13,7 @@ interface ProjectCoverImageProps {
   sizes?: string;
   priority?: boolean;
   fallbackLabel?: string;
+  fallback?: ReactNode;
   transitionKey?: string;
   transitionRole?: 'list' | 'detail';
 }
@@ -25,6 +26,7 @@ export default function ProjectCoverImage({
   sizes = "100vw",
   priority = false,
   fallbackLabel,
+  fallback,
   transitionKey,
   transitionRole = 'list',
 }: ProjectCoverImageProps) {
@@ -32,6 +34,7 @@ export default function ProjectCoverImage({
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const shouldShowImage = normalizedSrc && failedSrc !== normalizedSrc;
   const fallbackText = fallbackLabel ?? alt;
+  const alternate = (transitionKey || alt).length % 2 === 0;
 
   useEffect(() => {
     setFailedSrc(null);
@@ -51,11 +54,19 @@ export default function ProjectCoverImage({
           className={imageClassName}
           onError={() => setFailedSrc(normalizedSrc)}
         />
-      ) : (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-5 bg-zinc-50 p-8 text-center dark:bg-zinc-900">
-          <span aria-hidden="true" className="flex size-14 items-center justify-center rounded-2xl border border-zinc-200 font-mono text-xl text-teal-700 dark:border-zinc-700 dark:text-teal-300">&lt;/&gt;</span>
-          <span className="line-clamp-2 text-base font-semibold tracking-tight text-zinc-600 dark:text-zinc-300">
-            {fallbackText || "대표 이미지 없음"}
+      ) : fallback ?? (
+        <div className={`absolute inset-0 flex flex-col items-start justify-end gap-3 p-[8%] ${alternate
+          ? 'bg-teal-50 text-teal-950 dark:bg-teal-950 dark:text-teal-50'
+          : 'bg-indigo-50 text-indigo-950 dark:bg-indigo-950 dark:text-indigo-50'}`}>
+          <svg aria-hidden="true" className="absolute right-0 top-0 h-full opacity-[.22]" viewBox="0 0 320 320" fill="none" stroke="currentColor">
+            {Array.from({ length: 12 }, (_, index) => (
+              <rect key={index} x="68" y="68" width="184" height="184" rx="40"
+                transform={`rotate(${index * 6} 160 160) scale(${1 - index * .055}) translate(${index * 8} ${index * 8})`} />
+            ))}
+          </svg>
+          <span aria-hidden="true" className="relative font-mono text-sm font-semibold opacity-70">&lt;/&gt;</span>
+          <span className="relative line-clamp-2 max-w-[85%] text-lg font-bold tracking-tight [overflow-wrap:anywhere] sm:text-2xl">
+            {fallbackText || "프로젝트"}
           </span>
         </div>
       )}

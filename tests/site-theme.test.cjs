@@ -141,6 +141,7 @@ async function mountTheme(t) {
   await harness.flush();
 
   const header = loadWithMocks(path.resolve(__dirname, '../src/components/Header.tsx'), {
+    'next/image': 'img',
     react: { ...headerHarness.react, useLayoutEffect: headerHarness.react.useEffect },
     'next/navigation': { usePathname: () => '/' },
   }).default;

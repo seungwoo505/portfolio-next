@@ -12,7 +12,7 @@ export interface BlogPost {
   featured_image?: string;
   meta_description?: string;
   meta_keywords?: string;
-  view_count: number;
+  view_count?: number;
   reading_time?: number | null;
   read_time_minutes?: number;
   created_at: string;

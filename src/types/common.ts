@@ -44,6 +44,8 @@ export interface ApiResponse<T> {
 }
 export interface SiteSettings {
   site_title?: string;
+  site_logo?: string;
+  show_animations?: boolean;
   site_description?: string;
   meta_keywords?: string;
   meta_author?: string;
@@ -52,7 +54,14 @@ export interface SiteSettings {
   font_family?: string;
   dark_mode?: boolean;
   contact_email?: string;
+  posts_per_page?: number;
+  projects_per_page?: number;
+  enable_blog?: boolean;
+  enable_projects?: boolean;
   enable_search?: boolean;
+  personal_github_url?: string;
+  intro_github_url?: string;
+  social_github?: string;
   search_enabled?: boolean;
   github_url?: string;
   linkedin_url?: string;

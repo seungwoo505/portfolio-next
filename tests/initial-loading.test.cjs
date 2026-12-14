@@ -10,7 +10,7 @@ function deferred() { let resolve, reject; const promise = new Promise((yes, no)
 
 function home() {
   return loadWithMocks(source('app/components/ClientHome.tsx'), {
-    '@/lib/api': {}, 'lucide-react': { ArrowUpRight: nullView }, 'next/link': ({ children, href, className }) => React.createElement('a', { href, className }, children),
+    '@/lib/api': {}, 'lucide-react': { ArrowUpRight: nullView, GitMerge: nullView, GitPullRequest: nullView, GitPullRequestClosed: nullView }, 'next/link': ({ children, href, className }) => React.createElement('a', { href, className }, children),
     '@/components/ScrollProgress': nullView,
     '@/components/site/Container': { Container: ({ children }) => React.createElement('section', null, children) },
     './home/HomeHeroSection': () => React.createElement('h1', null, '서버에서 준비한 첫 화면'),

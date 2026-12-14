@@ -1,0 +1,82 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { renderToStaticMarkup } = require('react-dom/server');
+const { JSDOM } = require('jsdom');
+const { loadWithMocks } = require('./helpers/react-harness.cjs');
+const publicData = require('@/lib/public-site-data');
+
+async function about({ experiences = [], profile = {}, failSkills = false } = {}) {
+  const Page = loadWithMocks(require.resolve('@/app/(site)/about/page'), {
+    '@/lib/public-site-data': {
+      ...publicData,
+      getPublicSettings: async () => ({ success: true, data: {} }),
+      getPublicProfile: async () => ({ success: true, data: profile }),
+    },
+    '@/lib/server-fetch': { serverFetch: async url => {
+      if (url === '/public/skills') return failSkills ? { success: false } : { success: true, data: { skills: [] } };
+      return { success: true, data: url.endsWith('timeline') ? experiences : [] };
+    } },
+  }).default;
+  return JSDOM.fragment(renderToStaticMarkup(await Page()));
+}
+
+test('기관이 없는 자격증과 기존 프로젝트도 올바른 유형으로 표시한다', async () => {
+  const experiences = ['work', 'education', 'volunteer', 'certification', 'project'].map((type, id) =>
+    ({ id, type, title: '경험', start_date: '2024-01-01', company_or_institution: id < 3 ? '기관' : null }));
+  const dom = await about({ experiences });
+  assert.deepEqual(Array.from(dom.querySelectorAll('ol li .tag'), tag => tag.textContent),
+    ['직장', '교육', '봉사활동', '자격증', '프로젝트']);
+});
+
+test('빈 기간으로 1970년이나 재직 중을 만들어내지 않고 제공된 월을 우선한다', async () => {
+  const dom = await about({ experiences: [
+    { id: 1, title: '시작일 없음', type: 'education', start_date: null, end_date: '2026-04-01' },
+    { id: 2, title: '일자 없음', type: 'certification', start_date: null, end_date: null },
+    { id: 3, title: '진행', type: 'work', start_date: '2024-02-29T15:00:00Z', start_date_formatted: '2024.03', is_current: 1 },
+  ] });
+  const rows = dom.querySelectorAll('ol li');
+  assert.doesNotMatch(rows[0].textContent, /1970|NaN/);
+  assert.match(rows[0].textContent, /2026\.04/);
+  assert.doesNotMatch(rows[1].textContent, /현재|진행|1970|NaN/);
+  assert.match(rows[2].textContent, /2024\.03.*현재/);
+});
+
+test('기술 조회가 실패해도 미등록 숙련도를 노출하지 않는다', async () => {
+  const dom = await about({ failSkills: true });
+  const text = dom.querySelector('[aria-labelledby="about-skills"]').textContent;
+  assert.doesNotMatch(text, /\d+%/);
+  assert.match(text, /불러오/);
+});
+
+test('소개에서 프로필 이력서 링크를 사용할 수 있다', async () => {
+  const dom = await about({ profile: { resume_url: 'https://example.invalid/resume.pdf' } });
+  assert.match(dom.querySelector('a[href$="resume.pdf"]')?.textContent ?? '', /이력서/);
+  assert.doesNotMatch((await about()).textContent, /이력서/);
+});
+
+
+test('종료일이 없다는 이유만으로 자격증이나 과거 경력을 진행 중이라고 표시하지 않는다', async () => {
+  const dom = await about({ experiences: [
+    { id: 1, type: 'certification', title: '취득', start_date: '2025-06-02', end_date_formatted: '진행중' },
+    { id: 2, type: 'work', title: '이전 업무', start_date: '2025-01-31', is_current: 0, end_date_formatted: '진행중' },
+    { id: 3, type: 'work', title: '업무', start_date: '2025-06-01', is_current: 1 },
+  ] });
+  const rows = dom.querySelectorAll('ol li');
+  assert.match(rows[0].textContent, /2025\.06/);
+  for (const row of [rows[0], rows[1]]) assert.doesNotMatch(row.textContent, /현재|진행/);
+  assert.match(rows[2].textContent, /현재/);
+});
+
+test('실제 달력에 없는 경력 날짜를 다음 달로 넘겨 보여 주지 않는다', () => {
+  const { experienceDate } = require('@/lib/experience');
+  assert.equal(experienceDate('2025-02-29'), '');
+  assert.equal(experienceDate('2024-02-29'), '2024-02-29');
+  assert.equal(experienceDate('2024-02-29T15:00:00.000Z'), '2024-03-01');
+});
+
+
+test('프로필 사진이 없으면 괄호나 공백을 건너뛰고 이름의 첫 글자를 장식으로 쓴다', async () => {
+  const dom = await about({ profile: { full_name: ' [승우] 개발자' } });
+  const initial = dom.querySelector('header span[aria-hidden="true"]');
+  assert.equal(initial?.textContent, '승');
+});
