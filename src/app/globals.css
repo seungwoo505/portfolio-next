@@ -38,7 +38,7 @@
 }
 :root {
   --background: #ffffff; --foreground: #18181b; --canvas: #f7f7f7;
-  --surface: #ffffff; --surface-soft: #fafafa; --muted: #71717a;
+  --surface: #ffffff; --surface-soft: #fafafa; --muted: #62626c;
   --border: #e4e4e7; --accent: #0f766e; --accent-soft: #f0fdfa;
   color-scheme: light dark;
   @variant dark {
@@ -91,8 +91,9 @@
   .action-secondary:hover { background: var(--surface-soft); border-color: var(--muted); }
   .action-primary:disabled, .action-secondary:disabled { cursor: not-allowed; opacity: .5; }
   .field-input { width: 100%; min-height: 2.875rem; padding: .75rem 1rem; border: 1px solid var(--border); border-radius: .75rem; background: var(--surface); color: var(--foreground); font-size: .875rem; line-height: 1.6; }
-  .field-input::placeholder { color: var(--muted); opacity: .8; }
+  .field-input::placeholder { color: var(--muted); opacity: 1; }
   .field-input:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .tag, .filter-chip { max-width: 100%; overflow-wrap: anywhere; }
   .tag { display: inline-flex; align-items: center; gap: .375rem; padding: .25rem .625rem; border-radius: .5rem; background: var(--surface-soft); color: var(--muted); border: 1px solid var(--border); font-size: .75rem; line-height: 1.5; font-weight: 500; }
   .filter-chip { display: inline-flex; min-height: 2.5rem; align-items: center; gap: .375rem; padding: .5rem .875rem; border: 1px solid var(--border); border-radius: 999px; color: var(--muted); background: var(--surface); font-size: .8125rem; line-height: 1.5; }
   .filter-chip:hover { color: var(--foreground); background: var(--surface-soft); }
@@ -135,6 +136,36 @@
 :is(.prose, .prose-content) > :first-child { margin-top: 0; }
 :is(.prose, .prose-content) > :last-child { margin-bottom: 0; }
 /* Existing editor and CRUD controls keep their behavior in the Catalyst shell. */
+.admin-section { min-width: 0; overflow-wrap: anywhere; }
+.admin-form-actions {
+  position: sticky;
+  z-index: 5;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  margin-top: 1.25rem;
+  padding-block: 1rem max(1rem, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+.admin-shell .admin-section :is(input, select, textarea) { scroll-margin-block: 2rem 9rem; }
+.admin-shell .admin-section :is(input, textarea, select):disabled { opacity: .65; cursor: not-allowed; }
+.admin-shell .admin-section .admin-delete { color: #b91c1c; }
+.admin-shell .admin-section .admin-delete { @variant dark { color: #fca5a5; } }
+.admin-shell .admin-section h1 { font-size: 1.5rem; line-height: 1.35; font-weight: 600; }
+.admin-shell .admin-section [aria-invalid="true"] { border-color: #dc2626; }
+.admin-shell .admin-section .action-primary { background: #0f766e; border-color: #0f766e; color: white; }
+.admin-shell .admin-section .action-primary:hover:not(:disabled) { background: #115e59; }
+.admin-shell .admin-section button:focus-visible { outline: 2px solid var(--accent); }
+@media (max-width: 639px) {
+  .admin-form-actions { gap: .5rem; padding-top: .75rem; }
+  .admin-form-actions > div { width: 100%; }
+  .admin-form-actions button { flex: 1; min-height: 2.75rem; padding-inline: .625rem; }
+  .admin-shell .admin-section :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea) { font-size: 1rem; }
+}
 .admin-shell { --muted: #62626b; background: var(--canvas); color: var(--foreground); }
 .admin-shell { @variant dark { --muted: #b4b4be; } }
 .admin-shell :is(.text-zinc-400, .text-slate-400) { color: var(--muted); }

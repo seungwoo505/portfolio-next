@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from '@headlessui/react';
 import { personalApi, skillApi, authApi } from '@/lib/api';
+import { isProficiency } from '@/lib/content-summary';
 import { Skill } from '@/types';
 import SkillModal from './components/SkillModal';
 import ConfirmModal from '@/components/ConfirmModal';
@@ -276,14 +277,11 @@ export default function AdminSkillsPage() {
                       <div className="mt-4">
                         <div className="mb-2 flex items-center justify-between text-sm">
                           <span className="font-medium text-gray-700 dark:text-slate-300">숙련도</span>
-                          <span className="text-gray-500 dark:text-slate-300">{skill.proficiency_level || 0}%</span>
+                          <span className="text-gray-500 dark:text-slate-300">{isProficiency(skill.proficiency_level) ? `${skill.proficiency_level}%` : '미등록'}</span>
                         </div>
-                        <div className="h-2 overflow-hidden rounded-full bg-gray-200 dark:bg-slate-600">
-                          <div
-                            className="h-2 rounded-full bg-blue-600 transition-all duration-300"
-                            style={{ width: `${Math.max(0, Math.min(100, skill.proficiency_level || 0))}%` }}
-                          ></div>
-                        </div>
+                        {isProficiency(skill.proficiency_level) && <div className="h-2 overflow-hidden rounded-full bg-gray-200 dark:bg-slate-600">
+                          <div className="h-2 rounded-full bg-blue-600 transition-all duration-300" style={{ width: `${skill.proficiency_level}%` }} />
+                        </div>}
                       </div>
 
                       <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -341,21 +339,12 @@ export default function AdminSkillsPage() {
                           {skill.category_name || '-'}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
-                          <div className="flex items-center">
-                            <div className="w-20 bg-gray-200 dark:bg-slate-600 rounded-full h-2 mr-2 overflow-hidden relative">
-                              <div
-                                className="bg-blue-600 h-2 rounded-full transition-all duration-300 absolute left-0 top-0"
-                                style={{
-                                  width: `${Math.max(0, Math.min(100, skill.proficiency_level || 0))}%`,
-                                  opacity: (skill.proficiency_level || 0) > 0 ? 1 : 0,
-                                  transform: (skill.proficiency_level || 0) > 0 ? 'none' : 'translateX(-100%)'
-                                }}
-                              ></div>
+                          {isProficiency(skill.proficiency_level) ? <div className="flex items-center">
+                            <div className="mr-2 h-2 w-20 overflow-hidden rounded-full bg-gray-200 dark:bg-slate-600">
+                              <div className="h-2 rounded-full bg-blue-600 transition-all duration-300" style={{ width: `${skill.proficiency_level}%` }} />
                             </div>
-                            <span className="text-sm text-gray-500 dark:text-slate-300 min-w-[3rem] text-right">
-                              {skill.proficiency_level || 0}%
-                            </span>
-                          </div>
+                            <span className="min-w-[3rem] text-right text-sm text-gray-500 dark:text-slate-300">{skill.proficiency_level}%</span>
+                          </div> : <span className="text-sm text-gray-500 dark:text-slate-300">미등록</span>}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
                           <button

@@ -5,13 +5,16 @@ import { authApi } from "@/lib/api";
 import ConfirmModal from '@/components/ConfirmModal';
 import toast from 'react-hot-toast';
 import { Briefcase, Plus, Calendar, Edit, Trash2, X, Save } from 'lucide-react';
+import { experienceDate, experienceLabel, experiencePeriod, experienceTypes, isCurrentExperience } from '@/lib/experience';
+import { validateDateRange } from '@/utils/validation';
 import { AdminExperience } from '@/types';
 import { ensureApiSuccess, getErrorMessage } from '@/utils/api-response';
 import { AdminEmptyState, AdminErrorState, AdminListSkeleton } from '../components/AdminState';
-/**
- * @description 경력 및 활동 정보를 관리하는 관리자 페이지입니다.
- * @returns {JSX.Element} 경력 관리 페이지 컴포넌트.
- */
+const emptyExperience = {
+  type: 'work', title: '', company: '', start_date: '', end_date: '',
+  is_current: false, description: '', achievements: '',
+};
+
 export default function ExperiencesPage() {
   const titleInputRef = useRef<HTMLInputElement>(null);
   const savePending = useRef(false);
@@ -25,15 +28,7 @@ export default function ExperiencesPage() {
     isOpen: false,
     experienceId: null
   });
-  const [formData, setFormData] = useState({
-    type: 'work',
-    title: '',
-    company: '',
-    start_date: '',
-    end_date: '',
-    description: '',
-    achievements: ''
-  });
+  const [formData, setFormData] = useState(emptyExperience);
   /**
    * @description 경험 목록을 불러옵니다.
    * @returns {Promise<void>}
@@ -85,25 +80,18 @@ export default function ExperiencesPage() {
     if (experience) {
       setEditingExperience(experience);
       setFormData({
-        type: (experience as AdminExperience & { type?: string }).type || 'work',
+        type: experience.type || 'work',
         title: experience.title,
         company: experience.company || '',
-        start_date: experience.start_date ? experience.start_date.split('T')[0] : '',
-        end_date: experience.end_date ? experience.end_date.split('T')[0] : '',
+        start_date: experienceDate(experience.start_date),
+        end_date: experienceDate(experience.end_date),
+        is_current: !experience.end_date && isCurrentExperience(experience),
         description: experience.description || '',
         achievements: experience.achievements ? experience.achievements.join('\n') : ''
       });
     } else {
       setEditingExperience(null);
-      setFormData({
-        type: 'work',
-        title: '',
-        company: '',
-        start_date: '',
-        end_date: '',
-        description: '',
-        achievements: ''
-      });
+      setFormData(emptyExperience);
     }
     setShowModal(true);
   };
@@ -114,15 +102,7 @@ export default function ExperiencesPage() {
   const closeModal = () => {
     setShowModal(false);
     setEditingExperience(null);
-    setFormData({
-      type: 'work',
-      title: '',
-      company: '',
-      start_date: '',
-      end_date: '',
-      description: '',
-      achievements: ''
-    });
+    setFormData(emptyExperience);
   };
   const requestClose = () => {
     if (!savePending.current) closeModal();
@@ -137,17 +117,28 @@ export default function ExperiencesPage() {
       toast.error('제목을 입력해주세요.');
       return;
     }
+    const endDate = formData.is_current ? '' : formData.end_date;
+    const periodError = validateDateRange(formData.start_date, endDate);
+    if (periodError) {
+      toast.error(periodError);
+      return;
+    }
     savePending.current = true;
     titleInputRef.current?.focus();
     setSaving(true);
     try {
-      const { achievements: achievementsText, company, ...fields } = formData;
+      const { achievements: achievementsText, company, title, description, type } = formData;
       const savedAchievements = editingExperience?.achievements?.join('\n') ?? '';
       const companyChanged = !editingExperience || company !== (editingExperience.company ?? '');
       const achievementsChanged = !editingExperience || achievementsText !== savedAchievements;
       const data = {
-        ...fields,
-        end_date: fields.end_date || null,
+        type, title, description,
+        ...(!editingExperience || formData.start_date !== experienceDate(editingExperience.start_date)
+          ? { start_date: formData.start_date || null } : {}),
+        ...(!editingExperience || endDate !== experienceDate(editingExperience.end_date)
+          ? { end_date: endDate || null } : {}),
+        ...(!editingExperience || formData.is_current !== isCurrentExperience(editingExperience)
+          ? { is_current: formData.is_current } : {}),
         ...(companyChanged ? { company } : {}),
         ...(achievementsChanged ? {
           achievements: achievementsText.split('\n').map(achievement => achievement.trim()).filter(Boolean),
@@ -196,20 +187,10 @@ export default function ExperiencesPage() {
       toast.error(getErrorMessage(error, '경험 삭제에 실패했습니다.'));
     }
   };
-  /**
-   * @description 날짜 문자열을 `YYYY.MM` 형식으로 변환합니다.
-   * @param {string | null | undefined} dateString 날짜 문자열.
-   * @returns {string} 변환된 날짜 문자열 또는 '현재'.
-   */
-  const formatDate = (dateString?: string | null) => {
-    if (!dateString) return '현재';
-    const date = new Date(dateString);
-    return `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, '0')}`;
-  };
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-6">
-        <div className="max-w-4xl mx-auto">
+      <div className="admin-section">
+        <div className="min-w-0">
           <AdminListSkeleton rows={3} />
         </div>
       </div>
@@ -217,8 +198,8 @@ export default function ExperiencesPage() {
   }
   if (loadError) {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-6">
-        <div className="max-w-4xl mx-auto">
+      <div className="admin-section">
+        <div className="min-w-0">
           <AdminErrorState
             title="경험을 불러오지 못했습니다"
             description={loadError}
@@ -229,13 +210,13 @@ export default function ExperiencesPage() {
     );
   }
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-6">
-      <div className="max-w-4xl mx-auto">
+    <div className="admin-section">
+      <div className="min-w-0">
         <div>
           <div className="mb-6 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
             <div className="flex items-center space-x-3">
               <Briefcase className="w-8 h-8 shrink-0 text-blue-600 dark:text-blue-400" />
-              <h1 className="break-keep text-3xl font-bold text-gray-900 dark:text-white">
+              <h1 className="break-keep text-2xl font-semibold tracking-tight">
                 경험 관리
               </h1>
             </div>
@@ -248,71 +229,71 @@ export default function ExperiencesPage() {
             </button>
           </div>
           <div className="space-y-4">
-            {experiences.map((experience) => (
-              <div
-                key={experience.id}
-                className="bg-white dark:bg-slate-800 rounded-lg shadow-sm border border-gray-200 dark:border-slate-700 p-6 transition-colors"
-              >
-                <div className="flex flex-col items-start justify-between gap-3 sm:flex-row">
-                  <div className="min-w-0 w-full flex-1">
-                    <div className="mb-2 flex flex-wrap items-center gap-3">
-                      <h2 className="break-words text-lg font-semibold text-gray-900 dark:text-white">
-                        {experience.title}
-                      </h2>
-                      {experience.company && (
-                        <span className="max-w-full break-words px-2 py-1 bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300 text-sm rounded-full">
-                          {experience.company}
-                        </span>
+            {experiences.map(experience => {
+              const period = experiencePeriod(experience);
+              return (
+                <div
+                  key={experience.id}
+                  className="bg-white dark:bg-slate-800 rounded-lg shadow-sm border border-gray-200 dark:border-slate-700 p-4 transition-colors sm:p-6"
+                >
+                  <div className="flex flex-col items-start justify-between gap-3 sm:flex-row">
+                    <div className="min-w-0 w-full flex-1">
+                      <div className="mb-2 flex flex-wrap items-center gap-3">
+                        <h2 className="break-words text-lg font-semibold text-gray-900 dark:text-white">
+                          {experience.title}
+                        </h2>
+                        {experience.company && (
+                          <span className="max-w-full break-words px-2 py-1 bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300 text-sm rounded-full">
+                            {experience.company}
+                          </span>
+                        )}
+                      </div>
+                      <div className="mb-3 flex flex-wrap items-center gap-3 text-sm muted-text">
+                        <span className="tag">{experienceLabel(experience.type)}</span>
+                        {period && <span className="inline-flex items-center gap-1.5 tabular-nums">
+                          <Calendar className="size-4" aria-hidden="true" />
+                          {period}
+                        </span>}
+                      </div>
+                      {experience.description && (
+                        <p className="break-words text-gray-700 dark:text-gray-300 mb-3">
+                          {experience.description}
+                        </p>
+                      )}
+                      {experience.achievements && experience.achievements.length > 0 && (
+                        <div>
+                          <h3 className="mb-2 text-sm font-medium">주요 성과</h3>
+                          <ul className="space-y-1">
+                            {experience.achievements.map((achievement, achievementIndex) => (
+                              <li key={achievementIndex} className="text-sm text-gray-600 dark:text-gray-400 flex items-start space-x-2">
+                                <span className="text-blue-500 mt-1">•</span>
+                                <span>{achievement}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
                       )}
                     </div>
-                    <div className="flex items-center space-x-4 text-sm text-gray-600 dark:text-gray-400 mb-3">
-                      <div className="flex items-center space-x-1">
-                        <Calendar className="w-4 h-4" />
-                        <span>
-                          {formatDate(experience.start_date)} - {formatDate(experience.end_date)}
-                        </span>
-                      </div>
+                    <div className="flex shrink-0 self-end items-center gap-2 sm:ml-4 sm:self-start">
+                      <button
+                        onClick={() => openModal(experience)}
+                        className="inline-flex h-11 w-11 items-center justify-center rounded-md text-zinc-600 transition-colors hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-900/20 dark:hover:text-blue-400"
+                        aria-label={`${experience.title} 수정`}
+                      >
+                        <Edit className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={() => openDeleteModal(experience.id)}
+                        className="inline-flex h-11 w-11 items-center justify-center rounded-md text-red-700 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
+                        aria-label={`${experience.title} 삭제`}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
                     </div>
-                    {experience.description && (
-                      <p className="break-words text-gray-700 dark:text-gray-300 mb-3">
-                        {experience.description}
-                      </p>
-                    )}
-                    {experience.achievements && experience.achievements.length > 0 && (
-                      <div>
-                        <h4 className="text-sm font-medium text-gray-900 dark:text-white mb-2">
-                          주요 성과:
-                        </h4>
-                        <ul className="space-y-1">
-                          {experience.achievements.map((achievement, achievementIndex) => (
-                            <li key={achievementIndex} className="text-sm text-gray-600 dark:text-gray-400 flex items-start space-x-2">
-                              <span className="text-blue-500 mt-1">•</span>
-                              <span>{achievement}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex shrink-0 self-end items-center gap-2 sm:ml-4 sm:self-start">
-                    <button
-                      onClick={() => openModal(experience)}
-                      className="inline-flex h-9 w-9 items-center justify-center rounded-md text-gray-400 transition-colors hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-900/20 dark:hover:text-blue-400"
-                      aria-label={`${experience.title} 수정`}
-                    >
-                      <Edit className="w-4 h-4" />
-                    </button>
-                    <button
-                      onClick={() => openDeleteModal(experience.id)}
-                      className="inline-flex h-9 w-9 items-center justify-center rounded-md text-gray-400 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
-                      aria-label={`${experience.title} 삭제`}
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
             {experiences.length === 0 && (
               <AdminEmptyState
                 heading="h2"
@@ -338,7 +319,7 @@ export default function ExperiencesPage() {
       >
         <DialogBackdrop className="absolute inset-0 bg-black/75" />
         <DialogPanel
-          className="relative bg-white dark:bg-slate-800 rounded-lg p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto"
+          className="relative bg-white dark:bg-slate-800 rounded-lg p-4 sm:p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto"
         >
               <div className="flex items-center justify-between mb-4">
                 <DialogTitle as="h2" id="experience-modal-title" className="text-lg font-semibold text-gray-900 dark:text-white">
@@ -357,7 +338,7 @@ export default function ExperiencesPage() {
               <form onSubmit={(e) => { e.preventDefault(); void handleSave(); }} className="space-y-5">
                 <div className="space-y-1.5">
                   <label htmlFor="exp-type" className="block text-sm font-medium text-gray-700 dark:text-slate-300">
-                    타입 *
+                    경험 유형 *
                   </label>
                   <select
                     id="exp-type"
@@ -367,10 +348,10 @@ export default function ExperiencesPage() {
                     required
                     className="w-full px-3 py-2.5 text-gray-900 dark:text-slate-100 bg-white dark:bg-slate-700 border border-gray-300 dark:border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors"
                   >
-                    <option value="work">직장 경험</option>
-                    <option value="education">교육</option>
-                    <option value="project">프로젝트</option>
-                    <option value="volunteer">봉사활동</option>
+                    {Object.entries(experienceTypes).map(([type, label]) => (
+                      <option key={type} value={type}>{label}</option>
+                    ))}
+                    {editingExperience?.type === 'project' && <option value="project">프로젝트</option>}
                   </select>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -408,7 +389,7 @@ export default function ExperiencesPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
                     <label htmlFor="exp-start" className="block text-sm font-medium text-gray-700 dark:text-slate-300">
-                      시작일
+                      {formData.type === 'certification' ? '취득일' : '시작일'}
                     </label>
                     <input
                       id="exp-start"
@@ -421,19 +402,29 @@ export default function ExperiencesPage() {
                   </div>
                   <div className="space-y-1.5">
                     <label htmlFor="exp-end" className="block text-sm font-medium text-gray-700 dark:text-slate-300">
-                      종료일
+                      {formData.type === 'certification' ? '만료일' : '종료일'}
                     </label>
                     <input
                       id="exp-end"
                       type="date"
                       name="end_date"
-                      value={formData.end_date}
+                      min={formData.start_date || undefined}
+                      value={formData.is_current ? '' : formData.end_date}
+                      disabled={formData.is_current}
                       onChange={handleInputChange}
                       className="w-full px-3 py-2.5 text-gray-900 dark:text-slate-100 bg-white dark:bg-slate-700 border border-gray-300 dark:border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors [color-scheme:light] dark:[color-scheme:dark]"
                     />
-                    <p className="text-xs text-gray-500 dark:text-slate-400">재직 중이면 비워두세요</p>
                   </div>
                 </div>
+                <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm">
+                  <input type="checkbox" name="is_current" checked={formData.is_current} className="size-5 accent-teal-700"
+                    onChange={event => {
+                      const checked = event.target.checked;
+                      setFormData(prev => ({ ...prev, is_current: checked }));
+                    }}
+                  />
+                  {formData.type === 'certification' ? '현재 유효함 (만료일 없음)' : '현재 진행 중 (종료일 없음)'}
+                </label>
                 <div className="space-y-1.5">
                   <label htmlFor="exp-desc" className="block text-sm font-medium text-gray-700 dark:text-slate-300">
                     설명
@@ -450,7 +441,7 @@ export default function ExperiencesPage() {
                 </div>
                 <div className="space-y-1.5">
                   <label htmlFor="exp-achievements" className="block text-sm font-medium text-gray-700 dark:text-slate-300">
-                    주요 성과
+                    주요 성과 (관리자에게만 표시)
                   </label>
                   <textarea
                     id="exp-achievements"

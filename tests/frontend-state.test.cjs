@@ -113,7 +113,7 @@ for (const succeeds of [true, false]) {
     await harness.flush();
     const input = index => nodes(harness.tree(), node => node.type === 'input' && node.props.type === 'text')[index];
     input(0).props.onChange({ target: { value: '저장할 제목' } });
-    input(2).props.onChange({ target: { value: '저장할 로고' } });
+    input(2).props.onChange({ target: { value: '/images/logo.png' } });
     await harness.flush();
     nodes(harness.tree(), node => node.type === 'form')[0].props.onSubmit({ preventDefault() {} });
     await harness.flush();
@@ -198,3 +198,158 @@ test('숙련도 0의 제출 payload는 기본값 50으로 대체되지 않는다
   await nodes(harness.tree(), node => node.type === 'form')[0].props.onSubmit({ preventDefault() {} });
   assert.equal(saved.proficiency_level, 0);
 });
+
+async function settingsEditor(t, initial = {}) {
+  const requests = [];
+  const { harness, mocks } = setup(t, { '@/lib/api': { authApi: {
+    get: async () => ({ success: true, data: { site_title: { type: 'string', value: '사이트 이름', is_public: true }, ...initial } }),
+    put: async (_url, body) => { requests.push(body); return { success: true }; },
+  } } });
+  harness.mount(loadWithMocks(source('app/admin/settings/page.tsx'), mocks).default);
+  await harness.flush();
+  const find = id => nodes(harness.tree(), node => node.props.id === id)[0];
+  return {
+    requests, tree: harness.tree,
+    field: key => find('setting-' + key).props,
+    tab: async name => { find('settings-tab-' + name).props.onClick(); await harness.flush(); },
+    change: async (key, value) => { find('setting-' + key).props.onChange({ target: { value } }); await harness.flush(); },
+    save: async () => { nodes(harness.tree(), n => n.type === 'form')[0].props.onSubmit({ preventDefault() {} }); await harness.flush(); },
+    flush: harness.flush,
+  };
+}
+
+test('관리자 설정의 페이지당 개수는 기본 6개이며 다른 탭에서 저장해도 범위를 검증한다', async t => {
+  const editor = await settingsEditor(t);
+  await editor.tab('other');
+  for (const key of ['posts_per_page', 'projects_per_page']) {
+    const field = editor.field(key);
+    assert.equal(field.value, 6);
+    assert.deepEqual([field.min, field.max, field.step], [1, 50, 1]);
+  }
+  for (const bad of ['', '0', '1.5', '51']) {
+    await editor.change('posts_per_page', bad);
+    await editor.tab('general');
+    await editor.save();
+    assert.equal(editor.requests.length, 0);
+    assert.ok(editor.field('posts_per_page')['aria-invalid']);
+    assert.match(textContent(editor.tree()), /1.*50/);
+  }
+  await editor.change('posts_per_page', '4');
+  await editor.save();
+  assert.equal(editor.requests[0].settings.posts_per_page.value, 4);
+});
+
+test('설정을 원래 값으로 되돌리거나 취소하면 변경 표시가 사라지고 마지막 저장값을 복구한다', async t => {
+  const editor = await settingsEditor(t);
+  const save = () => nodes(editor.tree(), node => node.props.type === 'submit')[0];
+  await editor.change('site_title', '수정 중');
+  await editor.change('site_title', '사이트 이름');
+  assert.equal(save().props.disabled, true);
+  await editor.change('site_title', '첫 저장');
+  await editor.save();
+  await editor.change('site_title', '두 번째 수정');
+  nodes(editor.tree(), node => node.type === 'button' && textContent(node) === '변경 취소')[0].props.onClick();
+  await editor.flush();
+  assert.equal(save().props.disabled, true);
+  assert.equal(editor.field('site_title').value, '첫 저장');
+  assert.equal(editor.requests.length, 1);
+});
+
+test('연결되지 않은 설정은 저장할 수 없고 미지원 안내가 있다', async t => {
+  const editor = await settingsEditor(t);
+  for (const [tab, keys] of [['features', ['enable_comments', 'maintenance_mode']], ['other', ['enable_rss']], ['design', ['primary_color', 'dark_mode']]]) {
+    await editor.tab(tab);
+    for (const key of keys) assert.equal(editor.field(key).disabled, true);
+    assert.match(textContent(editor.tree()), /미지원/);
+  }
+});
+
+
+test('로고 주소에 오류가 있을 때 다른 탭에서 저장해도 입력 위치로 돌아온다', async t => {
+  const editor = await settingsEditor(t);
+  await editor.change('site_logo', '예전 로고');
+  await editor.tab('seo');
+  await editor.save();
+  assert.equal(editor.requests.length, 0);
+  assert.equal(editor.field('site_logo')['aria-invalid'], true);
+  assert.match(textContent(editor.tree()), /HTTPS/);
+  await editor.change('site_logo', '/images/brand.svg');
+  await editor.save();
+  assert.equal(editor.requests[0].settings.site_logo.value, '/images/brand.svg');
+});
+
+test('문자열로 저장한 스위치도 체크박스로 편집하며 저장 형식은 유지한다', async t => {
+  const editor = await settingsEditor(t, { enable_blog: { type: 'string', value: 'false', is_public: true } });
+  await editor.tab('features');
+  const field = editor.field('enable_blog');
+  assert.equal(field.type, 'checkbox');
+  assert.equal(field.checked, false);
+  field.onChange({ target: { checked: true } });
+  await editor.flush();
+  await editor.save();
+  assert.equal(editor.requests[0].settings.enable_blog.value, 'true');
+});
+
+
+test('저장된 내용이 없으면 예시 연락처나 홈 제목을 입력값으로 만들지 않는다', async t => {
+  const editor = await settingsEditor(t);
+  assert.equal(editor.field('site_description').value, '');
+  await editor.tab('contact');
+  assert.equal(editor.field('contact_email').value, '');
+  assert.equal(editor.field('business_hours').value, '');
+  assert.equal(editor.field('contact_description').value, '');
+  await editor.tab('seo');
+  for (const key of ['seo_title', 'seo_description', 'og_title', 'twitter_title', 'canonical_url', 'og_image']) {
+    assert.equal(editor.field(key).value, '');
+  }
+  assert.ok(editor.field('og_image').placeholder);
+  await editor.save();
+  assert.deepEqual(editor.requests, []);
+});
+
+test('저장된 문의 안내와 업무 시간을 유지하며 수정한 연락처만 검증하고 보낸다', async t => {
+  const field = value => ({ type: 'string', is_public: true, value });
+  const editor = await settingsEditor(t, {
+    contact_email: field('hello@example.test'), business_hours: field('오후'), contact_description: field('프로젝트 문의'),
+  });
+  await editor.tab('contact');
+  assert.equal(editor.field('contact_description').value, '프로젝트 문의');
+  assert.equal(editor.field('business_hours').value, '오후');
+  await editor.change('contact_email', '없는 이메일');
+  await editor.save();
+  assert.equal(editor.requests.length, 0);
+  assert.ok(editor.field('contact_email')['aria-invalid']);
+  await editor.change('contact_email', 'new@example.test');
+  await editor.save();
+  assert.deepEqual(Object.keys(editor.requests[0].settings), ['contact_email']);
+});
+
+
+for (const [before, input, expected] of [[null, null, undefined], [undefined, null, undefined], [null, '0', 0], [null, '87', 87], [null, '50.5', 'error']]) {
+  test('숙련도가 비어 있는 기술 수정 시 기존값 ' + before + ', 입력 ' + (input ?? '생략') + '을 구별한다', async t => {
+    const { harness, mocks } = setup(t);
+    let saved;
+    harness.mount(loadWithMocks(source('app/admin/skills/components/SkillModal.tsx'), mocks).default, {
+      isOpen: true, onClose() {}, categories: [{ id: 'dev', name: '개발' }],
+      skill: { id: 'one', name: '기술', category_id: 'dev', proficiency_level: before, display_order: 0, is_featured: false },
+      onSave: async data => { saved = data; return { success: true }; },
+    });
+    await harness.flush();
+    const field = id => nodes(harness.tree(), n => n.props?.id === id)[0].props;
+    assert.equal(field('skill-proficiency').value, '');
+    assert.doesNotMatch(textContent(harness.tree()), /50%/);
+    field('skill-name').onChange({ target: { value: '기술명 수정' } });
+    if (input !== null) field('skill-proficiency').onChange({ target: { value: input } });
+    await harness.flush();
+    await nodes(harness.tree(), n => n.type === 'form')[0].props.onSubmit({ preventDefault() {} });
+    await harness.flush();
+    if (expected === 'error') {
+      assert.equal(saved, undefined);
+      assert.equal(field('skill-proficiency')['aria-invalid'], true);
+    } else {
+      assert.equal(saved.name, '기술명 수정');
+      assert.equal(Object.hasOwn(saved, 'proficiency_level'), expected !== undefined);
+      assert.equal(saved.proficiency_level, expected);
+    }
+  });
+}

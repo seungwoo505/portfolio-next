@@ -4,7 +4,9 @@
 
 개인 포트폴리오 웹사이트를 위한 고성능, SEO 최적화된 Next.js 애플리케이션입니다. Next 서버 실행 방식을 기준으로 관리자 대시보드, 블로그, 프로젝트 포트폴리오 등 완전한 기능을 제공합니다.
 
-2026-11-13 기준 Node.js 26.13.1 LTS와 npm 12.2.2를 사용하며 Node 버전은 `.nvmrc`에 기록합니다. TypeScript 7.0.2 native `tsc`가 `typecheck`와 빌드 선행 검사를 실행합니다. `typescript` 이름에는 Microsoft의 `@typescript/typescript6` 호환 패키지를 alias로 설치해 Next 타입 검사, ESLint와 테스트 변환에 필요한 기존 JavaScript API도 유지합니다.
+Node.js 버전은 `.nvmrc`에, npm 버전은 `package.json`의 `packageManager`에 기록합니다. NVM을 사용할 때는 이 디렉터리에서 `nvm use`를 실행합니다. 해당 버전이 아직 없으면 `nvm install`로 설치합니다.
+
+TypeScript 7.0.2 native `tsc`가 `typecheck`와 빌드 선행 검사를 실행합니다. `typescript` 이름에는 Microsoft의 `@typescript/typescript6` 호환 패키지를 alias로 설치해 Next 타입 검사, ESLint와 테스트 변환에 필요한 기존 JavaScript API도 유지합니다.
 
 실제 린트 실행기는 `eslint10` alias의 ESLint 10.14.0입니다. Next의 기존 플러그인이 요구하는 `eslint` 9 API/peer와 공식 `@eslint/compat`를 함께 두며 기존 규칙을 유지합니다. ESLint 9 자체는 지원이 종료된 호환 의존성으로, 주 실행기 버전과 구분합니다. `npm run lint`가 명시된 10 실행기를 사용하므로 직접 `npx eslint`를 실행하는 것과 다릅니다.
 
@@ -263,12 +265,11 @@ NEXT_PUBLIC_API_URL=http://127.0.0.1:3333
 # Next 서버 내부 fetch URL
 INTERNAL_API_URL=http://127.0.0.1:3333
 
-# 사이트 설정
-NEXT_PUBLIC_SITE_URL=https://your-portfolio.com
-NEXT_PUBLIC_SITE_NAME=포트폴리오
+# 운영 서버에서 내부 API를 사용할 수 없을 때 쓰는 공개 조회 주소
+# SERVER_PUBLIC_API_FALLBACK_URL=https://api.noonday.io
 ```
 
-운영 빌드에서는 `NEXT_PUBLIC_API_URL`을 운영 API 주소로 설정합니다. 개발 실행이나 브라우저 API 주소가 루프백인 로컬 빌드에서 `SERVER_PUBLIC_API_FALLBACK_URL`은 루프백 주소만 사용할 수 있습니다.
+OCI에서는 브라우저용 `NEXT_PUBLIC_API_URL=https://api.noonday.io`를 빌드에 넣습니다. 배포된 Next.js 서버의 `INTERNAL_API_URL`은 `http://127.0.0.1:3333`입니다. 사이트맵과 공유 메타데이터는 [사이트 설정](src/lib/site-config.ts)의 `https://noonday.io`를 사용합니다. 개발 실행이나 브라우저 API 주소가 루프백인 로컬 빌드에서 `SERVER_PUBLIC_API_FALLBACK_URL`은 루프백 주소만 사용할 수 있습니다.
 
 ### **선택적 환경 변수**
 
@@ -304,10 +305,19 @@ NEXT_PUBLIC_GTM_ID=GTM-XXXXXXX      # Google Tag Manager
 | 대시보드      | `/admin`          | 관리자 대시보드    |
 | 블로그 관리   | `/admin/blog`     | 블로그 포스트 관리 |
 | 프로젝트 관리 | `/admin/projects` | 프로젝트 관리      |
-| 오픈소스 기여 관리 | `/admin/contributions` | 저장소, 기여 설명, PR 링크와 상태 관리 |
+| 오픈소스 기여 관리 | `/admin/contributions` | 기여 내역, 홈 대표 PR 순서와 전체 PR 링크 관리 |
 | 연락처 관리   | `/admin/contacts` | 연락처 메시지 관리 |
 | 설정 관리     | `/admin/settings` | 사이트 설정        |
 | 사용자 관리   | `/admin/users`    | 관리자 계정 관리   |
+
+### 홈에 표시할 오픈소스 기여 선택
+
+1. **오픈소스 기여 관리 → 홈 표시 설정**을 엽니다. 처음 저장하기 전에는 최근 등록한 PR이 최대 3개까지 표시됩니다.
+2. 대표 PR을 원하는 순서대로 고릅니다. 이미 선택한 항목을 다른 순위에서 고르면 두 항목의 자리가 바뀝니다. 비운 자리는 건너뜁니다.
+3. GitHub 저장소의 **Pull requests** 탭에서 `is:pr author:계정명`으로 검색한 주소를 붙여 넣습니다. 미리보기에서 저장소와 작성자를 확인하고, 필요하면 버튼에 표시할 프로젝트명을 입력합니다.
+4. **설정 저장**을 누르면 선택이 고정됩니다. 이후 PR을 추가하거나 삭제해도 빈자리를 자동으로 채우지 않습니다.
+
+대표 PR을 모두 해제하면 전체 링크만 남고, 주소까지 비우면 홈의 기여 섹션을 숨깁니다. 전체 링크는 방문자가 클릭할 때 GitHub에서 열립니다. 새 PR을 일일이 등록할 필요가 없으며, 대표 PR의 설명과 상태는 관리자가 직접 갱신합니다.
 
 ## 🧩 컴포넌트 시스템
 
@@ -519,15 +529,15 @@ export default async function sitemap() {
 
   return [
     {
-      url: "https://your-domain.com",
+      url: "https://noonday.io",
       lastModified: new Date(),
     },
     ...posts.map((post) => ({
-      url: `https://your-domain.com/blog/${post.slug}`,
+      url: `https://noonday.io/blog/${post.slug}`,
       lastModified: new Date(post.updated_at),
     })),
     ...projects.map((project) => ({
-      url: `https://your-domain.com/projects/${project.slug}`,
+      url: `https://noonday.io/projects/${project.slug}`,
       lastModified: new Date(project.updated_at),
     })),
   ];
@@ -538,26 +548,28 @@ export default async function sitemap() {
 
 ### **Next 서버 배포**
 
+OCI 배포에 [GitHub Actions](.github/workflows/portfolio-release.yml)를 사용합니다. PR에서는 린트, 테스트와 격리 빌드를 실행합니다. `main` 변경 시 [공통 워크플로](https://github.com/seungwoo505/Portfolio2/blob/main/.github/workflows/portfolio-release.yml)가 웹과 API를 함께 검증합니다. 저장소 변수 `PORTFOLIO_AUTO_DEPLOY`가 `true`이면 검증한 두 커밋을 한 릴리스로 배포합니다. 서버 초기화와 운영 설정은 Portfolio2 작업 폴더의 `deploy/ansible/README.md`를 따릅니다.
+
 ```bash
 # 빌드
 npm run build
 
 # Next 서버 실행
-npm run start
+npm run start -- --hostname 127.0.0.1 --port 3100
 
 # Nginx 등 리버스 프록시에서 Next 서버와 API 서버로 프록시
 ```
 
-운영 환경에서는 일반적으로 Nginx에서 포트폴리오 도메인은 Next 서버로, API 서브도메인은 백엔드 API 서버로 전달합니다.
+아래는 웹 요청을 내부 Next.js 서버로, API 요청을 Express 서버로 전달하는 Nginx 예시입니다.
 
 ```nginx
 server {
     listen 443 ssl;
     listen [::]:443 ssl;
-    server_name seungwoo.i234.me;
+    server_name noonday.io;
 
     location / {
-        proxy_pass http://127.0.0.1:3000;
+        proxy_pass http://127.0.0.1:3100;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
@@ -571,7 +583,7 @@ server {
 server {
     listen 443 ssl;
     listen [::]:443 ssl;
-    server_name api.seungwoo.i234.me;
+    server_name api.noonday.io;
 
     location / {
         proxy_pass http://127.0.0.1:3333;
@@ -584,7 +596,7 @@ server {
 }
 ```
 
-### **Vercel 배포 (권장)**
+### **Vercel 배포**
 
 ```bash
 # Vercel CLI 설치
@@ -600,22 +612,29 @@ vercel env add INTERNAL_API_URL
 
 ### **Docker 배포**
 
+프로젝트 루트에서 `.nvmrc`의 버전을 빌드 인자로 전달하면 의존성 설치, 빌드, 실행 단계가 같은 Node.js 이미지를 사용합니다.
+
+```bash
+docker build --build-arg NODE_VERSION="$(cat .nvmrc)" -t portfolio-next .
+```
+
 ```dockerfile
 # Dockerfile
-FROM node:20-alpine AS deps
+ARG NODE_VERSION
+FROM node:${NODE_VERSION}-alpine AS base
 WORKDIR /app
+
+FROM base AS deps
 COPY package*.json ./
 RUN npm ci
 
-FROM node:20-alpine AS builder
-WORKDIR /app
+FROM base AS builder
 COPY --from=deps /app/node_modules ./node_modules
 COPY package*.json ./
 COPY . .
 RUN npm run build
 
-FROM node:20-alpine AS runner
-WORKDIR /app
+FROM base AS runner
 ENV NODE_ENV=production
 COPY --from=builder /app/.next ./.next
 COPY --from=builder /app/public ./public

@@ -77,7 +77,7 @@ function AdminLoginContent() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-zinc-50 px-5 py-16 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
       <div className="w-full max-w-md">
-        <Link href="/" className="text-lg font-semibold tracking-tight">승우<span className="text-teal-700 dark:text-teal-400">.dev</span></Link>
+        <Link href="/" className="text-lg font-semibold tracking-tight">사이트 홈</Link>
         <section className="mt-8 rounded-2xl border border-zinc-200 bg-white p-6 sm:p-9 dark:border-zinc-800 dark:bg-zinc-900">
           <div className="mb-8"><p className="section-label">관리자</p><Heading className="mt-3">다시 오신 것을 환영합니다.</Heading><Text className="mt-3">계정으로 로그인해 콘텐츠를 관리하세요.</Text></div>
           <form method="post" action="/admin-login" onSubmit={handleSubmit} className="space-y-6" aria-busy={isLoading}>

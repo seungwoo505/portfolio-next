@@ -40,7 +40,7 @@ export default function AdminHeader({ onMenuToggle, sidebarOpen = false }: Admin
       <nav className="flex min-h-16 items-center justify-between gap-3 px-4 sm:px-6" aria-label="관리자 도구">
         <div className="flex min-w-0 items-center gap-3 sm:gap-5">
           <Button plain onClick={onMenuToggle} className="lg:hidden" aria-label="관리자 메뉴 열기" aria-expanded={sidebarOpen} aria-controls="admin-navigation"><Menu className="h-5 w-5" /></Button>
-          <Link href="/" prefetch={false} className="shrink-0 text-base font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">승우<span className="text-teal-700 dark:text-teal-400">.dev</span></Link>
+          <Link href="/" prefetch={false} className="shrink-0 text-base font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">사이트 홈</Link>
           <span className="hidden h-5 w-px bg-zinc-200 sm:block dark:bg-zinc-800" aria-hidden="true" />
           <Heading aria-hidden={pageInfo.useHeaderHeading ? undefined : true} className="sr-only text-sm font-medium text-zinc-600 sm:not-sr-only sm:truncate dark:text-zinc-400">{pageInfo.title}</Heading>
         </div>

@@ -44,6 +44,7 @@ for (const section of ['projects', 'blog']) for (const preference of ['os', 'app
     if (search) {
       searchInput().props.onChange({ target: { value: search } });
       await harness.flush();
+      assert.equal(window.location.searchParams.get('q'), search, '페이지 이동 전에도 검색 주소를 복사할 수 있다');
     }
     const heading = nodes(harness.tree(), node => node.type === 'h2' && node.props.tabIndex === -1)[0];
     heading.props.ref.current = { focus: options => calls.push(options) };
@@ -64,3 +65,25 @@ for (const section of ['projects', 'blog']) for (const preference of ['os', 'app
     assert.equal(calls.length, 2, 'history traversal leaves scroll restoration to the browser');
   });
 }
+
+
+test('목록 검색과 페이지 변경이 링크에 포함된 외부 유입 정보를 지우지 않는다', t => {
+  const { replaceListQuery, pushListPage } = require('../src/lib/public-list-history.ts');
+  const previous = global.window;
+  t.after(() => { global.window = previous; });
+  const update = (_state, _title, url) => { window.location = new URL(url, window.location.href); };
+  global.window = {
+    location: new URL('http://127.0.0.1/blog?utm_source=note&filter=old&toggle=old#anchor'),
+    history: { replaceState: update, pushState: update },
+  };
+  const first = '/blog?q=react&filter=web&filter=api&sort=title#blog-list-results';
+  replaceListQuery(first);
+  assert.equal(window.location.searchParams.get('utm_source'), 'note');
+  assert.equal(window.location.searchParams.has('toggle'), false);
+  assert.deepEqual(window.location.searchParams.getAll('filter'), ['web', 'api']);
+  assert.equal(window.location.hash, '#anchor');
+  pushListPage(first, '/blog?q=react&filter=web&filter=api&sort=title&page=2#blog-list-results');
+  assert.equal(window.location.searchParams.get('utm_source'), 'note');
+  assert.equal(window.location.searchParams.get('page'), '2');
+  assert.equal(window.location.hash, '#blog-list-results');
+});

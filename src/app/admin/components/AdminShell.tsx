@@ -19,8 +19,8 @@ export default function AdminShell({ children }: { children: ReactNode }) {
           </div>
           <div className="mx-auto flex max-w-[1600px]">
             <AdminSidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-            <main id="admin-main-content" tabIndex={-1} className="min-w-0 flex-1 p-4 sm:p-6 lg:py-8 lg:pr-8">
-              <div className="min-h-[calc(100dvh-10rem)] rounded-xl border border-zinc-200 bg-white p-4 sm:p-6 lg:p-8 dark:border-zinc-800 dark:bg-zinc-900">{children}</div>
+            <main id="admin-main-content" tabIndex={-1} className="min-w-0 flex-1 sm:p-5 lg:py-7 lg:pr-7">
+              <div className="min-h-[calc(100dvh-7rem)] border-zinc-200 bg-white px-5 py-6 sm:min-h-[calc(100dvh-10rem)] sm:rounded-xl sm:border sm:p-6 lg:p-8 dark:border-zinc-800 dark:bg-zinc-900">{children}</div>
             </main>
           </div>
         </div>

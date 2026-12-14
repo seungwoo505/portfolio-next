@@ -1,6 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
+const React = require('react');
+const { renderToStaticMarkup } = require('react-dom/server');
 const { loadWithMocks } = require('./helpers/react-harness.cjs');
 const data = require('@/lib/public-site-data');
 const source = name => path.resolve(__dirname, '../src', name);
@@ -30,6 +32,25 @@ test('홈의 검색 결과와 공유 정보에 공개한 제목, 설명과 작�
   assert.equal(meta.twitter.description, settings.site_description);
   assert.equal(meta.authors[0].name, settings.meta_author);
   assert.deepEqual(meta.keywords, ['웹', '서버']);
+});
+
+test('사이트 메뉴, 푸터와 사이트맵은 숨긴 섹션을 제외하고 브랜드명을 반영한다', async () => {
+  const Header = loadWithMocks(source('components/Header.tsx'), { 'next/navigation': { usePathname: () => '/' } }).default;
+  const Footer = loadWithMocks(source('components/Footer.tsx'), { '@/lib/public-site-data': mocked }).default;
+  for (const node of [React.createElement(Header, { settings }), await Footer()]) {
+    const html = renderToStaticMarkup(node);
+    assert.doesNotMatch(html, /href="\/(blog|projects)"/);
+    assert.match(html, /개발자 노트/);
+    assert.match(html, /href="\/about"/);
+  }
+  const requests = [];
+  const sitemap = loadWithMocks(source('app/sitemap.ts'), {
+    '@/lib/public-site-data': mocked,
+    '@/lib/server-fetch': { serverFetch: async url => { requests.push(url); return { success: true, data: [] }; } },
+  }).default;
+  const urls = (await sitemap()).map(item => new URL(item.url).pathname);
+  assert.ok(!urls.includes('/blog') && !urls.includes('/projects') && urls.includes('/about'));
+  assert.deepEqual(requests, []);
 });
 
 for (const section of ['blog', 'projects']) test(section + ' 공개를 끄면 목록과 상세에 공통인 레이아웃이 비공개 경로를 표시한다', async () => {
@@ -78,4 +99,13 @@ test('예전 공개 설정의 문자열 스위치와 개수를 한 번만 정리
   assert.equal(data.posts_per_page, 7);
   assert.equal(data.site_title, undefined);
   assert.equal(original.enable_blog, 'false');
+});
+
+test('지원하지 않는 공개 설정은 활성화된 기능으로 안내하지 않는다', async () => {
+  const Page = loadWithMocks(source('app/(site)/settings/page.tsx'), {
+    '@/lib/public-site-data': { getPublicSettings: async () => ({ success: true, data: { enable_rss: true, dark_mode: true } }) },
+  }).default;
+  const html = renderToStaticMarkup(await Page());
+  assert.match(html, /미지원/);
+  assert.doesNotMatch(html, />활성화</);
 });

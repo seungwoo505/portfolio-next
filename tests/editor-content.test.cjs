@@ -75,6 +75,49 @@ test('fenced HTML 코드의 태그와 앰퍼샌드를 표시 가능한 문자로
   assert.ok(!html.includes('<div title='), html);
 });
 
+for (const render of ['markdownToHtml', 'markdownToHtmlInline']) {
+  test(`${render} 인라인 코드의 HTML과 앰퍼샌드를 문자 그대로 보존한다`, () => {
+    const markdown = loadWithDependencies('../../src/utils/markdown.ts', {
+      dompurify: { sanitize: (html) => html },
+    });
+    // Node에서는 DOM 경계만 대체하고 실제 marked 렌더러의 출력을 검증한다.
+    markdown.markdownToHtml('초기화');
+    const html = markdown[render]('`<span>A & B</span>` `<img src="/photo.png">` `&lt;`');
+    assert.ok(html.includes('&lt;span&gt;A &amp; B&lt;/span&gt;'), html);
+    assert.ok(html.includes('&lt;img src="/photo.png"&gt;'), html);
+    assert.ok(html.includes('&amp;lt;'), html);
+    assert.ok(!html.includes('<span>') && !html.includes('<img '), html);
+  });
+}
+
+test('인라인 코드 이스케이프 후 외부 링크의 주소와 동작을 보존한다', () => {
+  const { markdownToHtml } = loadWithDependencies('../../src/utils/markdown.ts', {
+    dompurify: { sanitize: (html) => html },
+  });
+  const html = markdownToHtml('[문서](https://example.com) `<b>코드</b>`');
+  assert.ok(html.includes('href="https://example.com"'), html);
+  assert.ok(html.includes('target="_blank" rel="noopener noreferrer"'), html);
+  assert.ok(html.includes('>문서</a>'), html);
+});
+
+test('Markdown 웹 링크는 대표 사이트와 출처가 다를 때 새 탭에서 연다', () => {
+  const { markdownToHtml } = loadWithDependencies('../../src/utils/markdown.ts', {
+    dompurify: { sanitize: (html) => html },
+  });
+  for (const [href, external] of [
+    ['https://noonday.io/blog', false],
+    ['/projects', false],
+    ['#contact', false],
+    ['mailto:contact@noonday.io', false],
+    ['https://api.noonday.io/api-docs', true],
+    ['//example.com/noonday.io', true],
+    ['https://noonday.io.example.com', true],
+  ]) {
+    const html = markdownToHtml(`[링크](${href})`);
+    assert.equal(html.includes('target="_blank"'), external, href);
+  }
+});
+
 const makeEditor = (parse = () => richBlocks) => ({
   document: [],
   tryParseMarkdownToBlocks: parse,

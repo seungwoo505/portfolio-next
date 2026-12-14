@@ -18,6 +18,7 @@ import {
   StarOff
 } from 'lucide-react';
 import { authApi } from '@/lib/api';
+import { isViewCount } from '@/lib/content-summary';
 import { fetchAllPages } from '@/lib/paginated-api';
 import { BlogPost } from '@/types';
 import { ensureApiSuccess, getErrorMessage } from '@/utils/api-response';
@@ -110,7 +111,6 @@ export default function BlogManagement() {
         return {
           ...post,
           tags: processedTags,
-          view_count: post.view_count || 0
         };
       });
       setPosts(postsWithTags);
@@ -221,8 +221,8 @@ export default function BlogManagement() {
     return null;
   }
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-900">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div className="admin-section">
+      <div className="min-w-0">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8">
           <div>
             <h1 className="text-3xl font-bold text-slate-900 dark:text-white">
@@ -447,7 +447,7 @@ export default function BlogManagement() {
                               {post.excerpt || post.content.substring(0, 100) + '...'}
                             </div>
                             <div className="text-xs text-slate-400 dark:text-slate-500 mt-1">
-                              조회수: {post.view_count || 0}
+                              조회수: {isViewCount(post.view_count) ? post.view_count : '미확인'}
                             </div>
                           </div>
                         </div>

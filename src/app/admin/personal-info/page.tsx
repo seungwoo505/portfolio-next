@@ -33,7 +33,11 @@ export default function PersonalInfoPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [hasChanges, setHasChanges] = useState(false);
+  const [savedInfo, setSavedInfo] = useState(personalInfo);
+  const savingRef = useRef(false);
+  const hasChanges = (Object.keys(personalInfo) as Array<keyof PersonalInfo>).some(key =>
+    key !== 'updated_at' && key !== 'id' && (personalInfo[key] ?? '') !== (savedInfo[key] ?? '')
+  );
   const draftRevision = useRef(0);
   /**
    * @description 개인정보를 서버에서 불러옵니다.
@@ -47,6 +51,7 @@ export default function PersonalInfoPage() {
       ensureApiSuccess(response, '개인정보를 불러올 수 없습니다.');
       if (response.data) {
         setPersonalInfo(response.data);
+        setSavedInfo(response.data);
       }
     } catch (error) {
       const errorMessage = getErrorMessage(error, '개인정보를 불러오는데 실패했습니다.');
@@ -75,14 +80,13 @@ export default function PersonalInfoPage() {
       ...prev,
       [field]: value
     }));
-    setHasChanges(true);
   };
   /**
    * @description 변경된 개인정보를 저장합니다.
    * @returns {Promise<void>}
    */
   const handleSave = async () => {
-    if (saving) return;
+    if (savingRef.current) return;
     if (!hasChanges) {
       toast('변경된 내용이 없습니다.', {
         duration: 2000,
@@ -90,28 +94,24 @@ export default function PersonalInfoPage() {
       });
       return;
     }
+    savingRef.current = true;
     setSaving(true);
     const savedRevision = draftRevision.current;
     try {
       const payload: Record<string, unknown> = { ...personalInfo };
       const response = await authApi.put<PersonalInfo>('/admin/personal-info', payload);
       ensureApiSuccess(response, '개인정보 저장에 실패했습니다.');
-      toast.success('개인정보가 성공적으로 저장되었습니다!', {
-        duration: 3000,
-        icon: '✅',
-      });
-      if (draftRevision.current === savedRevision) {
-        setHasChanges(false);
-        if (response.data) {
-          setPersonalInfo(response.data);
-        }
-      }
+      toast.success('개인정보를 저장했습니다.');
+      const saved = { ...personalInfo, ...response.data };
+      setSavedInfo(saved);
+      if (draftRevision.current === savedRevision) setPersonalInfo(saved);
     } catch (error) {
       toast.error(getErrorMessage(error, '개인정보 저장 중 오류가 발생했습니다.'), {
         duration: 4000,
         icon: '⚠️',
       });
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
@@ -126,7 +126,7 @@ export default function PersonalInfoPage() {
   };
   if (loading) {
     return (
-      <div className="max-w-4xl mx-auto px-4 py-8">
+      <div className="admin-section">
         <div className="animate-pulse">
           <div className="h-8 bg-gray-200 rounded w-1/4 mb-6"></div>
           <div className="space-y-4">
@@ -140,7 +140,7 @@ export default function PersonalInfoPage() {
   }
   if (loadError) {
     return (
-      <div className="max-w-4xl mx-auto px-4 py-8">
+      <div className="admin-section">
         <AdminErrorState
           title="개인정보를 불러오지 못했습니다"
           description={loadError}
@@ -150,50 +150,21 @@ export default function PersonalInfoPage() {
     );
   }
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8">
-      <form
-        onSubmit={handleSubmit}
-        className="bg-white dark:bg-slate-800 rounded-lg shadow-sm border border-slate-200 dark:border-slate-700"
-      >
-        <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-700">
-          <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-            <div>
-              <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
-                개인정보 관리
-              </h1>
-              <p className="text-slate-600 dark:text-slate-400 mt-1">
-                포트폴리오에 표시될 개인정보를 관리합니다.
-              </p>
-            </div>
-            <div className="flex max-w-full flex-wrap items-center gap-3 sm:justify-end">
-              {hasChanges && (
-                <span className="text-sm text-orange-600 dark:text-orange-400">
-                  저장되지 않은 변경사항이 있습니다
-                </span>
-              )}
-              <button
-                type="submit"
-                disabled={!hasChanges || saving}
-                className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-lg font-medium transition-colors ${
-                  hasChanges && !saving
-                    ? 'bg-blue-600 hover:bg-blue-700 text-white'
-                    : 'bg-gray-300 dark:bg-gray-600 text-gray-500 dark:text-gray-400 cursor-not-allowed'
-                }`}
-              >
-                {saving ? '저장 중...' : '저장'}
-              </button>
-            </div>
-          </div>
-        </div>
-        <div className="px-6 py-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+    <div className="admin-section">
+      <form onSubmit={handleSubmit}>
+        <header className="mb-6 border-b border-zinc-200 pb-5 dark:border-zinc-800">
+          <h1 className="text-2xl font-semibold tracking-tight">개인정보 관리</h1>
+          <p className="muted-text mt-2 text-sm leading-6">홈과 소개 페이지에 표시할 프로필과 연락처를 관리합니다.</p>
+        </header>
+        <div>
+          <div className="grid gap-8 md:grid-cols-2 md:gap-10">
             <div className="space-y-4">
               <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">
                 기본 정보
               </h2>
               <div>
                 <label htmlFor="personal-full-name" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                  이름 (full_name)
+                  표시 이름
                 </label>
                 <input
                   id="personal-full-name"
@@ -206,7 +177,7 @@ export default function PersonalInfoPage() {
               </div>
               <div>
                 <label htmlFor="personal-name" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                  이름 (name) - 백업용
+                  대체 이름
                 </label>
                 <input
                   id="personal-name"
@@ -232,7 +203,7 @@ export default function PersonalInfoPage() {
               </div>
               <div>
                 <label htmlFor="personal-bio" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                  짧은 소개 (bio)
+                  한 줄 소개
                 </label>
                 <textarea
                   id="personal-bio"
@@ -245,7 +216,7 @@ export default function PersonalInfoPage() {
               </div>
               <div>
                 <label htmlFor="personal-about" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                  상세 소개 (about)
+                  상세 소개
                 </label>
                 <textarea
                   id="personal-about"
@@ -253,7 +224,7 @@ export default function PersonalInfoPage() {
                   onChange={(e) => handleInputChange('about', e.target.value)}
                   rows={4}
                   className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-slate-700 text-slate-900 dark:text-white"
-                  placeholder="About 페이지에 표시될 상세 소개"
+                  placeholder="소개 페이지에 표시할 상세 소개"
                 />
               </div>
             </div>
@@ -394,14 +365,17 @@ export default function PersonalInfoPage() {
               </div>
             </div>
           </div>
-          {personalInfo.updated_at && (
-            <div className="mt-8 pt-6 border-t border-slate-200 dark:border-slate-700">
-              <div className="text-sm text-slate-500 dark:text-slate-400">
-                <p>마지막 수정: {new Date(personalInfo.updated_at).toLocaleString('ko-KR')}</p>
-                <p>ID: {personalInfo.id}</p>
-              </div>
-            </div>
-          )}
+        </div>
+        <div className="admin-form-actions">
+          <p className="muted-text text-sm" role="status">
+            {hasChanges ? '저장하지 않은 변경 사항이 있습니다.' : savedInfo.updated_at
+              ? '마지막 저장 ' + new Date(savedInfo.updated_at).toLocaleString('ko-KR')
+              : '변경된 내용이 없습니다.'}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {hasChanges && <button type="button" className="action-secondary" disabled={saving} onClick={() => setPersonalInfo(savedInfo)}>변경 취소</button>}
+            <button type="submit" className="action-primary" disabled={!hasChanges || saving}>{saving ? '저장 중…' : '저장'}</button>
+          </div>
         </div>
       </form>
     </div>

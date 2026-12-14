@@ -110,10 +110,145 @@ for (const [section, endpoint] of [['blog', '/public/posts'], ['projects', '/pub
   });
 }
 
-async function renderList(section, searchParams, serverFetch) {
+async function listElement(section, searchParams, serverFetch) {
   const route = loadWithMocks(path.resolve(__dirname, `../src/app/(site)/${section}/page.tsx`), {
     '@/lib/server-fetch': { serverFetch },
-    '@/lib/public-site-data': { getPublicSettings: () => serverFetch('/public/settings') },
+    '@/lib/public-site-data': { getPublicSettings: () => serverFetch('/public/settings'), getPublicProfile: () => serverFetch('/public/profile') },
   });
-  return renderToStaticMarkup(await route.default({ searchParams: Promise.resolve(searchParams) }));
+  return route.default({ searchParams: Promise.resolve(searchParams) });
 }
+
+async function renderList(...args) {
+  return renderToStaticMarkup(await listElement(...args));
+}
+
+function listFixture(items, settings = {}, profile = {}) {
+  return async (endpoint, { searchParams } = {}) => {
+    if (endpoint === '/public/settings') return { success: true, data: settings };
+    if (endpoint === '/public/profile') return { success: true, data: profile };
+    if (endpoint === '/public/tags') return { success: true, data: [] };
+    return { success: true, data: searchParams.featured ? [] : items };
+  };
+}
+
+const entries = Array.from({ length: 7 }, (_, i) => ({
+  id: String(i), slug: 'sample-' + i, title: '개발 프로젝트 ' + i, content: '기록',
+  description: '설명', created_at: '2026-01-01', tags: [], skills: [],
+}));
+
+for (const section of ['blog', 'projects']) {
+  test(section + '는 완성된 한글을 초성으로 바꿔서 엉뚱한 결과를 보여주지 않는다', async () => {
+    const fetch = listFixture(entries);
+    const unrelated = section === 'blog' ? '고발' : '파리주택';
+    assert.doesNotMatch(await renderList(section, { q: unrelated }, fetch), /<article /);
+    assert.match(await renderList(section, { q: 'ㄱㅂ 프로' }, fetch), /<article /);
+    assert.doesNotMatch(await renderList(section, { q: 'ㄱㅂ 파리' }, fetch), /<article /);
+  });
+
+  test(section + ' 검색 비활성화와 페이지당 3개 설정을 첫 응답과 페이지 링크에 반영한다', async () => {
+    const html = await renderList(section, { q: '숨은검색어', page: '2' },
+      listFixture(entries, { enable_search: false, posts_per_page: 3, projects_per_page: 3 }));
+    assert.doesNotMatch(html, /type="search"|숨은검색어|\?q=/);
+    assert.equal((html.match(/<article /g) || []).length, 3);
+    assert.match(html, /sample-3/);
+    assert.match(html, /\?page=3#/);
+  });
+}
+
+test('프로젝트 연락 영역에는 공개된 프로필 링크가 있을 때만 GitHub 버튼이 있다', async () => {
+  const html = await renderList('projects', {}, listFixture([], {}, { github_url: 'https://github.com/my-profile' }));
+  assert.match(html, /href="https:\/\/github.com\/my-profile"/);
+  assert.doesNotMatch(await renderList('projects', {}, listFixture([])), /GitHub 보기/);
+});
+
+test('블로그 검색과 미리보기는 HTML 속성 대신 사람이 읽을 수 있는 본문을 사용한다', async () => {
+  const fetch = listFixture([{ ...entries[0], content: '<p class="hidden-class">짧은 &amp; 글</p>' }]);
+  assert.doesNotMatch(await renderList('blog', { q: 'hidden-class' }, fetch), /<article /);
+  assert.match(await renderList('blog', { q: '짧은' }, fetch), /짧은 &amp; 글/);
+});
+
+test('긴 본문은 초기 목록에 포함하지 않고 맨 끝의 단어까지 검색하며 새 검색에서만 한 번 가져온다', async t => {
+  const content_text = '개발 기록 '.repeat(3000) + '마지막 단어';
+  const raw = { ...entries[0], content_text, content: '<p>원본 HTML</p>', content_json: { raw: content_text } };
+  const element = await listElement('blog', { q: '마지막' }, listFixture([raw]));
+  assert.match(renderToStaticMarkup(element), /<article /);
+  assert.ok(JSON.stringify(element.props).length < 2000);
+  assert.doesNotMatch(JSON.stringify(element.props.initialList), /원본 HTML|마지막 단어/);
+  const harness = createHarness();
+  t.after(() => harness.cleanup());
+  let calls = 0;
+  const List = loadWithMocks(path.resolve(__dirname, '../src/app/(site)/blog/BlogListClient.tsx'), {
+    react: harness.react, 'next/link': 'a',
+    '@/lib/api': { blogApi: { getAllPosts: async () => { calls++; return { success: true, data: [raw] }; } } },
+  }).default;
+  harness.mount(List, element.props);
+  await harness.flush();
+  assert.equal(calls, 0);
+  for (const [value, count] of [['단어', 1], ['없는키워드', 0], ['마지막', 1]]) {
+    nodes(harness.tree(), n => n.type === 'input' && n.props.type === 'search')[0].props.onChange({ target: { value } });
+    await harness.flush();
+    assert.equal(nodes(harness.tree(), n => n.type === 'article').length, count);
+  }
+  assert.equal(calls, 1);
+});
+
+test('프로젝트 목록에서 본문과 갤러리는 제외하고 설명이 비면 짧은 미리보기를 남긴다', async () => {
+  const raw = { ...entries[0], description: '', content_text: '긴 글'.repeat(5000), long_description: '상세'.repeat(5000), images: ['bulk'] };
+  const element = await listElement('projects', {}, listFixture([raw]));
+  assert.match(renderToStaticMarkup(element), /긴 글/);
+  assert.ok(JSON.stringify(element.props.initialList).length < 1500);
+});
+
+test('프로젝트 카드의 기술명, 태그와 실제 필터 대상을 일치시키며 중복을 제거한다', async () => {
+  const items = [{ ...entries[0], skills: ['Node.js', 'MySQL'], tags: [{ name: '서버' }], technologies: 'Node.js, Redis' }];
+  const html = await renderList('projects', {}, listFixture(items));
+  const card = html.match(/<article[\s\S]*?<\/article>/)[0];
+  assert.equal((card.match(/>Node.js</g) || []).length, 1);
+  for (const name of ['서버', 'Node.js', 'MySQL', 'Redis']) {
+    assert.ok(card.includes('>' + name + '<'), name);
+    assert.ok(html.includes('value="' + name + '"'), name);
+  }
+  assert.doesNotMatch(card, /대표 이미지가 등록되지 않았습니다/);
+});
+
+
+for (const section of ['blog', 'projects']) {
+  test(section + ' 검색을 끄면 과거 검색 주소에서도 첫 목록을 즉시 표시한다', async () => {
+    const pages = [];
+    const html = await renderList(section, { q: '과거 검색' }, async (endpoint, { searchParams } = {}) => {
+      if (endpoint === '/public/settings') return { success: true, data: { enable_search: false } };
+      if (endpoint === '/public/tags' || endpoint === '/public/profile') return { success: true, data: [] };
+      pages.push(searchParams.page);
+      if (searchParams.page !== 1) throw new Error('추가 페이지 응답 지연');
+      return {
+        success: true, data: searchParams.featured ? [] : entries,
+        pagination: { total: searchParams.featured ? 0 : 51, totalPages: searchParams.featured ? 1 : 2 },
+      };
+    });
+    assert.deepEqual(pages, [1, 1]);
+    assert.match(html, /<article /);
+    assert.doesNotMatch(html, /과거 검색|type="search"/);
+  });
+
+  test(section + ' 문자열로 저장된 검색 및 출력 개수 설정을 해석한다', async () => {
+    const html = await renderList(section, { q: '무시할 검색어' },
+      listFixture(entries, { enable_search: 'false', posts_per_page: '4', projects_per_page: '4' }));
+    assert.doesNotMatch(html, /type="search"|무시할 검색어/);
+    assert.equal((html.match(/<article /g) || []).length, 4);
+  });
+
+  test(section + ' 유효하지 않은 필터로 결과가 비어도 목록으로 돌아갈 수 있다', async () => {
+    const html = await renderList(section, { filter: ['없는 태그'] }, listFixture(entries, { enable_search: false }));
+    assert.ok(html.includes('href="/' + section + '"'));
+    assert.match(html, /조건 초기화/);
+    assert.doesNotMatch(html, /다른 검색어를 입력/);
+  });
+}
+
+test('예전 프로젝트의 긴 상세 설명은 첫 데이터에 160자까지만 남긴다', async () => {
+  const { props } = await listElement('projects', {}, listFixture([{
+    ...entries[0], description: '', excerpt: '', content: '', detailed_description: '안내'.repeat(230),
+  }]));
+  assert.equal(props.initialList.items[0].content_text, '안내'.repeat(80));
+  assert.equal(props.initialList.items[0].detailed_description, undefined);
+});

@@ -46,6 +46,7 @@ export interface SiteSettings {
   site_title?: string;
   site_logo?: string;
   show_animations?: boolean;
+  business_hours?: string;
   site_description?: string;
   meta_keywords?: string;
   meta_author?: string;

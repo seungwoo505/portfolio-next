@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import Link from 'next/link';
+import { publicText, settingEnabled } from '@/lib/public-settings';
 import { api, contactApi } from "@/lib/api";
 import { ApiRequestError, getApiResponseMessage } from "@/lib/api-client";
 import { ContactMessage, SiteSettings } from "@/types";
@@ -91,7 +92,7 @@ export default function ContactPageContent({ initialSettings }: { initialSetting
       const fallback = await settingsRequest;
       if (active) {
         const fallbackEnabled = fallback?.enable_contact_form ?? fallback?.contact_enabled;
-        setContactStatus(fallbackEnabled === false ? 'disabled' : 'unavailable');
+        setContactStatus(settingEnabled(fallbackEnabled) ? 'unavailable' : 'disabled');
       }
     };
 
@@ -216,7 +217,7 @@ export default function ContactPageContent({ initialSettings }: { initialSetting
       if (response.success) {
         const hasNewDraft = draftRevision.current !== submittedRevision;
         setSubmitState(hasNewDraft ? 'idle' : 'success');
-        toast.success(response.message || '메시지가 성공적으로 전송되었습니다!');
+        toast.success(settings.contact_form_success_message?.trim() || response.message || '메시지가 성공적으로 전송되었습니다!');
         if (!hasNewDraft) {
           setFormData({ name: '', email: '', subject: '', message: '' });
           setFieldErrors({});
@@ -227,14 +228,14 @@ export default function ContactPageContent({ initialSettings }: { initialSetting
         }
       } else {
         if (response.code === 'CONTACT_FORM_DISABLED') setContactStatus('disabled');
-        showSubmitError(response.message || '전송 중 오류가 발생했습니다.');
+        showSubmitError(response.message || settings.contact_form_error_message?.trim() || '전송 중 오류가 발생했습니다.');
       }
     } catch (error) {
       if (error instanceof ApiRequestError) {
-        const fallback = error.status === 429 ? error.message : '전송 중 오류가 발생했습니다.';
+        const fallback = error.status === 429 ? error.message : settings.contact_form_error_message?.trim() || '전송 중 오류가 발생했습니다.';
         showSubmitError(getApiResponseMessage(error.response.data, fallback));
       } else {
-        showSubmitError('네트워크 오류가 발생했습니다.');
+        showSubmitError(settings.contact_form_error_message?.trim() || '네트워크 오류가 발생했습니다.');
       }
     } finally {
       submitting.current = false;
@@ -285,9 +286,11 @@ export default function ContactPageContent({ initialSettings }: { initialSetting
     <p id={`${field}-error`} className="mt-2 text-sm text-red-700 dark:text-red-400">{fieldErrors[field]}</p>
   );
 
-  const contactAlternative = settings.contact_email ? (
-    <a href={`mailto:${settings.contact_email}`} className="text-link underline break-all">{settings.contact_email}</a>
-  ) : <Link href="/about" prefetch={false} className="text-link underline">소개 페이지의 연락처 보기</Link>;
+  const contactEmail = publicText(settings.contact_email);
+  const hours = publicText(settings.business_hours);
+  const contactAlternative = contactEmail ? (
+    <a href={`mailto:${contactEmail}`} className="text-link underline break-all">{contactEmail}</a>
+  ) : <Link href="/about" prefetch={false} className="text-link underline">소개 페이지 보기</Link>;
   const submitErrorNotice = submitError && <p role="alert" className="text-sm leading-6 text-red-700 dark:text-red-400">{submitError}</p>;
 
   return (
@@ -297,9 +300,9 @@ export default function ContactPageContent({ initialSettings }: { initialSetting
         <header className="max-w-2xl">
           <p className="section-label">연락처</p>
           <h1 className="page-heading mt-5">함께 만들고 싶은 일이 있나요?</h1>
-          <p className="page-intro mt-6">{settings?.contact_description || '궁금한 점이나 협업하고 싶은 일이 있다면 메시지를 남겨주세요.'}</p>
+          <p className="page-intro mt-6">{publicText(settings.contact_description) || '궁금한 점이나 협업하고 싶은 일이 있다면 메시지를 남겨주세요.'}</p>
         </header>
-        <div className="mt-12 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-14">
+        <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-14">
           {contactStatus !== 'enabled' ? (
             <section className="surface-card p-6 sm:p-8">
               <div role="status">
@@ -311,14 +314,14 @@ export default function ContactPageContent({ initialSettings }: { initialSetting
                 </>}
               </div>
               {contactStatus === 'checking' ? <noscript>
-                <p className="muted-text">문의 폼 대신 아래 연락처를 이용해 주세요.</p>
+                {contactEmail && <p className="muted-text">문의 폼 대신 아래 연락처를 이용해 주세요.</p>}
                 <p className="mt-3">{contactAlternative}</p>
               </noscript> : <p className="mt-4">{contactAlternative}</p>}
               {submitErrorNotice && <div className="mt-4">{submitErrorNotice}</div>}
               {canRetryStatus && <Button type="button" color="teal" className="mt-4" onClick={retryContactStatus}>다시 확인</Button>}
             </section>
           ) : <section className="surface-card p-6 sm:p-8">
-            <h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">{settings.contact_form_submit_text || '메시지 보내기'}</h2>
+            <h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">문의 내용</h2>
             <form className="contact-form mt-7 space-y-6" method="post" action="/contact" onSubmit={handleSubmit} aria-busy={isSubmitting}>
               <div className="grid gap-6 sm:grid-cols-2">
                 <div>
@@ -348,13 +351,26 @@ export default function ContactPageContent({ initialSettings }: { initialSetting
                   {submitState === 'pending' && <span className="contact-submit-spinner" aria-hidden="true" />}
                   {submitState === 'success' && <svg data-submit-check viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m4 10 4 4 8-8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>}
                   {submitState === 'error' && <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7" stroke="currentColor" strokeWidth="1.5" /><path d="M10 6v5m0 3v.1" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>}
-                  {submitState === 'pending' ? '전송 중...' : submitState === 'success' ? '전송 완료' : submitState === 'error' ? '다시 전송' : '메시지 전송'}
+                  {submitState === 'pending' ? '전송 중...' : submitState === 'success' ? '전송 완료' : submitState === 'error' ? '다시 전송' : settings.contact_form_submit_text?.trim() || '메시지 전송'}
                 </span>
               </Button></div>
             </form>
             <p role="status" className="sr-only">{announcement}</p>
           </section>}
-          <aside className="py-2"><p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">좋은 대화의 시작</p><p className="mt-4 text-sm leading-7 muted-text">프로젝트의 목표와 함께 고민하고 싶은 내용을 알려주세요. 남겨주신 이메일로 이야기를 이어갈 수 있습니다.</p><div className="mt-8 h-px w-10 bg-teal-600 dark:bg-teal-400" aria-hidden="true" /></aside>
+          <aside className="space-y-5 py-2">
+            <div>
+              <h2 className="text-base font-semibold">문의 안내</h2>
+              <p className="mt-2 text-sm leading-7 muted-text">프로젝트의 목표와 함께 고민하고 싶은 내용을 알려주세요. 남겨주신 이메일로 답변드립니다.</p>
+            </div>
+            {hours && <div>
+              <h3 className="text-sm font-semibold">연락 가능 시간</h3>
+              <p className="mt-1 text-sm leading-6 muted-text">{hours}</p>
+            </div>}
+            {contactStatus === 'enabled' && contactEmail && <div>
+              <h3 className="text-sm font-semibold">이메일</h3>
+              <p className="mt-1">{contactAlternative}</p>
+            </div>}
+          </aside>
         </div>
       </div>
     </>

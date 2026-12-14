@@ -5,8 +5,8 @@ import AdminShell from './components/AdminShell';
 
 export const metadata: Metadata = {
   title: {
-    default: `${adminRoutes['/admin'].title} | 승우.dev`,
-    template: '%s | 승우.dev 관리자',
+    default: adminRoutes['/admin'].title,
+    template: '%s | 관리자',
   },
   robots: { index: false, follow: false },
   description: null,

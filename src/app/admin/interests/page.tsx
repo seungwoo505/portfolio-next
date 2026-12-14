@@ -173,7 +173,7 @@ export default function InterestsPage() {
   const personalInterests = interests.filter(interest => interest.category === 'personal');
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-6">
+      <div className="admin-section">
         <div className="max-w-6xl mx-auto">
           <AdminListSkeleton rows={4} />
         </div>
@@ -182,7 +182,7 @@ export default function InterestsPage() {
   }
   if (loadError) {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-6">
+      <div className="admin-section">
         <div className="max-w-6xl mx-auto">
           <AdminErrorState
             title="관심사를 불러오지 못했습니다"
@@ -194,7 +194,7 @@ export default function InterestsPage() {
     );
   }
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-6">
+    <div className="admin-section">
       <div className="max-w-6xl mx-auto">
         <div>
           <div className="mb-6 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">

@@ -15,6 +15,7 @@ import {
   Star
 } from 'lucide-react';
 import { authApi } from '@/lib/api';
+import { isViewCount } from '@/lib/content-summary';
 import { fetchAllPages } from '@/lib/paginated-api';
 import { Project } from '@/types';
 import { ensureApiSuccess, getErrorMessage } from '@/utils/api-response';
@@ -190,8 +191,8 @@ export default function ProjectsPage() {
     return null;
   }
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-900">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div className="admin-section">
+      <div className="min-w-0">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8">
           <div>
             <h1 className="text-3xl font-bold text-slate-900 dark:text-white">
@@ -373,7 +374,7 @@ export default function ProjectsPage() {
                               {project.featured ? '대표' : '일반'}
                             </button>
                             <span className="inline-flex min-h-8 items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 dark:bg-slate-700 dark:text-slate-300">
-                              조회 {project.view_count || 0}
+                              조회 {isViewCount(project.view_count) ? project.view_count : '미확인'}
                             </span>
                           </div>
 
@@ -592,7 +593,7 @@ export default function ProjectsPage() {
                       </td>
                       <td className="px-6 py-4">
                         <div className="text-sm text-slate-900 dark:text-white">
-                          {project.view_count || 0}
+                          {isViewCount(project.view_count) ? project.view_count : '미확인'}
                         </div>
                       </td>
                       <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">

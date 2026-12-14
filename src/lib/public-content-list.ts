@@ -1,6 +1,6 @@
-import type { ApiResponse } from '@/types';
+import type { ApiResponse, SiteSettings } from '@/types';
+import { searchEnabled } from './public-settings';
 
-export const ITEMS_PER_PAGE = 6;
 const BATCH_SIZE = 50;
 const BATCH_CONCURRENCY = 4;
 
@@ -39,6 +39,24 @@ export function listPageHref(path: string, query: ListQuery, defaultSort: string
 
 export function needsCompleteList(query: ListQuery, defaultSort: string): boolean {
   return query.page > 1 || Boolean(query.search.trim()) || query.sort !== defaultSort || query.filters.length > 0;
+}
+
+export async function loadListPage<T extends { id: string }>(
+  fetchBatch: FetchListBatch<T>,
+  requested: ListQuery,
+  defaultSort: string,
+  settingsRequest: Promise<ApiResponse<SiteSettings>>,
+) {
+  const [seed, response] = await Promise.all([
+    startPublicList(fetchBatch).catch(() => null),
+    settingsRequest.catch(() => null),
+  ]);
+  const settings = response?.success ? response.data : undefined;
+  const query = searchEnabled(settings) ? requested : { ...requested, search: '' };
+  const list = seed && needsCompleteList(query, defaultSort)
+    ? await completePublicList(seed, fetchBatch).catch(() => null)
+    : seed;
+  return { list, query, settings };
 }
 
 function requireItems<T>(response: ApiResponse<T[]>): T[] {

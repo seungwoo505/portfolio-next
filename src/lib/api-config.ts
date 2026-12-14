@@ -1,4 +1,5 @@
-const DEFAULT_CLIENT_API_BASE_URL = "https://api.seungwoo.i234.me";
+import { DEFAULT_PUBLIC_API_URL } from "./site-config";
+
 const DEFAULT_LOCAL_API_BASE_URL = "http://127.0.0.1:3333";
 
 const ABSOLUTE_HTTP_URL_PATTERN = /^https?:\/\//i;
@@ -34,7 +35,7 @@ export function getClientApiBaseUrl(): string {
   }
   return (
     normalizeApiBaseUrl(process.env.NEXT_PUBLIC_API_URL) ||
-    (process.env.NODE_ENV === "development" ? DEFAULT_LOCAL_API_BASE_URL : DEFAULT_CLIENT_API_BASE_URL)
+    (process.env.NODE_ENV === "development" ? DEFAULT_LOCAL_API_BASE_URL : DEFAULT_PUBLIC_API_URL)
   );
 }
 
@@ -52,7 +53,7 @@ export function getServerPublicApiFallbackBaseUrl(): string | undefined {
 
   return ABSOLUTE_HTTP_URL_PATTERN.test(runtimeFallbackUrl)
     ? runtimeFallbackUrl
-    : DEFAULT_CLIENT_API_BASE_URL;
+    : DEFAULT_PUBLIC_API_URL;
 }
 
 export function getServerApiBaseUrl(): string {

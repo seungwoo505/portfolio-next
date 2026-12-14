@@ -1,3 +1,5 @@
+import { DEFAULT_PUBLIC_API_URL, SITE_URL } from './site-config';
+
 type ImagePolicyEnvironment = {
   apiUrl?: string;
   isolatedPreview?: boolean;
@@ -12,6 +14,8 @@ type RemoteImagePattern = {
 
 const TRUSTED_IMAGE_ORIGINS = [
   'https://raw.githubusercontent.com',
+  SITE_URL,
+  DEFAULT_PUBLIC_API_URL,
   'https://seungwoo.i234.me',
   'https://api.seungwoo.i234.me',
 ];

@@ -38,11 +38,11 @@ test('isolated preview accepts only explicit loopback URLs for each destination'
 });
 
 test('normal deployment retains public defaults and relative client URL behavior', () => {
-  environment({}, () => assert.equal(config.getClientApiBaseUrl(), 'https://api.seungwoo.i234.me'));
+  environment({}, () => assert.equal(config.getClientApiBaseUrl(), 'https://api.noonday.io'));
   environment({ NEXT_PUBLIC_API_URL: '/api' }, () => {
     assert.equal(config.getClientApiBaseUrl(), '/api');
     assert.equal(config.getServerApiBaseUrl(), 'http://127.0.0.1:3333');
-    assert.equal(config.getServerPublicApiFallbackBaseUrl(), 'https://api.seungwoo.i234.me');
+    assert.equal(config.getServerPublicApiFallbackBaseUrl(), 'https://api.noonday.io');
   });
   environment({
     NODE_ENV: 'production',
@@ -143,6 +143,36 @@ test('fixture authentication, CRUD, contact and views use in-memory explicit tes
   assert.equal((await request('GET', '/public/projects?search=does-not-exist')).body.data.length, 0);
   assert.equal((await request('GET', '/public/projects?limit=2&page=2')).body.data.length, 2);
   assert.equal((await request('GET', '/undefined-fixture')).status, 404);
+});
+
+test('격리 미리보기에서 대표 PR과 링크를 저장하면 공개 목록만 선택 순서대로 바뀐다', async () => {
+  const route = require('../scripts/isolated-api.js').createFixtureRouter();
+  const admin = (path = '', method = 'GET', body) => route({
+    method, path: '/admin/contributions' + path, authorization: 'Bearer isolated-fixture-token', body,
+  });
+  const home = async () => (await route({ path: '/public/contributions' })).body;
+  const first = (await admin()).body.data[0];
+  for (let number = 2; number <= 5; number++) {
+    await admin('', 'POST', { ...first, title: '기여 ' + number, pr_url: 'https://example.invalid/pull/' + number });
+  }
+  const { data, showcase } = (await admin()).body;
+  assert.equal(showcase, null);
+  assert.equal(data.length, 5);
+  assert.equal((await home()).data.length, 3);
+  const link = { project_name: 'Example', pulls_url: 'https://github.com/example/project/pulls?q=is%3Apr+author%3Adev' };
+  const chosen = [data[4].id, data[1].id];
+  const save = featured_ids => admin('/showcase', 'PUT', { featured_ids, ...link });
+  assert.equal((await save(chosen)).status, 200);
+  assert.deepEqual((await admin()).body.showcase.featured_ids, chosen);
+  assert.deepEqual((await home()).data.map(item => item.id), chosen);
+  assert.deepEqual((await home()).showcase, link);
+  await admin('/' + chosen[1], 'DELETE');
+  assert.deepEqual((await admin()).body.showcase.featured_ids, [first.id]);
+  assert.deepEqual((await home()).data, [first]);
+  assert.equal((await save([])).status, 200);
+  assert.deepEqual((await home()).data, []);
+  assert.deepEqual((await home()).showcase, link);
+  assert.equal((await admin()).body.data.length, 4);
 });
 
 test('fixture tags honor type filters and retain distinct project/general options', async () => {

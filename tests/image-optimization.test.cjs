@@ -67,6 +67,8 @@ const rasterSources = [
   '/images/cover.PNG?revision=2',
   '/images/cover.webp',
   'https://raw.githubusercontent.com/owner/repo/main/cover.jpeg',
+  'https://noonday.io/images/cover.avif',
+  'https://api.noonday.io/uploads/images/cover.jpg',
   'https://seungwoo.i234.me/images/cover.avif',
   'https://api.seungwoo.i234.me/uploads/cover.jpg?revision=2',
 ];
@@ -131,10 +133,10 @@ test('명시한 공개 API origin만 추가하고 유사 host와 다른 port는 
 });
 
 test('환경 API URL은 wildcard host와 credentials를 허용 패턴에 추가하지 않는다', () => {
+  const trustedPatterns = getImageRemotePatterns(productionEnvironment);
   for (const apiUrl of ['https://*.example', 'https://user:password@images.example', 'not-a-url', 'data:image/png;base64,AAAA']) {
     const patterns = getImageRemotePatterns({ apiUrl, isolatedPreview: false });
-    assert.equal(patterns.length, 3);
-    assert.equal(patterns.some(pattern => pattern.hostname.includes('*')), false);
+    assert.deepEqual(patterns, trustedPatterns);
   }
 });
 

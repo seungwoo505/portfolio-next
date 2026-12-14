@@ -2,7 +2,7 @@ export interface Skill {
   id: string;
   category_id?: string;
   name: string;
-  proficiency_level: number;
+  proficiency_level?: number | null;
   years_of_experience?: number;
   icon?: string;
   color?: string;

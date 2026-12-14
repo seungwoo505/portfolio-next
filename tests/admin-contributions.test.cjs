@@ -100,10 +100,34 @@ test('관리자에서 두 번째 기여를 등록하고 상태를 수정한 뒤 
   assert.deepEqual(nodes(harness.tree(), n => n.type === 'h2').map(textContent), [first.title]);
 });
 
+test('설정을 저장하면 상태 배지와 링크를 바꾸고 다시 열 때도 선택 순서를 유지한다', async t => {
+  const data = [4, 3, 2, 1].map(id => ({
+    id, title: '작업 ' + id, repository: 'example/core', status: 'open', description: '설명',
+    pr_url: 'https://github.com/example/core/pull/' + id,
+  }));
+  const showcase = { featured_ids: [1, 3], project_name: 'Project', pulls_url: 'https://github.com/example/core/pulls?q=is:pr+author:user' };
+  const api = { get: async () => ({ success: true, data, showcase }) };
+  const harness = await mountPage(t, api, 'super_admin', []);
+  const order = () => nodes(harness.tree(), n => n.type === 'li').map(n => textContent(n).match(/홈 (\d)순위/)?.[1] ?? '');
+  const open = async () => {
+    nodes(harness.tree(), n => n.props?.onClick && textContent(n) === '홈 표시 설정')[0].props.onClick();
+    await harness.flush();
+    return nodes(harness.tree(), n => n.props?.onSaved)[0];
+  };
+  assert.deepEqual(order(), ['', '2', '', '1']);
+  assert.match(textContent(harness.tree()), /Project 전체 PR 보기/);
+  const saved = { featured_ids: [3, 4, 1], pulls_url: '', project_name: '' };
+  (await open()).props.onSaved(saved);
+  await harness.flush();
+  assert.deepEqual(order(), ['2', '1', '', '3']);
+  assert.doesNotMatch(textContent(harness.tree()), /전체 PR 보기/);
+  assert.deepEqual((await open()).props.showcase, saved);
+});
+
 for (const [actions, expected] of [
   [['read'], []],
   [['read', 'create', 'delete'], ['기여 추가', '삭제']],
-  [['read', 'update'], ['수정']],
+  [['read', 'update'], ['홈 표시 설정', '수정']],
 ]) {
   test(`기여 권한 ${actions.join(', ')}을 가진 편집자에게 허용된 작업만 표시한다`, async t => {
     const permissions = actions.map(action => ({ name: `contributions.${action}`, resource: 'contributions', action }));

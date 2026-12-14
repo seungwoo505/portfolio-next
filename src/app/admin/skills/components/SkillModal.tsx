@@ -1,7 +1,8 @@
 'use client';
 import { useState, useEffect, useRef } from 'react';
 import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from '@headlessui/react';
-import { Skill } from '@/types';
+import type { Skill } from '@/types';
+import { isProficiency } from '@/lib/content-summary';
 import toast from 'react-hot-toast';
 import { getErrorMessage } from '@/utils/api-response';
 interface SkillModalProps {
@@ -12,6 +13,17 @@ interface SkillModalProps {
   categories: Array<{ id: string; name: string }>;
   keepOpenOnSuccess?: boolean; 
 }
+
+function initialSkillFields(skill?: Skill | null): Partial<Skill> {
+  return {
+    name: skill?.name ?? '',
+    category_id: skill?.category_id ?? '',
+    proficiency_level: skill ? skill.proficiency_level : 50,
+    display_order: skill?.display_order ?? 0,
+    is_featured: skill?.is_featured ?? false,
+  };
+}
+
 /**
  * @description 기술 스택을 추가하거나 수정하기 위한 모달 컴포넌트입니다.
  * @param {SkillModalProps} props 모달 제어 및 저장 콜백 설정.
@@ -21,13 +33,8 @@ export default function SkillModal({ isOpen, onClose, skill, onSave, categories,
   const nameInputRef = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const focusErrorRef = useRef(false);
-  const [formData, setFormData] = useState<Partial<Skill>>({
-    name: '',
-    category_id: '',
-    proficiency_level: 50,
-    display_order: 0,
-    is_featured: false,
-  });
+  const [formData, setFormData] = useState(() => initialSkillFields(skill));
+  const unrated = skill != null && skill.proficiency_level == null;
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [showDisplayOrder, setShowDisplayOrder] = useState(false);
@@ -39,27 +46,10 @@ export default function SkillModal({ isOpen, onClose, skill, onSave, categories,
   }, [errors]);
 
   useEffect(() => {
-    if (skill) {
-      setFormData({
-        name: skill.name,
-        category_id: skill.category_id || '',
-        proficiency_level: skill.proficiency_level ?? 50,
-        display_order: skill.display_order,
-        is_featured: skill.is_featured,
-      });
-      setShowDisplayOrder(skill.is_featured || false);
-    } else {
-      setFormData({
-        name: '',
-        category_id: '',
-        proficiency_level: 50,
-        display_order: 0,
-        is_featured: false,
-      });
-      setShowDisplayOrder(false);
-    }
+    setFormData(initialSkillFields(skill));
+    setShowDisplayOrder(skill?.is_featured ?? false);
     setErrors({});
-  }, [isOpen, skill, categories]);
+  }, [isOpen, skill]);
   /**
    * @description 폼 데이터를 검증합니다.
    * @returns {boolean} 검증 통과 여부.
@@ -72,8 +62,8 @@ export default function SkillModal({ isOpen, onClose, skill, onSave, categories,
     if (!formData.category_id) {
       newErrors.category_id = '카테고리를 선택해주세요.';
     }
-    if (formData.proficiency_level === undefined || formData.proficiency_level < 0 || formData.proficiency_level > 100) {
-      newErrors.proficiency_level = '숙련도는 0-100 사이여야 합니다.';
+    if (formData.proficiency_level != null && !isProficiency(formData.proficiency_level)) {
+      newErrors.proficiency_level = '숙련도는 0부터 100까지의 정수로 입력해 주세요.';
     }
     if (formData.is_featured && (formData.display_order === undefined || formData.display_order < 1 || formData.display_order > 12)) {
       newErrors.display_order = '추천 기술 스택의 표시 순서는 1~12 사이여야 합니다.';
@@ -101,7 +91,7 @@ export default function SkillModal({ isOpen, onClose, skill, onSave, categories,
       const cleanFormData = {
         name: formData.name || '',
         category_id: formData.category_id || '',
-        proficiency_level: formData.proficiency_level ?? 50,
+        ...(formData.proficiency_level != null && { proficiency_level: formData.proficiency_level }),
         display_order: formData.display_order || 0,
         is_featured: formData.is_featured || false
       };
@@ -110,17 +100,9 @@ export default function SkillModal({ isOpen, onClose, skill, onSave, categories,
         toast.success(result.message || (skill ? '기술 스택이 수정되었습니다.' : '기술 스택이 추가되었습니다.'));
         if (!keepOpenOnSuccess) {
           onClose();
-        } else {
-          if (!skill) {
-            setFormData({
-              name: '',
-              category_id: '',
-              proficiency_level: 50,
-              display_order: 0,
-              is_featured: false,
-            });
-            setShowDisplayOrder(false);
-          }
+        } else if (!skill) {
+          setFormData(initialSkillFields());
+          setShowDisplayOrder(false);
         }
       } else {
         toast.error(result.message || '저장에 실패했습니다.');
@@ -131,13 +113,7 @@ export default function SkillModal({ isOpen, onClose, skill, onSave, categories,
       setLoading(false);
     }
   };
-  /**
-   * @description 폼 필드 값을 업데이트합니다.
-   * @param {keyof Skill} field 변경할 필드.
-   * @param {string | number | boolean} value 새로운 값.
-   * @returns {void}
-   */
-  const handleChange = (field: keyof Skill, value: string | number | boolean) => {
+  const handleChange = <K extends keyof Skill>(field: K, value: Skill[K]) => {
     setFormData(prev => ({ ...prev, [field]: value }));
     if (errors[field]) {
       setErrors(prev => ({ ...prev, [field]: '' }));
@@ -235,24 +211,23 @@ export default function SkillModal({ isOpen, onClose, skill, onSave, categories,
             </div>
             <div className="space-y-1.5">
               <label htmlFor="skill-proficiency" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
-                숙련도: {formData.proficiency_level ?? 50}%
+                {unrated ? '숙련도 (%)' : `숙련도 ${formData.proficiency_level}%`}
               </label>
               <div className="flex items-center gap-4">
                 <input
                   id="skill-proficiency"
                   aria-invalid={Boolean(errors.proficiency_level)}
                   aria-describedby={errors.proficiency_level ? 'skill-proficiency-error' : undefined}
-                  type="range"
+                  type={unrated ? 'number' : 'range'}
                   min="0"
                   max="100"
-                  value={formData.proficiency_level ?? 50}
-                  onChange={(e) => {
-                    const value = parseInt(e.target.value);
-                    handleChange('proficiency_level', value);
-                  }}
-                  className="flex-1 h-2.5 bg-slate-200 dark:bg-slate-600 rounded-lg appearance-none cursor-pointer accent-blue-600"
-                  style={{
-                    background: `linear-gradient(to right, #3B82F6 0%, #3B82F6 ${(formData.proficiency_level ?? 50)}%, #e2e8f0 ${(formData.proficiency_level ?? 50)}%, #e2e8f0 100%)`
+                  step="1"
+                  placeholder={unrated ? '미등록' : undefined}
+                  value={formData.proficiency_level ?? ''}
+                  onChange={event => handleChange('proficiency_level', event.target.value === '' ? undefined : Number(event.target.value))}
+                  className={unrated ? 'field-input' : 'flex-1 h-2.5 bg-slate-200 dark:bg-slate-600 rounded-lg appearance-none cursor-pointer accent-blue-600'}
+                  style={unrated ? undefined : {
+                    background: `linear-gradient(to right, #3B82F6 0%, #3B82F6 ${formData.proficiency_level}%, #e2e8f0 ${formData.proficiency_level}%, #e2e8f0 100%)`
                   }}
                 />
               </div>

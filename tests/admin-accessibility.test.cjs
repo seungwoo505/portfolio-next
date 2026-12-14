@@ -175,3 +175,27 @@ test('관리자 건너뛰기 링크는 헤더 앞에 있고 키보드 포커스�
   assert.equal(skip.props.href, `#${main.props.id}`);
   assert.equal(main.props.tabIndex, -1);
 });
+
+
+for (const kind of ['blog', 'projects', 'skills']) {
+  for (const count of [undefined, 0]) test(kind + ' 관리자 화면의 수치를 구별한다 ' + (count ?? '미등록'), async t => {
+    const item = { view_count: count, proficiency_level: count, id: '1', title: '제목', name: '기술', description: '', slug: 'local', content: '', tags: [], created_at: '2026-01-01', updated_at: '2026-01-02' };
+    const { harness, mocks } = setup(t, {
+      personalApi: { getSkills: async () => ({ success: true, data: { skills: [item], categories: [] } }) },
+      authApi: { get: async () => ({ success: true, data: [item] }) },
+    });
+    Object.assign(global.window, { addEventListener() {}, removeEventListener() {} });
+    const page = loadWithMocks(source('admin/' + kind + '/page.tsx'), {
+      ...mocks, 'next/navigation': { useRouter: () => ({}) }, 'next/link': 'a', 'next/image': 'img',
+      '@/components/ProjectCoverImage': () => null,
+    }).default;
+    harness.mount(page);
+    await harness.flush();
+    const text = textContent(harness.tree());
+    assert.match(text, /제목|기술/);
+    const missing = kind === 'skills' ? /미등록/ : /미확인/;
+    const zero = kind === 'skills' ? /숙련도0%/ : /조회(?:수:)? 0/;
+    assert.match(text, count === 0 ? zero : missing);
+    assert.doesNotMatch(text, count === 0 ? missing : zero);
+  });
+}

@@ -1,3 +1,4 @@
+import type { ExperienceDates } from '@/lib/experience';
 import { AdminUser } from './user';
 import { Skill } from './skill';
 
@@ -48,13 +49,12 @@ export interface AdminContactMessage {
   user_agent?: string;
 }
 
-export interface AdminExperience {
+export interface AdminExperience extends ExperienceDates {
+  type?: string;
   id: string;
   title: string;
   company?: string | null;
   company_or_institution?: string | null;
-  start_date?: string;
-  end_date?: string | null;
   description?: string;
   achievements?: string[];
   created_at: string;

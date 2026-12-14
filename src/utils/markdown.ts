@@ -1,5 +1,6 @@
 import { marked } from 'marked';
 import DOMPurify, { type Config } from 'dompurify';
+import { SITE_URL } from '@/lib/site-config';
 import { normalizeImageUrl } from './image-url';
 
 export const RICH_TEXT_SANITIZER_OPTIONS: Config = {
@@ -24,6 +25,21 @@ export function convertGitHubImageUrlsInHtml(html: string): string {
     }
   );
 }
+
+function isExternalWebLink(href: string): boolean {
+  try {
+    const url = new URL(href, SITE_URL);
+    return (url.protocol === 'https:' || url.protocol === 'http:') && url.origin !== SITE_URL;
+  } catch {
+    return false;
+  }
+}
+
+function renderInlineCode({ text }: { text: string }): string {
+  const escapedText = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return `<code class="markdown-inline-code">${escapedText}</code>`;
+}
+
 export function markdownToHtml(text: string, sanitize = sanitizeHtml): string {
   if (!text) return '';
   const convertedText = convertGitHubImageUrls(text);
@@ -31,7 +47,7 @@ export function markdownToHtml(text: string, sanitize = sanitizeHtml): string {
   renderer.link = function(link: { href: string; title?: string | null; tokens: Array<{ raw?: string; text?: string }> }): string {
     const { href, title, tokens } = link;
     const text = tokens.map((token) => token.raw || token.text || '').join('');
-    const isExternal = href.startsWith('http') && !href.includes('seungwoo.i234.me');
+    const isExternal = isExternalWebLink(href);
     const titleAttr = title ? ` title="${title}"` : '';
     const targetAttr = isExternal ? ' target="_blank" rel="noopener noreferrer"' : '';
     const iconClass = isExternal ? ' external-link' : '';
@@ -42,9 +58,7 @@ export function markdownToHtml(text: string, sanitize = sanitizeHtml): string {
     const escapedText = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     return `<pre class="markdown-code-block"><code class="${languageClass}">${escapedText}</code></pre>`;
   };
-  renderer.codespan = function({ text }: { text: string }): string {
-    return `<code class="markdown-inline-code">${text}</code>`;
-  };
+  renderer.codespan = renderInlineCode;
   return sanitize(marked.parse(convertedText, {
     async: false,
     breaks: true,
@@ -55,7 +69,9 @@ export function markdownToHtml(text: string, sanitize = sanitizeHtml): string {
 export function markdownToHtmlInline(text: string): string {
   if (!text) return '';
   const convertedText = convertGitHubImageUrls(text);
-  return sanitizeHtml(marked.parseInline(convertedText, { async: false, breaks: true, gfm: true }));
+  const renderer = new marked.Renderer();
+  renderer.codespan = renderInlineCode;
+  return sanitizeHtml(marked.parseInline(convertedText, { async: false, breaks: true, gfm: true, renderer }));
 }
 
 export function renderRichText(content: { content_html?: string | null; content?: string | null }, sanitize = sanitizeHtml): string {

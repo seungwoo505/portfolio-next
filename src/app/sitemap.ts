@@ -1,9 +1,10 @@
 import type { MetadataRoute } from "next";
 import { fetchAllPages } from "@/lib/paginated-api";
 import { serverFetch } from "@/lib/server-fetch";
+import { getPublicSettings } from "@/lib/public-site-data";
+import { SITE_URL } from "@/lib/site-config";
 import type { BlogPost, Project } from "@/types";
 
-const SITE_URL = "https://seungwoo.i234.me";
 const PUBLIC_LIST_PAGE_SIZE = 50;
 
 type SitemapEntry = MetadataRoute.Sitemap[number];
@@ -24,6 +25,7 @@ async function getBlogPostEntries(): Promise<SitemapEntry[]> {
           searchParams: {
             page,
             limit,
+            view: "list",
             status: "published",
           },
         }),
@@ -51,6 +53,7 @@ async function getProjectEntries(): Promise<SitemapEntry[]> {
           searchParams: {
             page,
             limit,
+            view: "list",
             status: "published",
           },
         }),
@@ -72,12 +75,14 @@ async function getProjectEntries(): Promise<SitemapEntry[]> {
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
+  const response = await getPublicSettings().catch(() => null);
+  const settings = response?.success ? response.data : undefined;
   const [blogPosts, projects] = await Promise.all([
-    getBlogPostEntries(),
-    getProjectEntries(),
+    settings?.enable_blog === false ? [] : getBlogPostEntries(),
+    settings?.enable_projects === false ? [] : getProjectEntries(),
   ]);
 
-  return [
+  const entries: SitemapEntry[] = [
     {
       url: createUrl(),
       lastModified: now,
@@ -117,4 +122,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...blogPosts,
     ...projects,
   ];
+  return entries.filter(entry =>
+    (entry.url !== createUrl('/blog') || settings?.enable_blog !== false)
+    && (entry.url !== createUrl('/projects') || settings?.enable_projects !== false)
+  );
 }

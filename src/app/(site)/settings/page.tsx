@@ -1,14 +1,18 @@
 import { Fragment } from 'react';
+import { unsupportedSettings } from '@/lib/public-settings';
 import type { Metadata } from 'next';
 import { Heading } from '@/components/ui/heading';
 import { DescriptionList, DescriptionTerm, DescriptionDetails } from '@/components/ui/description-list';
-import { getPublicSettings } from '@/lib/public-site-data';
+import { generateMetadata as createMetadata } from '@/lib/seo';
+import { getPublicSettings, getPublicSite } from '@/lib/public-site-data';
 
-export const metadata: Metadata = {
-  title: '사이트 설정 | 승우의 포트폴리오',
-  description: '포트폴리오에 적용된 공개 사이트 설정을 확인합니다.',
-  alternates: { canonical: '/settings' },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return createMetadata({
+    title: '사이트 설정',
+    description: '포트폴리오에 적용된 공개 사이트 설정을 확인합니다.',
+    url: '/settings',
+  }, await getPublicSite());
+}
 /**
  * @component SettingsPage
  * @description 방문자가 확인할 수 있는 사이트 설정 정보를 조회하고 표시한다.
@@ -26,6 +30,7 @@ export default async function SettingsPage() {
    * @returns {JSX.Element} 렌더링 결과 요소.
    */
   const renderSettingValue = (key: string, value: unknown) => {
+    if (unsupportedSettings.has(key)) return <span className="muted-text">미지원</span>;
     if (value === undefined || value === null || value === '') {
       return <span className="muted-text italic">설정되지 않음</span>;
     }
@@ -106,6 +111,9 @@ export default async function SettingsPage() {
       show_animations: '애니메이션 효과 표시 여부입니다.',
       posts_per_page: '페이지당 표시할 블로그 포스트 수입니다.',
       projects_per_page: '페이지당 표시할 프로젝트 수입니다.',
+      enable_blog: '블로그 표시 여부입니다.',
+      enable_projects: '프로젝트 표시 여부입니다.',
+      enable_contact_form: '문의 양식 사용 여부입니다.',
       enable_search: '검색 기능 사용 여부입니다.',
       enable_rss: 'RSS 피드 제공 여부입니다.'
     };
@@ -139,7 +147,7 @@ export default async function SettingsPage() {
   const groupedSettings = groupSettings();
   return (
     <div className="site-container site-section">
-      <header className="max-w-2xl"><p className="section-label">사이트 정보</p><h1 className="page-heading mt-5">사이트 설정</h1><p className="page-intro mt-6">현재 사이트에 적용된 공개 설정을 확인할 수 있습니다.</p></header>
+      <header className="max-w-2xl"><p className="section-label">사이트 정보</p><h1 className="page-heading mt-5">사이트 설정</h1><p className="page-intro mt-6">공개된 설정을 확인할 수 있습니다. 미지원 항목은 사이트에 적용되지 않습니다.</p></header>
       <div className="mt-12 max-w-4xl space-y-10">
         {Object.entries(groupedSettings).map(([groupName, groupSettings]) => {
           if (Object.keys(groupSettings).length === 0) return null;

@@ -114,7 +114,18 @@ async function metadataOf(file, mocks, params) {
   return route.generateMetadata ? route.generateMetadata(params) : route.metadata;
 }
 
-for (const file of ['page', 'about/layout', 'blog/layout', 'projects/layout', 'contact/layout']) {
+test('기본 문서, 관리자와 공유용 기본 이미지에는 특정 인물이나 기술이 없다', async () => {
+  const mocks = sources();
+  for (const file of ['layout', 'admin/layout', 'admin-login/layout']) {
+    const meta = await metadataOf(file, mocks);
+    assert.doesNotMatch(JSON.stringify(meta), fakePersonalData, file);
+    assert.equal(meta.verification, undefined);
+  }
+  const svg = readFileSync(join(__dirname, '../public/og-image.svg'), 'utf8');
+  assert.doesNotMatch(svg, fakePersonalData);
+});
+
+for (const file of ['page', 'about/layout', 'blog/layout', 'projects/layout', 'contact/layout', 'settings/page']) {
   test(file + ' 검색과 공유 정보에 등록된 사이트, 작성자, 색인 설정만 사용한다', async () => {
     const route = '(site)/' + file;
     const empty = await metadataOf(route, sources({ failure: true }));
@@ -169,12 +180,60 @@ for (const section of ['blog', 'projects']) {
 }
 
 
+for (const section of ['blog', 'projects']) {
+  test(section + ' 목록과 홈에서 누락된 날짜와 조회수를 1970년 또는 0으로 대체하지 않는다', () => {
+    const blog = section === 'blog';
+    const List = require('@/app/(site)/' + section + '/' + (blog ? 'BlogListClient' : 'ProjectsListClient')).default;
+    const { HomeLatestArticles, HomeFeaturedProjects } = require('@/app/components/home/HomeLatestContent');
+    const items = [null, 0, -1].map((count, index) => ({
+      id: String(index), slug: 'test-' + index, title: '표본 ' + index, tags: [], skills: [],
+      created_at: index ? '2025-04-09' : null, view_count: count, reading_time: 3,
+    }));
+    const list = documentOf(createElement(List, {
+      initialList: { items, remaining: [], total: items.length }, initialTags: [], initialTechs: [], initialSettings: {},
+    }));
+    const home = documentOf(createElement(blog ? HomeLatestArticles : HomeFeaturedProjects, {
+      posts: items, projects: items, loading: false,
+    }));
+    for (const doc of [list, home]) {
+      const text = [...doc.querySelectorAll('article')].map(article => article.textContent).join('\n');
+      assert.doesNotMatch(text, /1970|Invalid Date|조회 -1|읽기 · \n/);
+      assert.equal(text.match(/조회 \d+/g)?.length, 1);
+      assert.match(text, /조회 0/);
+    }
+  });
+}
+
 test('홈은 대표 지정이 해제된 프로젝트를 대표로 바꾸지 않는다', () => {
   const { toHomeProject } = require('@/lib/home-payload');
   for (const value of ['0', 'false', 0, false]) assert.equal(toHomeProject({ is_featured: value }).featured, false);
   for (const value of ['1', 'true', 1, true]) assert.equal(toHomeProject({ is_featured: value }).featured, true);
   assert.equal(toHomeProject({ featured: true, is_featured: '0' }).featured, false);
   assert.equal(toHomeProject({ featured: false, is_featured: 1 }).featured, true);
+});
+
+
+test('공개 프로젝트의 실제 링크와 기술명만 홈, 목록, 상세와 검색에 제공한다', async () => {
+  const detail = {
+    id: 'a', slug: 'sample', title: '부분 입력', created_at: '2026-06-01',
+    project_url: 'https://example.invalid/work', demo_url: ' ', github_url: '   ',
+    tags: ['A', ' ', ' A '], skills: ['  ', { name: ' Go ' }, {}], is_featured: true
+  };
+  const { toHomeProject } = require('@/lib/home-payload');
+  const project = toHomeProject(detail);
+  assert.deepEqual(project.skills, ['Go']);
+  assert.deepEqual(project.tags, ['A']);
+  const { default: List } = require('@/app/(site)/projects/ProjectsListClient');
+  const list = documentOf(createElement(List, { initialList: { items: [detail], total: 1, remaining: [] }, initialTechs: [], initialSettings: {} }));
+  const route = loadWithMocks(urlOf('(site)/projects/[slug]/page'), sources({ detail }));
+  const view = documentOf(await route.default({ params: Promise.resolve({ slug: 'sample' }) }));
+  for (const doc of [list, view]) {
+    assert.deepEqual([...doc.querySelectorAll('a[target="_blank"]')].map(el => el.getAttribute('href')), [detail.project_url]);
+    assert.doesNotMatch(doc.body.textContent, /\[object Object\]/);
+  }
+  const json = JSON.parse(view.querySelector('script').textContent);
+  assert.equal(json.mainEntity.url, detail.project_url);
+  assert.deepEqual(json.about, ['A']);
 });
 
 test('공백인 기술명이나 관심사만 있으면 영역을 노출하지 않는다', async () => {

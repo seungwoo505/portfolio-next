@@ -3,6 +3,10 @@ import { publicText } from './public-settings';
 
 export const MAX_FEATURED_CONTRIBUTIONS = 3;
 
+export function featuredIds(items: Contribution[], showcase: ContributionShowcase | null) {
+  return showcase?.featured_ids ?? items.slice(0, MAX_FEATURED_CONTRIBUTIONS).map(item => item.id);
+}
+
 export function pullRequestTarget(value: string) {
   if (value.length > 512 || !/^https:\/\/github\.com\//i.test(value) || /[\\\r\n\t]/.test(value)) return;
   try {

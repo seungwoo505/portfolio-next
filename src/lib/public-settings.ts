@@ -19,6 +19,11 @@ export function publicLink(value: unknown) {
   }
 }
 
+export const unsupportedSettings = new Set([
+  'enable_comments', 'maintenance_mode', 'enable_rss', 'primary_color', 'secondary_color', 'dark_mode', 'font_family',
+  'max_login_attempts', 'session_timeout', 'enable_2fa', 'allowed_file_types', 'contact_phone', 'contact_address',
+]);
+
 export const toggleSettings = new Set([
   'enable_blog', 'enable_projects', 'enable_search', 'search_enabled', 'show_animations',
   'enable_contact_form', 'contact_enabled', 'robots_index', 'robots_follow',
@@ -26,6 +31,10 @@ export const toggleSettings = new Set([
 
 export function settingEnabled(value: unknown) {
   return value !== false && value !== 0 && value !== '0' && value !== 'false';
+}
+
+export function searchEnabled(settings?: SiteSettings) {
+  return settingEnabled(settings?.enable_search ?? settings?.search_enabled);
 }
 
 export function listSize(value?: unknown) {

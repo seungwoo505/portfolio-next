@@ -35,6 +35,7 @@ function createFixtureRouter() {
   if (readingBenchmark) {
     for (const post of posts) post.content_json = { blocks: Array.from({ length: 45 }, (_, index) => ({ id: `local-block-${index}`, text: '홈 카드에서 사용하지 않는 로컬 합성 편집 데이터입니다. '.repeat(12) })) };
   }
+  let showcase = null;
   const collections = {
     tags, projects, 'blog/posts': posts, skills, 'skills/categories': categories,
     contacts: [{ id: 'contact-1', name: '[검증] 방문자', email: 'fixture@example.invalid', subject: '[검증] 문의', message: '명시적인 로컬 검증 메시지', status: 'unread', ...dates }],
@@ -137,8 +138,26 @@ function createFixtureRouter() {
       ? { ...body, tags: body.tags.map(tag => typeof tag === 'string' ? tags.find(item => item.name === tag || item.id === tag) || tag : tag) }
       : body;
     const remainder = resource.slice(key.length).replace(/^\/slug\//, '/').replace(/^\//, '');
+    if (key === 'contributions') {
+      if (!isPublic && method === 'PUT' && remainder === 'showcase') {
+        const ids = body.featured_ids;
+        if (!Array.isArray(ids) || ids.length > 3 || new Set(ids).size !== ids.length) return failure(400, '대표 PR 선택 오류');
+        if (ids.some(id => !items.some(item => item.id === id))) return failure(409, '등록되지 않은 기여입니다.');
+        showcase = structuredClone(body);
+        return success(showcase);
+      }
+      if (!remainder && method === 'GET') {
+        const selected = showcase ? showcase.featured_ids.map(id => items.find(item => item.id === id)).filter(Boolean) : items.slice(0, 3);
+        if (!isPublic) return success(items, {
+          showcase: showcase && { ...showcase, featured_ids: selected.map(item => item.id) },
+        });
+        return success(selected, {
+          showcase: { pulls_url: showcase?.pulls_url ?? '', project_name: showcase?.project_name ?? '' },
+        });
+      }
+    }
     if (!remainder) {
-      if (method === 'GET') return key === 'contributions' ? success(items) : list(items, url.searchParams);
+      if (method === 'GET') return list(items, url.searchParams);
       if (!isPublic && method === 'POST') {
         const item = { ...dates, ...storedBody, id: key === 'contributions' ? ++sequence : `fixture-${++sequence}` };
         if (key === 'contributions') items.unshift(item);

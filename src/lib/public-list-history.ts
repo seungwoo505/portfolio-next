@@ -1,13 +1,28 @@
 import { readListQuery, type ListQuery } from './public-content-list';
 
-export function pushListPage(currentHref: string, nextHref: string) {
+const listParams = new Set(['page', 'q', 'sort', 'filter', 'toggle', 'reset']);
+
+function withOtherParams(href: string) {
+  const url = new URL(href, window.location.href);
+  new URLSearchParams(window.location.search).forEach((value, key) => {
+    if (!listParams.has(key)) url.searchParams.append(key, value);
+  });
+  return url;
+}
+
+export function replaceListQuery(currentHref: string) {
+  if (typeof window === 'undefined' || !window.location?.href) return;
   const { history, location } = window;
-  const current = new URL(currentHref, location.href);
+  const current = withOtherParams(currentHref);
   if (current.pathname === location.pathname && current.search !== location.search) {
-    // Preserve the active criteria and scroll position on the entry Back will restore.
     history.replaceState(null, '', `${current.pathname}${current.search}${location.hash}`);
   }
-  history.pushState(null, '', nextHref);
+}
+
+export function pushListPage(currentHref: string, nextHref: string) {
+  replaceListQuery(currentHref);
+  const next = withOtherParams(nextHref);
+  window.history.pushState(null, '', next.pathname + next.search + next.hash);
 }
 
 export function listenForListHistory(

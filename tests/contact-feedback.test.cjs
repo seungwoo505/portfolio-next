@@ -375,3 +375,23 @@ test('문의 성공 응답은 전송 대기 중 작성한 다음 문의를 지�
   assert.deepEqual(env.sent[1], { name: '첫 문의자', email: 'first@example.test', subject: '다음 문의 제목', message: '응답 대기 중 새로 작성한 내용' });
   assert.equal(env.input('message').props.value, '');
 });
+
+test('공개 문의 설정의 접수 시간과 버튼, 성공 문구를 사용한다', async t => {
+  const env = await setup(t, { settings: {
+    business_hours: '월요일 오후', contact_form_submit_text: '문의 접수',
+    contact_form_success_message: '문의가 등록되었습니다.',
+  }, sendMessage: async () => ({ success: true, message: '일반 응답' }) });
+  assert.match(textContent(env.tree()), /월요일 오후/);
+  assert.match(textContent(env.button()), /문의 접수/);
+  for (const [key, value] of Object.entries({ name: '테스터', email: 'a@example.test', subject: '제목', message: '메시지' })) await env.change(key, value);
+  await env.form().props.onSubmit({ preventDefault() {} });
+  assert.deepEqual(env.notices.at(-1), ['success', '문의가 등록되었습니다.']);
+});
+
+
+test('공백만 등록된 이메일과 업무 시간은 연락 수단으로 노출하지 않는다', async t => {
+  const env = await setup(t, { settings: { contact_email: '   ', business_hours: ' \n ', contact_description: '  ' } });
+  assert.equal(nodes(env.tree(), node => node.props?.href?.startsWith('mailto:')).length, 0);
+  assert.doesNotMatch(textContent(env.tree()), /연락 가능 시간/);
+  assert.match(textContent(env.tree()), /메시지를 남겨주세요/);
+});
