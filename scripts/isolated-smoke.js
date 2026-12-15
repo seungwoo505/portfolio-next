@@ -331,11 +331,36 @@ async function adminInteractions() {
     await page.locator('form button[type="submit"]').click();
     await page.waitForURL(`${baseUrl}/admin`, { timeout: 30000 });
   });
-  for (const pathname of ['/admin', '/admin/projects', '/admin/blog', '/admin/tags', '/admin/skills', '/admin/personal-info', '/admin/experiences', '/admin/interests', '/admin/contacts', '/admin/users', '/admin/logs', '/admin/settings']) await check(`admin read ${pathname}`, async () => {
+  for (const pathname of ['/admin', '/admin/projects', '/admin/blog', '/admin/tags', '/admin/skills', '/admin/personal-info', '/admin/experiences', '/admin/interests', '/admin/contacts', '/admin/comments', '/admin/users', '/admin/logs', '/admin/settings']) await check(`admin read ${pathname}`, async () => {
     await goto(page, pathname);
     assert.equal(new URL(page.url()).pathname, pathname);
     await noOverflow(page, pathname);
     await page.screenshot({ path: path.join(output, `${pathname.replace(/\//g, '_')}.png`), fullPage: true });
+  });
+  await check('설정에서 비공개 연락처를 저장한 뒤 공개 여부만 바꿔 적용한다', async () => {
+    await goto(page, '/admin/settings');
+    const save = async () => {
+      const pending = page.waitForResponse(r => r.url() === `${apiUrl}/admin/settings` && r.request().method() === 'PUT');
+      await page.getByRole('button', { name: '설정 저장', exact: true }).click();
+      assert.equal((await pending).status(), 200);
+      await page.getByText('변경된 설정이 없습니다.', { exact: true }).waitFor();
+    };
+    await page.locator('#settings-tab-security').click();
+    await page.getByRole('button', { name: '인증 앱 등록하기' }).waitFor();
+    assert.equal(await page.locator('#visibility-allowed_file_types').count(), 0);
+    await page.locator('#settings-tab-contact').click();
+    const visible = page.locator('#visibility-contact_phone');
+    assert.equal(await visible.isChecked(), false);
+    await page.locator('#setting-contact_phone').fill('02-0000-0000');
+    await save();
+    const read = async () => (await (await context.request.get(apiUrl + '/public/settings')).json()).data;
+    assert.equal((await read()).contact_phone, undefined);
+    await visible.check();
+    await save();
+    assert.equal((await read()).contact_phone, '02-0000-0000');
+    await visible.uncheck();
+    await save();
+    assert.equal((await read()).contact_phone, undefined);
   });
   await check('개인정보 저장 직후 홈과 소개에 새 직책을 표시하고 푸터 문구를 분리한다', async () => {
     await goto(page, '/admin/personal-info');

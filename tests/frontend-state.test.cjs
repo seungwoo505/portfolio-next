@@ -17,6 +17,7 @@ function setup(t, extra = {}) {
   t.after(() => { harness.cleanup(); Object.assign(global, previous); });
   const mocks = {
     react: harness.react,
+    'next/image': 'img',
     'react-hot-toast': toast,
     'next/link': passthrough,
     'next/navigation': { useRouter: () => ({ push() {} }), useSearchParams: () => ({ get: () => 'fixture' }) },
@@ -255,13 +256,67 @@ test('설정을 원래 값으로 되돌리거나 취소하면 변경 표시가 �
   assert.equal(editor.requests.length, 1);
 });
 
-test('연결되지 않은 설정은 저장할 수 없고 미지원 안내가 있다', async t => {
+test('관리자가 새 기능을 설정하고 민감한 설정은 공개로 바꿀 수 없다', async t => {
   const editor = await settingsEditor(t);
-  for (const [tab, keys] of [['features', ['enable_comments', 'maintenance_mode']], ['other', ['enable_rss']], ['design', ['primary_color', 'dark_mode']]]) {
+  for (const [tab, keys] of Object.entries({
+    features: ['enable_comments', 'maintenance_mode'],
+    other: ['enable_rss'],
+    design: ['primary_color', 'secondary_color', 'font_family', 'dark_mode'],
+    contact: ['contact_phone', 'contact_address'],
+    security: ['max_login_attempts', 'session_timeout'],
+  })) {
     await editor.tab(tab);
-    for (const key of keys) assert.equal(editor.field(key).disabled, true);
-    assert.match(textContent(editor.tree()), /미지원/);
+    for (const key of keys) assert.ok(!editor.field(key).disabled, key);
+    assert.doesNotMatch(textContent(editor.tree()), /미지원/);
   }
+  assert.equal(nodes(editor.tree(), n => n.props?.id === 'visibility-session_timeout').length, 0);
+  assert.equal(nodes(editor.tree(), n => n.props?.id === 'visibility-max_login_attempts').length, 0);
+  await editor.change('session_timeout', '30');
+  await editor.save();
+  assert.equal(editor.requests[0].settings.session_timeout.is_public, false);
+});
+
+test('기존 기능 값은 관리자 참고용으로만 보이고 새로 입력한 값만 저장된다', async t => {
+  const editor = await settingsEditor(t, {
+    contact_phone: { type: 'string', value: '02-123-4567', is_public: 1, inactive: true },
+    enable_comments: { type: 'boolean', value: true, is_public: 0, inactive: true },
+    maintenance_mode: { type: 'boolean', value: true, is_public: 0, inactive: true },
+    enable_2fa: { type: 'boolean', value: true, is_public: 0, inactive: true },
+  });
+  await editor.tab('features');
+  assert.equal(editor.field('enable_comments').checked, false);
+  assert.equal(editor.field('maintenance_mode').checked, false);
+  assert.equal(nodes(editor.tree(), n => n.props?.id === 'visibility-enable_comments')[0].props.checked, false);
+  await editor.tab('security');
+  assert.match(textContent(editor.tree()), /이전 전역 설정/);
+  await editor.tab('contact');
+  assert.equal(editor.field('contact_phone').value, '');
+  assert.match(textContent(editor.tree()), /02-123-4567/);
+  await editor.save();
+  assert.equal(editor.requests.length, 0);
+  await editor.change('contact_phone', '02-222-2222');
+  await editor.save();
+  assert.deepEqual(Object.keys(editor.requests[0].settings), ['contact_phone']);
+  assert.equal(editor.requests[0].settings.contact_phone.is_public, false);
+  assert.doesNotMatch(textContent(editor.tree()), /02-123-4567/);
+});
+
+test('값이 같아도 공개 변경을 저장하고 취소하거나 원래대로 돌릴 수 있다', async t => {
+  const editor = await settingsEditor(t, { contact_phone: { type: 'string', value: '02-123-4567', is_public: 0 } });
+  await editor.tab('contact');
+  const visibility = () => nodes(editor.tree(), n => n.props?.id === 'visibility-contact_phone')[0].props;
+  assert.equal(visibility().checked, false);
+  visibility().onChange({ target: { checked: true } });
+  await editor.flush();
+  nodes(editor.tree(), n => n.type === 'button' && textContent(n) === '변경 취소')[0].props.onClick();
+  await editor.flush();
+  assert.equal(visibility().checked, false);
+  visibility().onChange({ target: { checked: true } });
+  await editor.flush();
+  await editor.save();
+  assert.equal(editor.requests[0].settings.contact_phone.is_public, true);
+  await editor.save();
+  assert.equal(editor.requests.length, 1);
 });
 
 

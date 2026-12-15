@@ -24,7 +24,8 @@ function createFixtureRouter() {
   const profile = { id: 'fixture-profile', full_name: '[검증 데이터] 개발자', name: '[검증 데이터] 개발자', title: '로컬 화면 검증용 프로필', bio: '실제 경력과 무관한 명시적 로컬 검증 데이터입니다.', about: '이 소개는 레이아웃과 긴 한글 본문을 확인하는 테스트 데이터입니다.', email: 'fixture@example.invalid', location: '[검증] 서울', ...dates };
   const skills = [{ id: 'skill-1', name: 'TypeScript', proficiency_level: 80, category_id: 'category-1', category_name: '개발', display_order: 1, is_featured: true }];
   const categories = [{ id: 'category-1', name: '개발', display_order: 1, ...dates }];
-  const settings = { site_title: '[검증 데이터] 포트폴리오', site_description: '실제 성과가 아닌 로컬 격리 검증 데이터', contact_email: 'fixture@example.invalid', contact_description: '이 폼은 로컬 메모리에만 저장됩니다.', enable_contact_form: true, contact_form_success_message: '로컬 검증 메시지가 저장되었습니다.', enable_search: true, dark_mode: true };
+  const settings = { site_title: '[검증 데이터] 포트폴리오', site_description: '실제 성과가 아닌 로컬 격리 검증 데이터', contact_email: 'fixture@example.invalid', contact_description: '이 폼은 로컬 메모리에만 저장됩니다.', enable_contact_form: true, contact_form_success_message: '로컬 검증 메시지가 저장되었습니다.', enable_search: true };
+  const privateKeys = new Set(['maintenance_mode', 'session_timeout', 'max_login_attempts', 'allowed_file_types']);
   const isContactFormEnabled = () => (settings.enable_contact_form ?? settings.contact_enabled) !== false;
   settings.personal_title = '이전 설정의 직책';
   settings.personal_bio = '푸터에만 쓰는 로컬 소개';
@@ -110,12 +111,18 @@ function createFixtureRouter() {
       if (method === 'PUT') Object.assign(profile, body);
       return success(profile);
     }
-    if (pathname === '/public/settings') return success(settings);
+    if (pathname === '/admin/two-factor' && method === 'GET') return success({ enabled: false, remainingCodes: 0 });
+    if (pathname === '/admin/comments' && method === 'GET') return success([], { next: null });
+    if (pathname === '/public/settings') return success(Object.fromEntries(Object.entries(settings).filter(([key]) => !privateKeys.has(key))));
     if (pathname === '/admin/settings') {
       if (method === 'PUT') {
-        for (const [key, entry] of Object.entries(body.settings || {})) settings[key] = entry.value;
+        for (const [key, entry] of Object.entries(body.settings || {})) {
+          settings[key] = entry.value;
+          if (entry.is_public === false) privateKeys.add(key);
+          if (entry.is_public === true) privateKeys.delete(key);
+        }
       }
-      return success(Object.fromEntries(Object.entries(settings).map(([key, value]) => [key, { value, type: typeof value, is_public: true, description: '로컬 검증 설정', updated_at: timestamp }])));
+      return success(Object.fromEntries(Object.entries(settings).map(([key, value]) => [key, { value, type: Array.isArray(value) ? 'json' : typeof value, is_public: !privateKeys.has(key), description: '', updated_at: timestamp }])));
     }
     if (pathname === '/public/skills') return success({ skills, categories, skillsByCategory: categories.map((category) => ({ ...category, skills })) });
     if (pathname === '/public/skills/featured') return success(skills.filter((skill) => skill.is_featured));

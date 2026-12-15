@@ -3,6 +3,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { shouldBypassImageOptimization } from "@/lib/image-policy";
 import { useState, useEffect, useRef } from "react";
+import BlogComments from './BlogComments';
 import ArticleContents from "@/components/site/ArticleContents";
 import { isViewCount, postDate } from "@/lib/content-summary";
 import { blogApi } from "@/lib/api";
@@ -13,6 +14,7 @@ import toast from 'react-hot-toast';
 interface BlogPostClientProps {
   slug: string;
   showRelated?: boolean;
+  showComments?: boolean;
   initialPost?: BlogPostType | null;
   initialContentHtml?: string;
 }
@@ -21,7 +23,7 @@ interface BlogPostClientProps {
  * @description 블로그 상세 데이터를 로딩하고 렌더링하는 클라이언트 컴포넌트.
  * @returns {JSX.Element} 블로그 포스트 상세 콘텐츠.
  */
-function BlogPostContent({ slug, showRelated = true, initialPost, initialContentHtml }: BlogPostClientProps) {
+function BlogPostContent({ slug, showRelated = true, showComments, initialPost, initialContentHtml }: BlogPostClientProps) {
   const [post, setPost] = useState<BlogPostType | null>(initialPost ?? null);
   const [loading, setLoading] = useState(!initialPost);
   const [clientContentHtml, setPostContentHtml] = useState<string | null>(null);
@@ -155,6 +157,7 @@ function BlogPostContent({ slug, showRelated = true, initialPost, initialContent
             <p className="muted-text">콘텐츠를 불러올 수 없습니다.</p>
           )}
         </article>
+        {showComments && <BlogComments key={slug} slug={slug} />}
         <footer className="flex flex-wrap items-center justify-between gap-5 border-t border-zinc-200 pt-8 dark:border-zinc-800"><Link href="/blog" prefetch={false} className="action-secondary">← 모든 포스트 보기</Link>{showRelated && <Link href="/projects" prefetch={false} className="text-link min-h-11">프로젝트 살펴보기 →</Link>}</footer>
       </div>
     </div>

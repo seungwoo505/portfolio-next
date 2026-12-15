@@ -18,8 +18,9 @@ export async function generateMetadata(): Promise<Metadata> {
   return createMetadata({ url: '/' }, await getPublicSite());
 }
 
-async function getHomeData(): Promise<HomePageData> {
+async function getHomeData(): Promise<HomePageData | null> {
   const settings = await homeSettings();
+  if (settings?.maintenance_mode) return null;
   const showBlog = settings?.enable_blog !== false;
   const showProjects = settings?.enable_projects !== false;
   const searchParams = { limit: 2, featured: true, view: 'list' };
@@ -55,5 +56,6 @@ async function getHomeData(): Promise<HomePageData> {
 }
 
 export default async function Home() {
-  return <ClientHome {...await getHomeData()} loading={false} />;
+  const data = await getHomeData();
+  return data && <ClientHome {...data} loading={false} />;
 }

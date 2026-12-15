@@ -21,6 +21,7 @@ export const adminRoutes: Record<string, AdminPageInfo> = {
   '/admin/skills': { title: '기술 스택 관리' },
   '/admin/users': { title: '사용자 관리', useHeaderHeading: true },
   '/admin/users/edit': { title: '사용자 편집', backLink: '/admin/users', backText: '사용자 관리로 돌아가기' },
+  '/admin/comments': { title: '댓글 관리' },
   '/admin/contacts': { title: '연락처 관리', useHeaderHeading: true },
   '/admin/logs': { title: '활동 로그' },
   '/admin/settings': { title: '사이트 설정' },

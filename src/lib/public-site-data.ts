@@ -63,9 +63,10 @@ export function mergePublicProfile(profile?: AboutPersonalInfo | null, settings:
 }
 
 export const getPublicSite = cache(async () => {
-  const [settingsResponse, profileResponse] = await Promise.allSettled([getPublicSettings(), getPublicProfile()]);
-  const settings = getPublicData(settingsResponse) ?? {};
-  return { settings, profile: mergePublicProfile(getPublicData(profileResponse), settings) };
+  const response = await getPublicSettings().catch(() => null);
+  const settings: Partial<PublicSettings> = response?.success && response.data ? response.data : {};
+  const profile = settings.maintenance_mode ? null : await getPublicProfile().catch(() => null);
+  return { settings, profile: mergePublicProfile(profile?.success ? profile.data : null, settings) };
 });
 
 export type PublicSite = Awaited<ReturnType<typeof getPublicSite>>;

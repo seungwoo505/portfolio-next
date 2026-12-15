@@ -38,6 +38,7 @@ export function pageKeywords(keywords?: string, tags: string[] = []) {
 }
 
 export function generateMetadata(config: SEOConfig, site: PublicSite): Metadata {
+  if (site.settings.maintenance_mode === true) return { title: '사이트 점검', description: '잠시 후 다시 방문해 주세요.' };
   const { settings, profile } = site;
   const read = (key: string) => publicText(settings[key]);
   const home = config.url === '/';

@@ -16,9 +16,12 @@ const fetchProjects: FetchListBatch<Project> = params => serverFetch<Project[]>(
 }));
 
 export default async function ProjectsPage({ searchParams }: { searchParams: Promise<ListSearchParams> }) {
+  const settingsRequest = getPublicSettings();
+  const response = await settingsRequest.catch(() => null);
+  if (response?.success && response.data?.maintenance_mode) return null;
   const requested = readListQuery(await searchParams, PROJECT_SORT_LABELS, PROJECT_DEFAULT_SORT);
   const [{ list, query, settings }, projectTags, generalTags, profile] = await Promise.all([
-    loadListPage(fetchProjects, requested, PROJECT_DEFAULT_SORT, getPublicSettings()),
+    loadListPage(fetchProjects, requested, PROJECT_DEFAULT_SORT, settingsRequest),
     serverFetch<BlogTag[]>('/public/tags', { searchParams: { type: 'project', popular: true } }).catch(() => null),
     serverFetch<BlogTag[]>('/public/tags', { searchParams: { type: 'general', popular: true } }).catch(() => null),
     getPublicProfile().catch(() => null),

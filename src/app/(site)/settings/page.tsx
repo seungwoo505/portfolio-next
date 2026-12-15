@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import { unsupportedSettings } from '@/lib/public-settings';
+import { fontLabels, publicLink, themeLabels } from '@/lib/public-settings';
 import type { Metadata } from 'next';
 import { Heading } from '@/components/ui/heading';
 import { DescriptionList, DescriptionTerm, DescriptionDetails } from '@/components/ui/description-list';
@@ -31,7 +31,6 @@ export default async function SettingsPage() {
    * @returns {JSX.Element} 렌더링 결과 요소.
    */
   const renderSettingValue = (key: string, value: unknown) => {
-    if (unsupportedSettings.has(key)) return <span className="muted-text">미지원</span>;
     if (value === undefined || value === null || value === '') {
       return <span className="muted-text italic">설정되지 않음</span>;
     }
@@ -47,7 +46,9 @@ export default async function SettingsPage() {
       case 'number':
         return <span className="font-mono text-teal-700 dark:text-teal-400">{value}</span>;
       case 'string':
-        if (key.includes('color')) {
+        if (key === 'dark_mode' && Object.hasOwn(themeLabels, value)) return themeLabels[value as keyof typeof themeLabels];
+        if (key === 'font_family' && Object.hasOwn(fontLabels, value)) return fontLabels[value as keyof typeof fontLabels];
+        if (key.endsWith('_color') && /^#[0-9a-f]{6}$/i.test(value)) {
           return (
             <div className="flex items-center space-x-2">
               <div
@@ -58,7 +59,7 @@ export default async function SettingsPage() {
             </div>
           );
         }
-        if (key.includes('url') || key.includes('link')) {
+        if ((key.includes('url') || key.includes('link')) && publicLink(value)) {
           return (
             <a
               href={value}
@@ -100,6 +101,8 @@ export default async function SettingsPage() {
       meta_keywords: '검색 엔진 최적화를 위한 키워드입니다.',
       meta_author: '사이트의 작성자 정보입니다.',
       contact_email: '연락처용 이메일 주소입니다.',
+      contact_phone: '연락 가능한 전화번호입니다.',
+      contact_address: '연락처 페이지에 공개된 주소입니다.',
       business_hours: '업무 가능 시간입니다.',
       social_github: 'GitHub 프로필 링크입니다.',
       social_linkedin: 'LinkedIn 프로필 링크입니다.',
@@ -108,10 +111,11 @@ export default async function SettingsPage() {
       primary_color: '사이트의 주요 색상입니다.',
       secondary_color: '사이트의 보조 색상입니다.',
       font_family: '사이트에서 사용하는 기본 폰트입니다.',
-      dark_mode: '다크 모드 사용 여부입니다.',
+      dark_mode: '방문자가 테마를 선택하기 전 사용할 화면 모드입니다.',
       show_animations: '애니메이션 효과 표시 여부입니다.',
       posts_per_page: '페이지당 표시할 블로그 포스트 수입니다.',
       projects_per_page: '페이지당 표시할 프로젝트 수입니다.',
+      enable_comments: '관리자 승인 후 블로그에 댓글을 표시합니다.',
       enable_blog: '블로그 표시 여부입니다.',
       enable_projects: '프로젝트 표시 여부입니다.',
       enable_contact_form: '문의 양식 사용 여부입니다.',
@@ -133,6 +137,7 @@ export default async function SettingsPage() {
       '기능': {}
     };
     Object.entries(settings).forEach(([key, value]) => {
+      if (['maintenance_mode', 'enable_2fa', 'session_timeout', 'max_login_attempts', 'allowed_file_types'].includes(key)) return;
       if (key.startsWith('site_') || key.startsWith('meta_')) {
         groups['사이트 정보'][key] = value;
       } else if (key.startsWith('contact_') || key.startsWith('social_') || key.includes('email') || key.includes('hours')) {
@@ -148,7 +153,7 @@ export default async function SettingsPage() {
   const groupedSettings = groupSettings();
   return (
     <div className="site-container site-section">
-      <header className="max-w-2xl"><p className="section-label">사이트 정보</p><h1 className="page-heading mt-5">사이트 설정</h1><p className="page-intro mt-6">공개된 설정을 확인할 수 있습니다. 미지원 항목은 사이트에 적용되지 않습니다.</p></header>
+      <header className="max-w-2xl"><p className="section-label">사이트 정보</p><h1 className="page-heading mt-5">사이트 설정</h1><p className="page-intro mt-6">운영자가 공개한 설정과 현재 적용된 값을 확인할 수 있습니다.</p></header>
       <div className="mt-12 max-w-4xl space-y-10">
         {Object.entries(groupedSettings).map(([groupName, groupSettings]) => {
           if (Object.keys(groupSettings).length === 0) return null;

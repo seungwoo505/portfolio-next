@@ -49,6 +49,8 @@
 }
 :root[data-theme-preference="light"] { color-scheme: light; }
 :root[data-theme-preference="dark"] { color-scheme: dark; }
+:root[data-site-theme][data-theme="light"] { color-scheme: light; }
+:root[data-site-theme][data-theme="dark"] { color-scheme: dark; }
 @theme inline { --color-background: var(--background); --color-foreground: var(--foreground); }
 @layer base {
   * { box-sizing: border-box; }

@@ -29,8 +29,8 @@ export const skillApi = {
 };
 
 export const adminApi = {
-  login: (username: string, password: string) =>
-    api.post<AdminLoginResponse>("/admin/login", { username, password }),
+  login: (username: string, password: string, otp?: string) =>
+    api.post<AdminLoginResponse>("/admin/login", { username, password, ...(otp ? { otp } : {}) }),
   logout: () => authApi.post<{ message: string }>("/admin/logout"),
   refresh: (refreshToken: string) =>
     api.post<{ token: string }>("/admin/refresh", { refreshToken }),

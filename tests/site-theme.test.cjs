@@ -128,6 +128,21 @@ test('다른 탭에서 변경한 수동 설정과 저장소 초기화를 반영�
   assert.equal(theme.meta.content, 'light dark');
 });
 
+test('공개 사이트의 기본 테마는 기기를 따르는 방문자에게만 적용하고 선택은 보존한다', async t => {
+  const theme = await mountTheme(t);
+  theme.document.documentElement.setAttribute('data-site-theme', 'dark');
+  theme.setSystem(false);
+  assert.equal(theme.attributes['data-theme'], 'dark');
+  assert.equal(theme.storage.value, null);
+  theme.toggle();
+  assert.equal(theme.attributes['data-theme'], 'light');
+  assert.equal(theme.storage.value, 'light');
+  theme.setSystem(true);
+  assert.equal(theme.attributes['data-theme'], 'light');
+  theme.toggle();
+  assert.equal(theme.storage.value, null);
+});
+
 async function mountTheme(t) {
   const theme = runBootstrap();
   const harness = createHarness();

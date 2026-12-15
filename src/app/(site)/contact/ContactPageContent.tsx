@@ -287,6 +287,8 @@ export default function ContactPageContent({ initialSettings }: { initialSetting
   );
 
   const contactEmail = publicText(settings.contact_email);
+  const phone = publicText(settings.contact_phone);
+  const address = publicText(settings.contact_address);
   const hours = publicText(settings.business_hours);
   const contactAlternative = contactEmail ? (
     <a href={`mailto:${contactEmail}`} className="text-link underline break-all">{contactEmail}</a>
@@ -362,6 +364,14 @@ export default function ContactPageContent({ initialSettings }: { initialSetting
               <h2 className="text-base font-semibold">문의 안내</h2>
               <p className="mt-2 text-sm leading-7 muted-text">프로젝트의 목표와 함께 고민하고 싶은 내용을 알려주세요. 남겨주신 이메일로 답변드립니다.</p>
             </div>
+            {phone && <div>
+              <h3 className="text-sm font-semibold">전화번호</h3>
+              <a className="text-link mt-1 min-h-10 underline" href={'tel:' + phone.replace(/[^+0-9]/g, '')}>{phone}</a>
+            </div>}
+            {address && <div>
+              <h3 className="text-sm font-semibold">주소</h3>
+              <p className="muted-text mt-1 text-sm leading-6">{address}</p>
+            </div>}
             {hours && <div>
               <h3 className="text-sm font-semibold">연락 가능 시간</h3>
               <p className="mt-1 text-sm leading-6 muted-text">{hours}</p>

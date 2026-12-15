@@ -10,14 +10,15 @@ import ScrollProgress from '@/components/ScrollProgress';
 import type { AboutSkill, AboutExperience, AboutInterest, AboutCategory } from '@/types';
 
 export default async function AboutPage() {
-  const [settingsResponse, profileResponse, skillsResponse, experiencesResponse, interestsResponse] = await Promise.allSettled([
-    getPublicSettings(),
+  const response = await getPublicSettings().catch(() => null);
+  const settings = response?.success ? response.data : undefined;
+  if (settings?.maintenance_mode) return null;
+  const [profileResponse, skillsResponse, experiencesResponse, interestsResponse] = await Promise.allSettled([
     getPublicProfile(),
     serverFetch<{ skills?: AboutSkill[]; categories?: AboutCategory[] }>('/public/skills'),
     serverFetch<AboutExperience[]>('/public/experiences/timeline'),
     serverFetch<AboutInterest[]>('/public/interests'),
   ]);
-  const settings = getPublicData(settingsResponse);
   const profile = getPublicData(profileResponse);
   const skillData = getPublicData(skillsResponse);
   const experienceData = getPublicData(experiencesResponse);

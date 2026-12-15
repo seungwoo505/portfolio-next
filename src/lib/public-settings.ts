@@ -23,12 +23,11 @@ export function publicLink(value: unknown) {
   }
 }
 
-export const unsupportedSettings = new Set([
-  'enable_comments', 'maintenance_mode', 'enable_rss', 'primary_color', 'secondary_color', 'dark_mode', 'font_family',
-  'max_login_attempts', 'session_timeout', 'enable_2fa', 'allowed_file_types', 'contact_phone', 'contact_address',
-]);
+export const themeLabels = { system: '기기 설정', light: '라이트', dark: '다크' };
+export const fontLabels = { system: '사이트 기본', sans: '고딕', serif: '명조', mono: '고정폭' };
 
 export const toggleSettings = new Set([
+  'enable_comments', 'enable_rss', 'maintenance_mode',
   'enable_blog', 'enable_projects', 'enable_search', 'search_enabled', 'show_animations',
   'enable_contact_form', 'contact_enabled', 'robots_index', 'robots_follow',
 ]);

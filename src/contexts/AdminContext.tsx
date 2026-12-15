@@ -13,7 +13,7 @@ interface AdminContextType {
   isAuthenticated: boolean;
   isLoading: boolean;
   authError: string | null;
-  login: (username: string, password: string) => Promise<boolean>;
+  login: (username: string, password: string, otp?: string) => Promise<boolean>;
   logout: () => Promise<void>;
   checkAuth: () => Promise<void>;
 }
@@ -68,9 +68,9 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
       if (version === authCheckVersion.current) setIsLoading(false);
     }
   };
-  const login = async (username: string, password: string): Promise<boolean> => {
+  const login = async (username: string, password: string, otp?: string): Promise<boolean> => {
     try {
-      const response = await adminApi.login(username, password);
+      const response = await adminApi.login(username, password, otp);
       if (response.success && response.data) {
         const { user, token, refreshToken, permissions } = response.data;
         authApi.setToken(token);
@@ -84,11 +84,12 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
         return true;
       } else {
         const errorMessage = response.message || '로그인에 실패했습니다.';
+        if (response.needsOtp) throw new ApiRequestError(errorMessage, { status: 401, data: response });
         throw new Error(errorMessage);
       }
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : '로그인에 실패했습니다.';
-      throw new Error(errorMessage);
+      if (error instanceof Error) throw error;
+      throw new Error('로그인에 실패했습니다.');
     }
   };
   /**

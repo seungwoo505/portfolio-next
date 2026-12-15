@@ -1,12 +1,13 @@
 'use client';
 
 import { Moon, Sun } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 
 type Theme = 'dark' | 'light';
 
 const storageKey = 'theme-preference';
 const systemQuery = '(prefers-color-scheme: dark)';
+const defaultAttribute = 'data-site-theme';
 const preferenceAttribute = 'data-theme-preference';
 
 function parsePreference(value: string | null): Theme | null {
@@ -17,17 +18,36 @@ function getPreference(): Theme | null {
   return parsePreference(document.documentElement.getAttribute(preferenceAttribute));
 }
 
+function siteDefault() {
+  return parsePreference(document.documentElement.getAttribute(defaultAttribute));
+}
+
 function applyTheme(preference: Theme | null, systemDark: boolean) {
   const root = document.documentElement;
-  const theme = preference ?? (systemDark ? 'dark' : 'light');
+  const selected = preference ?? siteDefault();
+  const theme = selected ?? (systemDark ? 'dark' : 'light');
   if (preference) root.setAttribute(preferenceAttribute, preference);
   else root.removeAttribute(preferenceAttribute);
   root.classList.toggle('dark', theme === 'dark');
   root.setAttribute('data-theme', theme);
 
   const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
-  const content = preference ?? 'light dark';
+  const content = selected ?? 'light dark';
   if (meta && meta.content !== content) meta.content = content;
+}
+
+export function SiteThemeDefault({ theme }: { theme: Theme }) {
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    const sync = () => applyTheme(getPreference(), window.matchMedia(systemQuery).matches);
+    root.setAttribute(defaultAttribute, theme);
+    sync();
+    return () => {
+      root.removeAttribute(defaultAttribute);
+      sync();
+    };
+  }, [theme]);
+  return null;
 }
 
 export function ThemeSync() {
@@ -58,7 +78,8 @@ export function toggleTheme() {
   const systemDark = window.matchMedia(systemQuery).matches;
   const isDark = document.documentElement.classList.contains('dark');
   const nextDark = !isDark;
-  const preference = nextDark === systemDark ? null : nextDark ? 'dark' : 'light';
+  const defaultDark = siteDefault() ? siteDefault() === 'dark' : systemDark;
+  const preference = nextDark === defaultDark ? null : nextDark ? 'dark' : 'light';
 
   applyTheme(preference, systemDark);
   try {

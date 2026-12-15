@@ -134,9 +134,10 @@ export interface AdminProjectSummary {
 }
 
 export interface AdminSettingEntry {
-  value: string | number | boolean | Record<string, unknown>;
+  inactive?: boolean;
+  value: string | number | boolean | string[] | Record<string, unknown> | null;
   type: 'string' | 'number' | 'boolean' | 'json';
-  is_public: boolean;
+  is_public: boolean | 0 | 1 | null;
   description: string;
   updated_at: string;
 }

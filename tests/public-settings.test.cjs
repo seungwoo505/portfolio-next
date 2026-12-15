@@ -127,11 +127,12 @@ test('예전 공개 설정의 문자열 스위치와 개수를 한 번만 정리
   assert.equal(original.enable_blog, 'false');
 });
 
-test('지원하지 않는 공개 설정은 활성화된 기능으로 안내하지 않는다', async () => {
+test('공개 설정에서 RSS와 기본 화면 모드를 표시하고 내부 보안 값은 제외한다', async () => {
   const Page = loadWithMocks(source('app/(site)/settings/page.tsx'), {
-    '@/lib/public-site-data': { getPublicSettings: async () => ({ success: true, data: { enable_rss: true, dark_mode: true } }) },
+    '@/lib/public-site-data': { getPublicSettings: async () => ({ success: true, data: { enable_rss: true, dark_mode: 'dark', session_timeout: 720 } }) },
   }).default;
   const html = renderToStaticMarkup(await Page());
-  assert.match(html, /미지원/);
-  assert.doesNotMatch(html, />활성화</);
+  assert.match(html, />활성화</);
+  assert.match(html, /다크/);
+  assert.doesNotMatch(html, /미지원|session_timeout|720/);
 });

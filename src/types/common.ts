@@ -35,6 +35,8 @@ export interface ApiResponse<T> {
   error?: string;
   code?: string;
   retryAfter?: number;
+  needsOtp?: boolean;
+  next?: number | null;
   pagination?: {
     page: number;
     limit: number;
@@ -53,7 +55,12 @@ export interface SiteSettings {
   primary_color?: string;
   secondary_color?: string;
   font_family?: string;
-  dark_mode?: boolean;
+  dark_mode?: 'light' | 'dark' | 'system';
+  contact_phone?: string;
+  contact_address?: string;
+  enable_comments?: boolean;
+  maintenance_mode?: boolean;
+  enable_rss?: boolean;
   contact_email?: string;
   posts_per_page?: number;
   projects_per_page?: number;

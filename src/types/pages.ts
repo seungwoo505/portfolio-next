@@ -66,11 +66,14 @@ export interface SitePublicSettings {
   primary_color?: string;
   secondary_color?: string;
   font_family?: string;
-  dark_mode?: boolean;
+  dark_mode?: 'light' | 'dark' | 'system';
+  contact_phone?: string;
+  contact_address?: string;
+  enable_comments?: boolean;
+  maintenance_mode?: boolean;
   show_animations?: boolean;
   posts_per_page?: number;
   projects_per_page?: number;
   enable_search?: boolean;
   enable_rss?: boolean;
 }
-

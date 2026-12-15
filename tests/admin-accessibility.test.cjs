@@ -17,6 +17,7 @@ function setup(t, api) {
     harness,
     mocks: {
       react: harness.react,
+      'next/image': 'img',
       'react-hot-toast': { success() {}, error() {} },
       '@/lib/api': api,
       '@/contexts/AdminContext': { useAdmin: () => ({ isAuthenticated: true }) },

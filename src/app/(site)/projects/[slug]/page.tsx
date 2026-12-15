@@ -90,7 +90,9 @@ export async function generateMetadata({
 }: ProjectDetailPageProps): Promise<Metadata> {
   const { slug: rawSlug } = await params;
   const slug = decodeSlug(rawSlug);
-  const [project, site] = await Promise.all([getProject(slug), getPublicSite()]);
+  const site = await getPublicSite();
+  if (site.settings.maintenance_mode) return createMetadata({ url: getProjectUrl(slug) }, site);
+  const project = await getProject(slug);
 
   if (!project) {
     return createMetadata({
@@ -117,7 +119,9 @@ export default async function ProjectDetailPage({
 }: ProjectDetailPageProps) {
   const { slug: rawSlug } = await params;
   const slug = decodeSlug(rawSlug);
-  const [project, site] = await Promise.all([getProject(slug), getPublicSite()]);
+  const site = await getPublicSite();
+  if (site.settings.maintenance_mode) return null;
+  const project = await getProject(slug);
 
   if (!project) {
     notFound();

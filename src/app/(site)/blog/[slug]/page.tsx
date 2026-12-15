@@ -96,7 +96,9 @@ export async function generateMetadata({
 }: BlogPostPageProps): Promise<Metadata> {
   const { slug: rawSlug } = await params;
   const slug = decodeSlug(rawSlug);
-  const [post, site] = await Promise.all([getPost(slug), getPublicSite()]);
+  const site = await getPublicSite();
+  if (site.settings.maintenance_mode) return createMetadata({ url: getBlogPostUrl(slug) }, site);
+  const post = await getPost(slug);
 
   if (!post) {
     return createMetadata({
@@ -125,7 +127,9 @@ export async function generateMetadata({
 export default async function BlogPostPage({ params }: BlogPostPageProps) {
   const { slug: rawSlug } = await params;
   const slug = decodeSlug(rawSlug);
-  const [post, site] = await Promise.all([getPost(slug), getPublicSite()]);
+  const site = await getPublicSite();
+  if (site.settings.maintenance_mode) return null;
+  const post = await getPost(slug);
 
   if (!post) {
     notFound();
@@ -143,6 +147,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
         key={slug}
         slug={slug}
         showRelated={settingEnabled(site.settings.enable_projects)}
+        showComments={site.settings.enable_comments === true && site.settings.enable_blog !== false}
         initialPost={{ ...post, content_html: undefined, content_json: undefined, content_text: undefined, content: '' }}
         initialContentHtml={renderServerRichText(post)}
       />

@@ -49,6 +49,30 @@ body:has(.site-shell), .site-shell {
     --color-zinc-950: #09090a;
   }
 }
+.site-shell[data-primary] {
+  --accent: color-mix(in srgb, var(--site-primary) 52%, #000);
+  --accent-soft: color-mix(in srgb, var(--site-primary) 10%, var(--surface));
+  --color-teal-700: var(--accent);
+  @variant dark {
+    --accent: color-mix(in srgb, var(--site-primary) 48%, #fff);
+    --color-teal-300: var(--accent);
+    --color-teal-400: var(--accent);
+  }
+}
+.site-shell[data-primary] .action-primary {
+  background: var(--site-primary);
+  border-color: var(--site-primary);
+  color: var(--site-on-primary);
+}
+.site-shell[data-primary] .action-primary:hover { box-shadow: inset 0 0 0 2px var(--site-on-primary); }
+.site-shell[data-secondary] .action-secondary {
+  background: var(--site-secondary);
+  border-color: var(--site-secondary);
+  color: var(--site-on-secondary);
+}
+.site-shell[data-secondary] .action-secondary:hover { box-shadow: inset 0 0 0 2px var(--site-on-secondary); }
+.site-shell[data-secondary] .section-label::before, .site-shell[data-secondary] .content-list-header h1::after { background: var(--site-secondary); }
+.site-shell[data-secondary] ::selection { background: var(--site-secondary); color: var(--site-on-secondary); }
 .high-contrast .site-shell {
   --foreground: #000;
   --muted: #333;

@@ -13,9 +13,12 @@ const fetchPosts: FetchListBatch<RawBlogPost> = params => serverFetch<RawBlogPos
 });
 
 export default async function BlogPage({ searchParams }: { searchParams: Promise<ListSearchParams> }) {
+  const settingsRequest = getPublicSettings();
+  const response = await settingsRequest.catch(() => null);
+  if (response?.success && response.data?.maintenance_mode) return null;
   const requested = readListQuery(await searchParams, POST_SORT_LABELS, BLOG_DEFAULT_SORT);
   const [{ list, query, settings }, tags] = await Promise.all([
-    loadListPage(fetchPosts, requested, BLOG_DEFAULT_SORT, getPublicSettings()),
+    loadListPage(fetchPosts, requested, BLOG_DEFAULT_SORT, settingsRequest),
     serverFetch<BlogTag[]>('/public/tags', { searchParams: { popular: true } }).catch(() => null),
   ]);
   const matches = query.search.trim() ? textMatcher(query.search) : undefined;

@@ -78,6 +78,7 @@ async function getProjectEntries(): Promise<SitemapEntry[]> {
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const response = await getPublicSettings().catch(() => null);
   const settings = response?.success ? response.data : undefined;
+  if (settings?.maintenance_mode === true) return [];
   const [blogPosts, projects] = await Promise.all([
     settings?.enable_blog === false ? [] : getBlogPostEntries(),
     settings?.enable_projects === false ? [] : getProjectEntries(),

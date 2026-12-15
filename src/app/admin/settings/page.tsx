@@ -4,7 +4,8 @@ import { useAdmin } from '@/contexts/AdminContext';
 import { authApi } from '@/lib/api';
 import { DEFAULT_OG_IMAGE_URL, SITE_URL } from '@/lib/site-config';
 import toast from 'react-hot-toast';
-import { publicAsset, toggleSettings, unsupportedSettings as unsupported } from '@/lib/public-settings';
+import { fontLabels, publicAsset, themeLabels, toggleSettings } from '@/lib/public-settings';
+import TwoFactorPanel from './TwoFactorPanel';
 import type { AdminSettingEntry, AdminSettingsMap } from '@/types';
 import { ensureApiSuccess, getErrorMessage } from '@/utils/api-response';
 import { AdminErrorState } from '../components/AdminState';
@@ -38,6 +39,18 @@ const help: Record<string, string> = {
   enable_blog: '홈과 메뉴에서 글을 표시하고 목록과 상세 페이지를 엽니다.',
   enable_search: '프로젝트와 블로그 목록에서 검색을 사용할 수 있습니다.',
   contact_form_error_message: '서버의 별도 오류 안내가 없을 때 표시합니다.',
+  contact_phone: '공개하면 연락처 페이지에 전화 링크로 표시합니다.',
+  contact_address: '공개하면 연락처 페이지에 표시합니다. 상세 주소 등 민감한 정보는 제외해 주세요.',
+  enable_comments: '‘공개’와 ‘사용’을 모두 선택하면 댓글을 받습니다. 댓글 관리에서 승인한 내용만 방문자에게 보입니다.',
+  enable_rss: '블로그를 공개하고 ‘공개’와 ‘사용’을 모두 선택하면 /rss.xml에서 최근 글 20개를 구독할 수 있습니다.',
+  maintenance_mode: '방문자에게 점검 안내를 표시합니다. 관리자 로그인과 설정 변경은 계속 가능합니다.',
+  primary_color: '주요 버튼과 강조 요소에 사용합니다. 비우면 기본 색상으로 돌아갑니다.',
+  secondary_color: '보조 강조와 장식에 사용합니다. 비우면 기본 색상으로 돌아갑니다.',
+  font_family: '공개 사이트의 본문과 제목에 사용합니다.',
+  dark_mode: '방문자가 직접 고른 테마가 있으면 그 선택을 우선합니다.',
+  max_login_attempts: '계정별 연속 실패 3~10회에 30분간 잠급니다. IP별 요청 제한도 별도로 적용됩니다.',
+  session_timeout: '로그인 시점부터 5~720분으로 제한합니다. 0이면 기존 토큰 만료 정책을 유지합니다. 현재 세션에도 적용됩니다.',
+  allowed_file_types: '새로 업로드할 수 있는 이미지 형식을 하나 이상 선택하세요. 기존 이미지는 유지됩니다.',
   show_animations: '방문자가 동작 줄이기를 선택한 경우에는 애니메이션이 재생되지 않습니다.',
 };
 const tabNotes: Partial<Record<SettingsTab, string>> = {
@@ -45,12 +58,16 @@ const tabNotes: Partial<Record<SettingsTab, string>> = {
   seo: '홈 제목과 설명은 홈에만 적용됩니다. 작성자와 검색 로봇 설정은 공개 페이지에 공통으로 적용됩니다.',
   social: '개인정보에 해당 링크가 비어 있을 때 사용합니다.',
   features: '블로그와 프로젝트 표시는 사이트 화면과 사이트맵에 적용됩니다. 개별 게시물의 공개 상태는 각 관리 화면에서 변경하세요.',
-  design: '테마는 방문자의 선택과 기기 설정을 따릅니다. 미지원 항목은 현재 디자인에 적용되지 않습니다.',
-  security: '이 화면에서 변경할 수 있는 보안 설정이 없습니다.',
+  design: '공개한 디자인만 방문자에게 적용됩니다. 관리자 화면은 기본 디자인을 유지합니다.',
+  security: '로그인과 업로드 정책은 모든 관리자에게 적용됩니다. 아래 2단계 인증은 내 계정에서만 별도로 등록합니다.',
 };
 
-function field(description: string, value: string | boolean | number = '', isPublic = true): AdminSettingEntry {
-  const type = typeof value === 'number' ? 'number' : typeof value === 'boolean' ? 'boolean' : 'string';
+const privateOnly = new Set(['maintenance_mode', 'max_login_attempts', 'session_timeout', 'allowed_file_types']);
+const imageTypes = { jpeg: 'JPG · JPEG', png: 'PNG', gif: 'GIF', webp: 'WebP' };
+const isVisible = (entry?: AdminSettingEntry) => entry?.is_public === true || entry?.is_public === 1;
+
+function field(description: string, value: string | boolean | number | string[] = '', isPublic = true): AdminSettingEntry {
+  const type = Array.isArray(value) ? 'json' : typeof value === 'number' ? 'number' : typeof value === 'boolean' ? 'boolean' : 'string';
   return { value, type, is_public: isPublic, description, updated_at: '' };
 }
 
@@ -77,6 +94,8 @@ const defaults: AdminSettingsMap = {
   canonical_url: field('정규 URL (Canonical URL)'),
   contact_description: field('연락처 페이지 안내 문구'),
   contact_email: field('연락처 이메일'),
+  contact_phone: field('전화번호', '', false),
+  contact_address: field('주소', '', false),
   business_hours: field('업무 시간'),
   contact_form_name_placeholder: field('이름 입력 안내'),
   contact_form_email_placeholder: field('이메일 입력 안내'),
@@ -93,11 +112,14 @@ const defaults: AdminSettingsMap = {
   enable_projects: field('프로젝트 기능 활성화', true),
   enable_contact_form: field('연락처 폼 활성화', true),
   enable_comments: field('댓글 기능 활성화', false),
-  maintenance_mode: field('유지보수 모드', false, false),
+  maintenance_mode: field('사이트 점검 모드', false, false),
+  max_login_attempts: field('로그인 실패 허용 횟수', 5, false),
+  session_timeout: field('세션 최대 시간(분)', 0, false),
+  allowed_file_types: field('허용할 이미지 형식', Object.keys(imageTypes), false),
   primary_color: field('주 색상'),
   secondary_color: field('보조 색상'),
-  font_family: field('폰트 패밀리'),
-  dark_mode: field('다크 모드 기본값', false),
+  font_family: field('기본 글꼴', 'system'),
+  dark_mode: field('기본 화면 모드', 'system'),
   show_animations: field('애니메이션 표시', true),
   posts_per_page: field('페이지당 포스트 수', 6),
   projects_per_page: field('페이지당 프로젝트 수', 6),
@@ -121,7 +143,23 @@ const placeholders: Record<string, string> = {
   contact_form_submit_text: '메시지 보내기',
 };
 
+function previousValue(entry: AdminSettingEntry) {
+  const { value } = entry;
+  if (typeof value === 'boolean') return value ? '켬' : '끔';
+  if (value === null || value === '') return '비어 있음';
+  if (Array.isArray(value)) return value.join(', ') || '선택 없음';
+  return typeof value === 'object' ? JSON.stringify(value) : String(value);
+}
+
 function settingError(key: string, value: AdminSettingEntry['value']) {
+  if (key === 'max_login_attempts' && (typeof value !== 'number' || !Number.isInteger(value) || value < 3 || value > 10)) return '3~10회로 입력해 주세요.';
+  if (key === 'session_timeout' && value !== 0 && (typeof value !== 'number' || !Number.isInteger(value) || value < 5 || value > 720)) return '0 또는 5~720분을 입력해 주세요.';
+  if (key === 'allowed_file_types' && (!Array.isArray(value) || value.length === 0)) return '형식을 하나 이상 선택해 주세요.';
+  if (typeof value === 'string' && value.trim()) {
+    if (key.endsWith('_color') && !/^#[0-9a-f]{6}$/i.test(value.trim())) return '#과 여섯 자리 색상 코드를 입력해 주세요.';
+    if (key === 'contact_phone' && !/^(?=.*\d)[+\d(). -]{3,40}$/.test(value.trim())) return '전화번호 형식을 확인해 주세요.';
+    if (key === 'contact_address' && value.trim().length > 200) return '주소는 200자 이내로 입력해 주세요.';
+  }
   if (key === 'posts_per_page' || key === 'projects_per_page') {
     if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 50) return '1부터 50까지의 정수를 입력해 주세요.';
   }
@@ -145,8 +183,15 @@ export default function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const [activeTab, setActiveTab] = useState<SettingsTab>('general');
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const [inactiveSettings, setInactiveSettings] = useState<AdminSettingsMap>({});
   const [savedSettings, setSavedSettings] = useState<AdminSettingsMap>({});
-  const changedKeys = Object.keys(settings).filter(key => !Object.is(settings[key].value, savedSettings[key]?.value));
+  const changedKeys = Object.keys(settings).filter(key => {
+    const current = settings[key];
+    const saved = savedSettings[key];
+    return isVisible(current) !== isVisible(saved) || (Array.isArray(current.value)
+      ? JSON.stringify(current.value) !== JSON.stringify(saved?.value)
+      : !Object.is(current.value, saved?.value));
+  });
   const savingRef = useRef(false);
   const fetchSettings = useCallback(async () => {
     try {
@@ -154,7 +199,15 @@ export default function SettingsPage() {
       setLoadError(null);
       const response = await authApi.get<AdminSettingsMap>('/admin/settings');
       ensureApiSuccess(response, '설정을 불러오는데 실패했습니다.');
-      const initial = { ...defaults, ...response.data };
+      const entries = Object.entries(response.data ?? {});
+      const initial = { ...defaults, ...Object.fromEntries(entries.filter(([, entry]) => !entry.inactive)) };
+      const inactive = Object.fromEntries(entries.filter(([, entry]) => entry.inactive));
+      for (const [key, entry] of Object.entries(inactive)) {
+        if (Object.hasOwn(defaults, key) && !isVisible(entry)) {
+          initial[key] = { ...defaults[key], is_public: false };
+        }
+      }
+      setInactiveSettings(inactive);
       setSettings(initial);
       setSavedSettings(initial);
     } catch (error) {
@@ -174,7 +227,6 @@ export default function SettingsPage() {
     }
   }, [isAuthenticated, fetchSettings]);
   function handleSettingChange(key: string, value: AdminSettingEntry['value']) {
-    if (unsupported.has(key)) return;
     setSettings(previous => ({ ...previous, [key]: { ...previous[key], value } }));
   }
 
@@ -189,19 +241,24 @@ export default function SettingsPage() {
       }
       return;
     }
+    if (changedKeys.includes('maintenance_mode') && settings.maintenance_mode.value &&
+      !window.confirm('저장하면 방문자에게 점검 안내가 표시됩니다. 사이트 점검을 시작할까요?')) return;
     savingRef.current = true;
     setSaving(true);
     try {
       const changes = Object.fromEntries(changedKeys.map(key => {
         const { value, type, is_public, description } = settings[key];
-        return [key, { value, type, is_public: is_public ?? undefined, description }];
+        return [key, { value, type, is_public: privateOnly.has(key) ? false : is_public ?? undefined, description }];
       }));
       const response = await authApi.put('/admin/settings', { settings: changes });
       ensureApiSuccess(response, '설정 저장에 실패했습니다.');
       setSavedSettings(settings);
-      toast.success(`${changedKeys.length}개 설정을 저장했습니다.`);
+      setInactiveSettings(previous => Object.fromEntries(
+        Object.entries(previous).filter(([key]) => !changedKeys.includes(key))
+      ));
+      toast.success(`${changedKeys.length}개 설정을 저장했습니다.`, { id: 'settings-save', position: 'top-center' });
     } catch (error) {
-      toast.error(getErrorMessage(error, '설정 저장에 실패했습니다.'));
+      toast.error(getErrorMessage(error, '설정 저장에 실패했습니다.'), { id: 'settings-save', position: 'top-center' });
     } finally {
       savingRef.current = false;
       setSaving(false);
@@ -212,14 +269,50 @@ export default function SettingsPage() {
     const id = 'setting-' + key;
     const invalid = changedKeys.includes(key) && settingError(key, setting.value);
     const description = [help[key] && id + '-help', invalid && id + '-error'].filter(Boolean).join(' ') || undefined;
-    const props = { id, disabled: unsupported.has(key), 'aria-describedby': description, 'aria-invalid': Boolean(invalid) };
+    const props = { id, 'aria-describedby': description, 'aria-invalid': Boolean(invalid) };
+    if (key === 'allowed_file_types') {
+      const selected = Array.isArray(setting.value) ? setting.value : [];
+      return <div {...props} role="group" aria-labelledby={id + '-label'} className="flex flex-wrap gap-2">
+        {Object.entries(imageTypes).map(([format, label]) => (
+          <label key={format} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-zinc-200 px-3 text-sm dark:border-zinc-700">
+            <input type="checkbox" checked={selected.includes(format)} onChange={event => {
+              const next = Object.keys(imageTypes).filter(type => type === format ? event.target.checked : selected.includes(type));
+              handleSettingChange(key, next);
+            }} />{label}
+          </label>
+        ))}
+      </div>;
+    }
+    if (key === 'font_family' || key === 'dark_mode') {
+      const options = key === 'font_family' ? fontLabels : themeLabels;
+      return <select {...props} className="field-input" value={String(setting.value)}
+        onChange={event => handleSettingChange(key, event.target.value)}>
+        {Object.entries(options).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      </select>;
+    }
+    if (key.endsWith('_color')) {
+      const color = String(setting.value ?? '');
+      return <div className="flex items-center gap-2">
+        <input type="color" aria-label={setting.description + ' 선택'} className="size-11 shrink-0 cursor-pointer rounded-lg"
+          value={/^#[0-9a-f]{6}$/i.test(color) ? color : key === 'primary_color' ? '#0f766e' : '#e8ab54'}
+          onChange={event => handleSettingChange(key, event.target.value)} />
+        <input {...props} type="text" className="field-input min-w-0 font-mono" value={color} maxLength={7}
+          placeholder="기본 색상" onChange={event => handleSettingChange(key, event.target.value)} />
+        {color && <button type="button" className="action-secondary shrink-0" onClick={() => handleSettingChange(key, '')}>기본값</button>}
+      </div>;
+    }
     if (setting.type === 'boolean' || toggleSettings.has(key)) {
-      return <input {...props} type="checkbox" className="size-5 shrink-0 rounded"
-        checked={setting.value === true || setting.value === 'true' || setting.value === 1 || setting.value === '1'}
-        onChange={event => handleSettingChange(key, setting.type === 'string' ? String(event.target.checked) : event.target.checked)} />;
+      const enabled = setting.value === true || setting.value === 'true' || setting.value === 1 || setting.value === '1';
+      return <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+        <input {...props} type="checkbox" className="size-5 shrink-0 rounded" aria-labelledby={id + '-label'}
+          checked={enabled}
+          onChange={event => handleSettingChange(key, setting.type === 'string' ? String(event.target.checked) : event.target.checked)} />
+        <span aria-hidden="true">{enabled ? '사용' : '사용 안 함'}</span>
+      </label>;
     }
     if (setting.type === 'number' || key === 'posts_per_page' || key === 'projects_per_page') {
-      return <input {...props} type="number" className="field-input w-24" min={1} max={50} step={1} required
+      const [min, max] = key === 'max_login_attempts' ? [3, 10] : key === 'session_timeout' ? [0, 720] : [1, 50];
+      return <input {...props} type="number" className="field-input max-w-28" min={min} max={max} step={1} required
         value={String(setting.value ?? '') === '' ? '' : Number(setting.value)}
         onChange={event => handleSettingChange(key, event.target.value === '' ? '' : Number(event.target.value))} />;
     }
@@ -231,7 +324,8 @@ export default function SettingsPage() {
           catch { handleSettingChange(key, event.target.value); }
         }} />;
     }
-    return <input {...props} type={key === 'contact_email' ? 'email' : 'text'} className="field-input"
+    return <input {...props} type={key === 'contact_email' ? 'email' : key === 'contact_phone' ? 'tel' : 'text'} className="field-input"
+      maxLength={key === 'contact_phone' ? 40 : key === 'contact_address' ? 200 : undefined}
       placeholder={placeholders[key]}
       value={String(setting.value ?? '')} onChange={event => handleSettingChange(key, event.target.value)} />;
   }
@@ -244,7 +338,7 @@ export default function SettingsPage() {
       social: [settings.social_github ? 'social_github' : 'github_url', settings.social_linkedin ? 'social_linkedin' : 'linkedin_url', 'social_twitter', 'social_instagram'],
       features: ['enable_blog', 'enable_projects', 'enable_contact_form', 'enable_comments', 'maintenance_mode'],
       design: ['primary_color', 'secondary_color', 'font_family', 'dark_mode', 'show_animations'],
-      security: ['max_login_attempts', 'session_timeout', 'enable_2fa', 'allowed_file_types'],
+      security: ['max_login_attempts', 'session_timeout', 'allowed_file_types'],
       other: ['posts_per_page', 'projects_per_page', 'enable_search', 'enable_rss']
     };
     const tabSettings: { [key: string]: AdminSettingEntry } = {};
@@ -277,7 +371,7 @@ export default function SettingsPage() {
     </section>;
   }
   if (loading) return <p role="status" className="muted-text py-10 text-center">설정을 불러오는 중입니다.</p>;
-  if (loadError) return <AdminErrorState title="설정을 불러오지 못했습니다" description={loadError} onRetry={fetchSettings} />;
+  if (loadError) return <><AdminErrorState title="설정을 불러오지 못했습니다" description={loadError} onRetry={fetchSettings} /><TwoFactorPanel /></>;
 
   const currentSettings = Object.entries(getTabSettings(activeTab));
   const hasChanges = changedKeys.length > 0;
@@ -285,7 +379,7 @@ export default function SettingsPage() {
     <section className="admin-section">
       <header className="mb-5">
         <h1 className="text-2xl font-semibold tracking-tight">사이트 설정</h1>
-        <p className="muted-text mt-2 text-sm leading-6">탭을 옮겨도 입력한 내용은 유지됩니다. 저장하면 변경한 설정이 한 번에 반영됩니다.</p>
+        <p className="muted-text mt-2 text-sm leading-6">‘공개’로 저장한 값은 방문자에게 보입니다. ‘비공개’로 저장하면 사이트에는 기본값이 적용됩니다. 탭을 옮겨도 수정 내용은 유지됩니다.</p>
       </header>
       <div className="overflow-x-auto border-b border-zinc-200 dark:border-zinc-700">
         <div role="tablist" aria-label="설정 분류" className="flex min-w-max gap-1">
@@ -316,7 +410,7 @@ export default function SettingsPage() {
       <form noValidate onSubmit={event => { event.preventDefault(); void handleSave(); }}>
         {settingsTabs.map(({ id }) => (
           <div key={id} role="tabpanel" id={`settings-panel-${id}`} aria-labelledby={`settings-tab-${id}`}
-            hidden={activeTab !== id} tabIndex={activeTab === id && currentSettings.every(([key]) => unsupported.has(key)) ? 0 : undefined}>
+            hidden={activeTab !== id}>
             {activeTab === id && <>
               {tabNotes[id] && <p className="muted-text mt-5 rounded-xl bg-zinc-50 px-4 py-3 text-sm leading-6 dark:bg-zinc-800">{tabNotes[id]}</p>}
               <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
@@ -325,23 +419,36 @@ export default function SettingsPage() {
                   const error = changed && settingError(key, setting.value);
                   const short = setting.type === 'boolean' || setting.type === 'number' || toggleSettings.has(key)
                     || key === 'posts_per_page' || key === 'projects_per_page';
-                  const disabled = unsupported.has(key);
+                  const title = key === 'personal_bio' ? '푸터 소개 문구' : setting.description || defaults[key]?.description || key;
                   return (
                     <div key={key} className={`grid min-w-0 gap-x-6 gap-y-2.5 py-5 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:items-center ${short ? 'grid-cols-[minmax(0,1fr)_auto] items-center' : ''}`}>
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                          <label htmlFor={`setting-${key}`} className="text-sm font-semibold">
-                            {key === 'personal_bio' ? '푸터 소개 문구' : setting.description || defaults[key]?.description || key}
+                          <label id={`setting-${key}-label`} htmlFor={key === 'allowed_file_types' ? undefined : 'setting-' + key} className="text-sm font-semibold">
+                            {title}
                           </label>
-                          {disabled ? <span className="tag">미지원</span> :
-                            <span className="muted-text text-xs">{setting.is_public ? '공개' : '비공개'}</span>}
+                          {privateOnly.has(key) ? <span className="tag">관리자 전용</span> :
+                            <label className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md border border-zinc-200 px-2 text-xs font-medium dark:border-zinc-700">
+                              <input id={'visibility-' + key} type="checkbox" className="size-4" aria-label={title + ' 공개'}
+                                checked={isVisible(setting)} onChange={event => {
+                                  const visible = event.target.checked;
+                                  setSettings(previous => ({ ...previous, [key]: { ...previous[key], is_public: visible } }));
+                                }} />
+                              {isVisible(setting) ? '공개' : '비공개'}
+                            </label>}
                           {changed && <span className="text-xs font-medium text-amber-800 dark:text-amber-300">변경됨</span>}
                         </div>
                         {help[key] && <p id={`setting-${key}-help`} className="muted-text mt-1.5 text-xs leading-5">{help[key]}</p>}
+                        {inactiveSettings[key] && (
+                          <details className="muted-text mt-2 text-xs leading-5">
+                            <summary className="w-fit cursor-pointer">이전 저장값 보기 (미적용)</summary>
+                            <p className="mt-1 break-words whitespace-pre-wrap">{previousValue(inactiveSettings[key])}</p>
+                          </details>
+                        )}
                       </div>
                       <div className={`min-w-0 ${short ? 'justify-self-end' : ''}`}>
                         {renderSettingInput(key, setting)}
-                        {error && <p id={`setting-${key}-error`} role="alert" className="mt-1.5 max-w-28 text-sm text-red-700 dark:text-red-300">{error}</p>}
+                        {error && <p id={`setting-${key}-error`} role="alert" className="mt-1.5 max-w-xs text-sm text-red-700 dark:text-red-300">{error}</p>}
                       </div>
                     </div>
                   );
@@ -360,6 +467,12 @@ export default function SettingsPage() {
           </div>
         </div>
       </form>
+      {activeTab === 'security' && <>
+        {inactiveSettings.enable_2fa && <p className="muted-text mt-6 text-sm">
+          이전 전역 설정({previousValue(inactiveSettings.enable_2fa)})은 적용되지 않습니다. 아래에서 내 계정에 직접 등록하세요.
+        </p>}
+        <TwoFactorPanel />
+      </>}
     </section>
   );
 }
