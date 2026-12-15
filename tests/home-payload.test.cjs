@@ -289,7 +289,8 @@ test('빈 서버 데이터의 대체 API 응답도 홈 DTO로 투영하고 이�
   assert.deepEqual(env.calls.projects, [{ limit: 2, featured: true, view: 'list' }]);
   const html = renderToStaticMarkup(React.createElement(HomeFeaturedProjects, { loading: false, projects: output.projects }));
   assert.match(html, /src="\/fixture\/featured.svg"/);
-  assert.match(html, /요약 유지/);
+  assert.match(html, /<p[^>]*>요약 유지<\/p>/);
+  assert.doesNotMatch(html, /sr-only[^>]*>요약 유지/);
   assert.match(html, />React</);
   assert.match(html, />TypeScript</);
   assert.match(html, /조회 0</);
@@ -369,9 +370,11 @@ test('첫 화면은 직무, 기술, 대표 작업과 실제 기여를 순서대�
   assert.doesNotMatch(html, /IDEA → EXPERIENCE/);
 });
 
-test('공개 프로필의 GitHub 주소는 관리자 설정 우선순위를 따르며 빈 주소를 대체하지 않는다', async () => {
+test('홈의 GitHub 링크는 프로필을 우선하며 삭제한 주소나 잘못된 링크를 표시하지 않는다', async () => {
   for (const [profile, setting, expected] of [
-    ['https://github.com/profile', 'https://github.com/override', 'https://github.com/override'],
+    ['https://github.com/profile', 'https://github.com/old', 'https://github.com/profile'],
+    ['', 'https://github.com/old', undefined],
+    [undefined, 'https://github.com/old', 'https://github.com/old'],
     ['https://github.com/profile', '', 'https://github.com/profile'],
     ['https://github.com/', '', undefined],
     ['javascript:bad', '', undefined],
@@ -406,12 +409,15 @@ test('프로필이 미등록일 때는 다시 요청하지 않는다', async t =
   assert.deepEqual(blank.output().hero.titleWords, []);
 });
 
-test('프로필 오류를 복구하더라도 공개 설정을 우선 적용한다', async t => {
+test('프로필 오류를 복구하면 임시 직책과 소개를 실제 프로필로 교체한다', async t => {
   const data = fixture();
-  const status = { success: true, data: { personal_bio: '공개 설정에서 가져온 설명' } };
+  data.personalInfo.title = '풀스택 개발자';
+  data.personalInfo.bio = '복구된 소개';
+  const status = { success: true, data: { personal_title: '기존 직책', intro_bio: '임시 소개', personal_bio: '푸터 소개' } };
   const { props: missing } = await serverProps(data, { '/public/profile': { success: false }, '/public/settings': status });
   const recovered = await client(t, data, undefined, missing);
   assert.equal(recovered.output().hero.displayName, '표시 이름');
-  assert.equal(recovered.output().hero.displayDescription, '공개 설정에서 가져온 설명');
+  assert.equal(recovered.output().hero.displayDescription, '복구된 소개');
+  assert.deepEqual(recovered.output().hero.titleWords, ['풀스택 개발자']);
   assert.equal(nodes(recovered.harness.tree(), n => n.props?.role === 'alert').length, 0);
 });

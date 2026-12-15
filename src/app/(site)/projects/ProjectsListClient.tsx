@@ -3,7 +3,7 @@ import Link from "next/link";
 import toast from "react-hot-toast";
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { isProjectFlagEnabled, projectLinks, projectTechnologyNames } from '@/utils/project-state';
-import { contentDate, isViewCount, projectSummary, textMatcher } from "@/lib/content-summary";
+import { contentDate, contentTimestamp, isViewCount, projectSummary, textMatcher } from "@/lib/content-summary";
 import { listSize, profileGithub, searchEnabled } from "@/lib/public-settings";
 import ScrollProgress from "@/components/ScrollProgress";
 import ProjectCoverImage from "@/components/ProjectCoverImage";
@@ -88,7 +88,7 @@ export default function ProjectsListClient({ initialList, initialQuery, initialT
           return (a.display_order || 0) - (b.display_order || 0);
         case 'created_at':
         default:
-          return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+          return contentTimestamp(b.created_at) - contentTimestamp(a.created_at);
       }
     });
 

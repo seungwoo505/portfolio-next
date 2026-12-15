@@ -154,7 +154,7 @@ export default function PersonalInfoPage() {
       <form onSubmit={handleSubmit}>
         <header className="mb-6 border-b border-zinc-200 pb-5 dark:border-zinc-800">
           <h1 className="text-2xl font-semibold tracking-tight">개인정보 관리</h1>
-          <p className="muted-text mt-2 text-sm leading-6">홈과 소개 페이지에 표시할 프로필과 연락처를 관리합니다.</p>
+          <p className="muted-text mt-2 text-sm leading-6">이름, 직책과 한 줄 소개는 홈과 소개에 표시됩니다. 푸터 문구와 대표 연락처, 검색·공유 문구는 사이트 설정에서 관리합니다.</p>
         </header>
         <div>
           <div className="grid gap-8 md:grid-cols-2 md:gap-10">
@@ -198,7 +198,7 @@ export default function PersonalInfoPage() {
                   value={personalInfo.title || ''}
                   onChange={(e) => handleInputChange('title', e.target.value)}
                   className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-slate-700 text-slate-900 dark:text-white"
-                  placeholder="예: 프론트엔드 개발자"
+                  placeholder="예: 풀스택 개발자"
                 />
               </div>
               <div>
@@ -244,6 +244,7 @@ export default function PersonalInfoPage() {
                   className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-slate-700 text-slate-900 dark:text-white"
                   placeholder="example@email.com"
                 />
+                <p className="muted-text mt-2 text-sm">사이트 설정에 연락처 이메일을 입력하면 소개와 푸터에 그 주소를 우선 표시합니다.</p>
               </div>
               <div>
                 <label htmlFor="personal-phone" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">

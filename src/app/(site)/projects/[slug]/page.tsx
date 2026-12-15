@@ -4,7 +4,7 @@ import { cache } from "react";
 import ProjectDetailClient from "./ProjectDetailClient";
 import { contentImage, generateMetadata as createMetadata, pageAuthor, pageKeywords } from "@/lib/seo";
 import { getPublicSite, type PublicSite } from "@/lib/public-site-data";
-import { contentText } from "@/lib/content-summary";
+import { contentDate, contentText } from "@/lib/content-summary";
 import { serverFetch, ServerFetchError } from "@/lib/server-fetch";
 import { renderServerRichText } from "@/lib/server-rich-text";
 import { projectLinks, technologyNames } from "@/utils/project-state";
@@ -71,8 +71,8 @@ function createProjectStructuredData(project: Project, slug: string, site: Publi
     url,
     image: image ? { "@type": "ImageObject", url: image } : undefined,
     keywords: keywords.length ? keywords : undefined,
-    dateCreated: project.start_date,
-    dateModified: project.updated_at,
+    dateCreated: contentDate(project.start_date),
+    dateModified: contentDate(project.updated_at),
     about: tags.length ? tags : undefined,
     isPartOf: { "@type": "WebSite", name: siteLabel(site.settings), url: SITE_URL },
     mainEntity: {

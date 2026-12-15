@@ -24,6 +24,17 @@ test('프로필의 소셜 정보가 비어 있을 때만 사이트 소셜 설정
   assert.equal(profile.linkedin_url, 'https://example.invalid/in');
 });
 
+test('이전 프로필 설정은 미등록 필드에만 사용하고 관리자가 지운 직책이나 연락처를 되살리지 않는다', () => {
+  const legacy = { personal_title: '예전 직책', personal_email: 'old@example.invalid', intro_about: '기존 상세 소개',
+    personal_github_url: 'https://github.com/old', personal_name: '옛 이름', personal_bio: '푸터 문구' };
+  const current = data.mergePublicProfile({ name: '새 이름', title: '', email: null, github_url: 'https://github.com/current' }, legacy);
+  assert.equal(current.full_name || current.name, '새 이름');
+  assert.ok(!current.title && !current.email && !current.bio);
+  assert.equal(current.github_url, 'https://github.com/current');
+  assert.equal(current.about, '기존 상세 소개');
+  assert.equal(data.mergePublicProfile(null, legacy).title, '예전 직책');
+});
+
 test('홈의 검색 결과와 공유 정보에 공개한 제목, 설명과 작성자를 반영한다', async () => {
   const page = loadWithMocks(source('app/(site)/page.tsx'), { '@/lib/public-site-data': mocked });
   const meta = await page.generateMetadata();
@@ -51,6 +62,21 @@ test('사이트 메뉴, 푸터와 사이트맵은 숨긴 섹션을 제외하고 
   const urls = (await sitemap()).map(item => new URL(item.url).pathname);
   assert.ok(!urls.includes('/blog') && !urls.includes('/projects') && urls.includes('/about'));
   assert.deepEqual(requests, []);
+});
+
+test('사이트맵은 공개 설정과 임의의 갱신 시각을 제외하고 실제 수정 시각만 기재한다', async () => {
+  const sitemap = loadWithMocks(source('app/sitemap.ts'), {
+    '@/lib/public-site-data': { getPublicSettings: async () => ({ success: true, data: {} }) },
+    '@/lib/server-fetch': { serverFetch: async url => ({ success: true, data: url === '/public/posts'
+      ? [{ slug: 'new', updated_at: '2026-11-14 15:50:16' }, { slug: 'undated' }]
+      : [{ slug: 'old', updated_at: 'invalid' }] }) },
+  }).default;
+  const entries = new Map((await sitemap()).map(item => [new URL(item.url).pathname, item]));
+  assert.ok(!entries.has('/settings'));
+  for (const path of ['/', '/about', '/blog', '/contact', '/projects', '/blog/undated', '/projects/old']) {
+    assert.equal(entries.get(path).lastModified, undefined, path);
+  }
+  assert.equal(entries.get('/blog/new').lastModified.toISOString(), '2026-11-14T15:50:16.000Z');
 });
 
 for (const section of ['blog', 'projects']) test(section + ' 공개를 끄면 목록과 상세에 공통인 레이아웃이 비공개 경로를 표시한다', async () => {

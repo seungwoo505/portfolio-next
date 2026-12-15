@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Github, Instagram, Linkedin, Twitter } from "@/components/icons/BrandIcons";
 import { getPublicData, getPublicProfile, getPublicSettings, mergePublicProfile } from '@/lib/public-site-data';
-import { publicLink, siteLabel } from '@/lib/public-settings';
+import { publicLink, publicText, siteLabel } from '@/lib/public-settings';
 import type { AboutPersonalInfo, SiteSettings } from '@/types';
 
 export default async function Footer() {
@@ -12,7 +12,7 @@ export default async function Footer() {
 export function SiteFooter({ personalInfo = {}, settings = {} }: { personalInfo?: AboutPersonalInfo; settings?: SiteSettings }) {
   const currentYear = new Date().getFullYear();
   const brand = siteLabel(settings);
-  const description = personalInfo.bio || personalInfo.about;
+  const description = publicText(settings.personal_bio) || personalInfo.bio || personalInfo.about;
   const socialLinks = [
     { url: personalInfo.github_url, label: "GitHub 프로필", Icon: Github },
     { url: personalInfo.linkedin_url, label: "LinkedIn 프로필", Icon: Linkedin },

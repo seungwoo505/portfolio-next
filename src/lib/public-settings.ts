@@ -8,6 +8,10 @@ export function siteLabel(settings?: SiteSettings) {
   return publicText(settings?.site_title) || '포트폴리오';
 }
 
+export function contactDescription(settings?: SiteSettings) {
+  return publicText(settings?.contact_description) || '궁금한 점이나 협업하고 싶은 일이 있다면 메시지를 남겨주세요.';
+}
+
 export function publicLink(value: unknown) {
   const text = publicText(value);
   if (!/^https?:\/\//i.test(text)) return;
@@ -43,8 +47,8 @@ export function listSize(value?: unknown) {
 }
 
 export function profileGithub(settings?: SiteSettings, profileUrl?: string) {
-  const values = [settings?.personal_github_url, settings?.intro_github_url, profileUrl,
-    settings?.social_github, settings?.github_url];
+  const legacy = profileUrl === undefined ? [settings?.personal_github_url, settings?.intro_github_url] : [];
+  const values = [profileUrl, settings?.social_github, settings?.github_url, ...legacy];
   return values.map(publicLink).find(value => {
     if (!value) return false;
     const url = new URL(value);

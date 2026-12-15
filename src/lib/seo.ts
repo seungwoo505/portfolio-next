@@ -13,6 +13,7 @@ interface SEOConfig {
   type?: 'website' | 'article' | 'profile';
   publishedTime?: string;
   modifiedTime?: string;
+  noIndex?: boolean;
   tags?: string[];
 }
 
@@ -51,7 +52,7 @@ export function generateMetadata(config: SEOConfig, site: PublicSite): Metadata 
   if (!keywords.length) keywords.push(...pageKeywords(read('meta_keywords')));
   const image = config.image || publicAsset(settings.og_image) || DEFAULT_OG_IMAGE_URL;
   const favicon = publicAsset(settings.favicon);
-  const index = settingEnabled(settings.robots_index);
+  const index = !config.noIndex && settingEnabled(settings.robots_index);
   const follow = settingEnabled(settings.robots_follow);
   const twitter = read('twitter_username');
   const verification = read('google_verification');
@@ -90,46 +91,4 @@ export function generateMetadata(config: SEOConfig, site: PublicSite): Metadata 
     alternates: { canonical },
     ...(verification && { verification: { google: verification } }),
   };
-}
-
-export function generateSitemapData(): Array<{
-  url: string;
-  lastModified: string;
-  changeFrequency: 'weekly' | 'monthly' | 'daily' | 'always' | 'hourly' | 'yearly' | 'never';
-  priority: number;
-}> {
-  const baseUrl = SITE_URL;
-  const currentDate = new Date().toISOString();
-  return [
-    {
-      url: baseUrl,
-      lastModified: currentDate,
-      changeFrequency: 'weekly',
-      priority: 1,
-    },
-    {
-      url: `${baseUrl}/about`,
-      lastModified: currentDate,
-      changeFrequency: 'monthly',
-      priority: 0.8,
-    },
-    {
-      url: `${baseUrl}/projects`,
-      lastModified: currentDate,
-      changeFrequency: 'weekly',
-      priority: 0.9,
-    },
-    {
-      url: `${baseUrl}/blog`,
-      lastModified: currentDate,
-      changeFrequency: 'daily',
-      priority: 0.9,
-    },
-    {
-      url: `${baseUrl}/contact`,
-      lastModified: currentDate,
-      changeFrequency: 'monthly',
-      priority: 0.7,
-    },
-  ];
 }

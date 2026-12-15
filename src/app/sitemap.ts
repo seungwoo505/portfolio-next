@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { contentDate, postDate } from "@/lib/content-summary";
 import { fetchAllPages } from "@/lib/paginated-api";
 import { serverFetch } from "@/lib/server-fetch";
 import { getPublicSettings } from "@/lib/public-site-data";
@@ -13,8 +14,9 @@ function createUrl(path = ""): string {
   return `${SITE_URL}${path}`;
 }
 
-function toLastModified(value?: string): Date {
-  return value ? new Date(value) : new Date();
+function toLastModified(value?: string, fallback?: string) {
+  const date = contentDate(value) || fallback;
+  return date ? new Date(date) : undefined;
 }
 
 async function getBlogPostEntries(): Promise<SitemapEntry[]> {
@@ -36,7 +38,7 @@ async function getBlogPostEntries(): Promise<SitemapEntry[]> {
       .filter((post) => post.slug)
       .map((post) => ({
         url: createUrl(`/blog/${encodeURIComponent(post.slug)}`),
-        lastModified: toLastModified(post.updated_at || post.published_at),
+        lastModified: toLastModified(post.updated_at, postDate(post)),
         changeFrequency: "weekly",
         priority: 0.8,
       }));
@@ -74,7 +76,6 @@ async function getProjectEntries(): Promise<SitemapEntry[]> {
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const now = new Date();
   const response = await getPublicSettings().catch(() => null);
   const settings = response?.success ? response.data : undefined;
   const [blogPosts, projects] = await Promise.all([
@@ -85,39 +86,28 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const entries: SitemapEntry[] = [
     {
       url: createUrl(),
-      lastModified: now,
       changeFrequency: "weekly",
       priority: 1,
     },
     {
       url: createUrl("/blog"),
-      lastModified: now,
       changeFrequency: "daily",
       priority: 0.9,
     },
     {
       url: createUrl("/projects"),
-      lastModified: now,
       changeFrequency: "weekly",
       priority: 0.9,
     },
     {
       url: createUrl("/about"),
-      lastModified: now,
       changeFrequency: "monthly",
       priority: 0.7,
     },
     {
       url: createUrl("/contact"),
-      lastModified: now,
       changeFrequency: "monthly",
       priority: 0.6,
-    },
-    {
-      url: createUrl("/settings"),
-      lastModified: now,
-      changeFrequency: "monthly",
-      priority: 0.5,
     },
     ...blogPosts,
     ...projects,

@@ -11,6 +11,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: '사이트 설정',
     description: '포트폴리오에 적용된 공개 사이트 설정을 확인합니다.',
     url: '/settings',
+    noIndex: true,
   }, await getPublicSite());
 }
 /**

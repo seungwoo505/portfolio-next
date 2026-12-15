@@ -5,7 +5,7 @@ import BlogPostClient from "./BlogPostClient";
 import { getReadingTimeMinutes } from "@/lib/blog-reading-time";
 import { contentImage, generateMetadata as createMetadata, pageAuthor, pageKeywords } from "@/lib/seo";
 import { getPublicSite, type PublicSite } from "@/lib/public-site-data";
-import { contentText } from "@/lib/content-summary";
+import { contentDate, contentText, postDate } from "@/lib/content-summary";
 import { serverFetch, ServerFetchError } from "@/lib/server-fetch";
 import { renderServerRichText } from "@/lib/server-rich-text";
 import { publicText, settingEnabled, siteLabel } from "@/lib/public-settings";
@@ -78,8 +78,8 @@ function createBlogPostStructuredData(post: BlogPost, slug: string, site: Public
     url,
     image: image ? { "@type": "ImageObject", url: image } : undefined,
     keywords: keywords.length ? keywords : undefined,
-    datePublished: post.published_at || post.created_at,
-    dateModified: post.updated_at,
+    datePublished: postDate(post),
+    dateModified: contentDate(post.updated_at),
     mainEntityOfPage: { "@type": "WebPage", "@id": url },
     wordCount: text ? text.split(/\s+/).length : undefined,
     timeRequired: readingTime ? `PT${readingTime}M` : undefined,
@@ -116,8 +116,8 @@ export async function generateMetadata({
     image: contentImage(post.featured_image),
     url: getBlogPostUrl(slug),
     type: "article",
-    publishedTime: post.published_at || post.created_at,
-    modifiedTime: post.updated_at,
+    publishedTime: postDate(post),
+    modifiedTime: contentDate(post.updated_at),
     tags,
   }, site);
 }

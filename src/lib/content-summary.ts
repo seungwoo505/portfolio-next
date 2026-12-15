@@ -8,10 +8,26 @@ export function isProficiency(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 100;
 }
 
-export function contentDate(value?: string | null) {
-  if (!value || !Number.isFinite(Date.parse(value))) return;
-  if (/^\d{4}-\d{2}-\d{2}$/.test(value) && !new Date(value).toISOString().startsWith(value)) return;
-  return value;
+export function contentDate(value?: string | null, defaultOffset: 'Z' | '+09:00' = 'Z') {
+  if (!value) return;
+  const parts = /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)(Z|[+-]\d{2}:\d{2})?)?$/.exec(value);
+  if (!parts) return;
+  const [, day, time, offset] = parts;
+  const date = new Date(day);
+  if (!Number.isFinite(date.getTime()) || !date.toISOString().startsWith(day)) return;
+  if (!time) return day;
+  const iso = `${day}T${time}${offset || defaultOffset}`;
+  if (Number.isFinite(Date.parse(iso))) return iso;
+}
+
+export function postDate(post: { published_at?: string | null; created_at?: string | null }) {
+  // 이전 API의 발행 DATETIME은 한국 시각이고 생성 TIMESTAMP는 UTC다.
+  return contentDate(post.published_at, '+09:00') || contentDate(post.created_at);
+}
+
+export function contentTimestamp(value?: string | null) {
+  const date = contentDate(value);
+  return date ? Date.parse(date) : 0;
 }
 
 const INITIALS = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';

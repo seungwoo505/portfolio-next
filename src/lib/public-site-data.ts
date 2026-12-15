@@ -34,7 +34,6 @@ const PROFILE_FIELDS = {
   phone: 'phone',
   avatar_url: 'avatar_url',
   resume_url: 'resume_url',
-  github_url: 'github_url',
   linkedin_url: 'linkedin_url',
   twitter_url: 'twitter_url',
   instagram_url: 'instagram_url',
@@ -45,10 +44,17 @@ export function mergePublicProfile(profile?: AboutPersonalInfo | null, settings:
   if (merged.name != null) merged.name = publicText(merged.name);
   for (const field of Object.keys(PROFILE_FIELDS) as (keyof typeof PROFILE_FIELDS)[]) {
     const alias = PROFILE_FIELDS[field];
-    const value = publicText(settings[`personal_${alias}`]) || publicText(settings[`intro_${alias}`]);
-    if (value || merged[field] != null) merged[field] = value || publicText(merged[field]);
+    // 저장된 빈 값은 관리자가 지운 값이다. 이전 설정은 필드가 없을 때만 읽는다.
+    if (Object.hasOwn(merged, field)) {
+      merged[field] = publicText(merged[field]);
+      continue;
+    }
+    if (field === 'full_name' && merged.name) continue;
+    const legacy = field === 'bio' ? '' : publicText(settings[`personal_${alias}`]);
+    const fallback = legacy || publicText(settings[`intro_${alias}`]);
+    if (fallback) merged[field] = fallback;
   }
-  merged.email ||= publicText(settings.contact_email);
+  merged.email = publicText(settings.contact_email) || merged.email;
   merged.github_url = profileGithub(settings, profile?.github_url);
   merged.linkedin_url ||= publicText(settings.social_linkedin) || publicText(settings.linkedin_url);
   merged.twitter_url ||= publicText(settings.social_twitter) || publicText(settings.twitter_url);

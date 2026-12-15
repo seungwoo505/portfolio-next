@@ -201,7 +201,7 @@ export async function serverFetch<T>(
   }
 ): Promise<ApiResponse<T>> {
   const baseUrls = getServerFetchBaseUrls(path, options?.init);
-  const needsFreshPublicData = /^\/?public\/(?:posts|projects|settings|contributions)(?:[/?]|$)/.test(path);
+  const needsFreshPublicData = /^\/?public\/(?:posts|projects|settings|profile|contributions|skills|experiences|interests|tags)(?:[/?]|$)/.test(path);
   const revalidate = needsFreshPublicData
     ? 0
     : options?.revalidateSeconds ?? DEFAULT_REVALIDATE_SECONDS;

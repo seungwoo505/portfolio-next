@@ -42,8 +42,7 @@ export default function ClientHome({
       if (section === 'profile') {
         const response = await personalApi.getPersonalInfo();
         if (!response.success) throw new Error();
-        const overrides = Object.fromEntries(Object.entries(initialPersonalInfo ?? {}).filter(([, value]) => publicText(value)));
-        if (active()) setPersonalInfo(toHomePersonalInfo({ ...response.data, ...overrides }));
+        if (active()) setPersonalInfo(toHomePersonalInfo({ ...initialPersonalInfo, ...response.data }));
       } else if (section === 'projects') {
         const response = await projectApi.getProjects(FEATURED);
         if (!response.success || !Array.isArray(response.data)) throw new Error();

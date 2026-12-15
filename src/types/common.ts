@@ -60,6 +60,7 @@ export interface SiteSettings {
   enable_blog?: boolean;
   enable_projects?: boolean;
   enable_search?: boolean;
+  personal_bio?: string;
   personal_github_url?: string;
   intro_github_url?: string;
   social_github?: string;

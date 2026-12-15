@@ -2,7 +2,7 @@
 import Link from "next/link";
 import toast from "react-hot-toast";
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import { contentDate, contentText, isViewCount, textMatcher, type PostSummary } from "@/lib/content-summary";
+import { contentText, contentTimestamp, isViewCount, postDate, textMatcher, type PostSummary } from "@/lib/content-summary";
 import { listSize, searchEnabled } from "@/lib/public-settings";
 import { blogApi } from "@/lib/api";
 import { getReadingTimeMinutes } from "@/lib/blog-reading-time";
@@ -91,12 +91,10 @@ export default function BlogListClient({ initialList, initialQuery, initialTags,
         case 'view_count':
           return (b.view_count || 0) - (a.view_count || 0);
         case 'created_at':
-          return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+          return contentTimestamp(b.created_at) - contentTimestamp(a.created_at);
         case 'published_at':
         default:
-          const aDate = a.published_at ? new Date(a.published_at).getTime() : new Date(a.created_at).getTime();
-          const bDate = b.published_at ? new Date(b.published_at).getTime() : new Date(b.created_at).getTime();
-          return bDate - aDate;
+          return contentTimestamp(postDate(b)) - contentTimestamp(postDate(a));
       }
     });
 
@@ -248,7 +246,7 @@ export default function BlogListClient({ initialList, initialQuery, initialTags,
           {loading ? <div className="divide-y divide-zinc-200 dark:divide-zinc-800"><span className="sr-only">포스트를 불러오는 중입니다.</span>{[0, 1, 2].map(index => <div key={index} className="space-y-4 py-9 motion-safe:animate-pulse"><div className="h-3 w-24 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-6 w-2/3 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-4 w-4/5 rounded bg-zinc-100 dark:bg-zinc-800" /></div>)}</div> : error ? <div className="surface-card p-8 sm:p-12" role="alert"><h3 className="text-xl font-semibold">글을 불러오지 못했습니다.</h3><p className="muted-text mt-3">{error} 잠시 후 다시 시도해 주세요.</p><a href={getPageHref(requestedPage).split('#')[0]} className="action-secondary mt-6">다시 시도</a></div> : paginatedPosts.length > 0 ? (
             <AnimatedList items={paginatedPosts.map(post => post.id)} className="divide-y divide-zinc-200 dark:divide-zinc-800">
               {paginatedPosts.map(post => {
-                const date = contentDate(post.published_at) || contentDate(post.created_at);
+                const date = postDate(post);
                 const readingTime = getReadingTimeMinutes(post);
                 const stats = [
                   readingTime && `${readingTime}분 읽기`,

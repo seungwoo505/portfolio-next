@@ -10,7 +10,15 @@ TypeScript 7.0.2 native `tsc`가 `typecheck`와 빌드 선행 검사를 실행�
 
 실제 린트 실행기는 `eslint10` alias의 ESLint 10.14.0입니다. Next의 기존 플러그인이 요구하는 `eslint` 9 API/peer와 공식 `@eslint/compat`를 함께 두며 기존 규칙을 유지합니다. ESLint 9 자체는 지원이 종료된 호환 의존성으로, 주 실행기 버전과 구분합니다. `npm run lint`가 명시된 10 실행기를 사용하므로 직접 `npx eslint`를 실행하는 것과 다릅니다.
 
-Dev/Live 서버에 접속하지 않는 검증에는 `npm run isolated:build`, `npm run isolated:preview -- --start`, `npm run isolated:smoke`를 사용합니다. 격리 빌드도 TypeScript 7 검사를 먼저 실행하며, 합성 API와 외부 통신 차단을 유지합니다. 패키지 설치는 공식 레지스트리 접근이 필요합니다.
+### 격리 환경에서 브라우저 검사하기
+
+프로젝트 의존성을 설치한 뒤 처음 한 번 `node node_modules/playwright/cli.js install chromium --only-shell`을 실행합니다. Linux CI에서는 `install` 다음에 `--with-deps`를 추가합니다. 패키지와 브라우저 설치에는 외부 네트워크가 필요합니다.
+
+1. `npm run isolated:build`로 타입 검사와 로컬 모의 API를 사용하는 프로덕션 빌드를 실행합니다.
+2. `npm run isolated:check`로 빌드된 앱과 모의 API를 실행하고 Chromium으로 검사합니다. 검사가 끝나면 두 서버가 종료됩니다.
+3. `.verification/isolated-smoke/report.json`과 같은 디렉터리의 화면 캡처에서 결과를 확인합니다.
+
+화면을 직접 확인할 때는 `npm run isolated:preview -- --start`로 서버를 유지하고 다른 터미널에서 `npm run isolated:smoke`를 실행할 수 있습니다. 검사는 외부 통신을 차단하며 관리자 입력은 모의 API 메모리에서만 처리합니다.
 
 ## 📋 목차
 

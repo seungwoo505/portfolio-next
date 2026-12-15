@@ -84,7 +84,7 @@ test('블로그 글 실패는 태그가 대기 중이어도 즉시 오류를 표
   env.tags.resolve({ success: true, data: [tag] }); await env.harness.flush();
 });
 
-test('푸터는 설정과 프로필을 동시에 요청하고 설정 우선 병합을 서버 HTML에 표시한다', async () => {
+test('푸터는 설정과 프로필을 동시에 요청하고 문의 주소가 없으면 프로필 이메일을 표시한다', async () => {
   const settings = deferred(), profile = deferred(), calls = [];
   const data = require('../src/lib/public-site-data.ts');
   const Footer = loadWithMocks(source('components/Footer.tsx'), {
@@ -100,7 +100,7 @@ test('푸터는 설정과 프로필을 동시에 요청하고 설정 우선 병�
   profile.resolve({ success: true, data: { bio: '프로필 소개', email: 'profile@example.invalid', github_url: 'https://example.invalid/profile' } });
   settings.resolve({ success: true, data: { personal_bio: '설정 소개', personal_email: 'settings@example.invalid', personal_github_url: '' } });
   const html = renderToStaticMarkup(await rendered);
-  assert.match(html, /href="mailto:settings@example\.invalid"/);
+  assert.match(html, /href="mailto:profile@example\.invalid"/);
   assert.match(html, /설정 소개/);
   assert.match(html, /example\.invalid\/profile/);
 });

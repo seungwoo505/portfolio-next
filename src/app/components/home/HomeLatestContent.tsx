@@ -3,7 +3,7 @@ import { ArrowRight, ArrowUpRight } from "lucide-react";
 import ProjectCoverImage from "@/components/ProjectCoverImage";
 import ProjectPoster from "@/components/site/ProjectPoster";
 import { technologyNames } from "@/utils/project-state";
-import { contentDate, isViewCount } from "@/lib/content-summary";
+import { postDate, isViewCount } from "@/lib/content-summary";
 import { Container } from "@/components/site/Container";
 import type { HomePost, HomeProject } from "./homeTypes";
 import { SkeletonCard } from "./HomeStateViews";
@@ -18,16 +18,18 @@ export function HomeFeaturedProjects({ loading, projects }: { loading: boolean; 
     {loading ? <SkeletonCard /> : <div className="work-list">
       {projects.map((project, index) => {
         const technologies = technologyNames(project.skills?.length ? project.skills : project.tags).slice(0, 4);
-        const summary = project.excerpt || project.description;
+        const summary = project.excerpt?.trim() || project.description?.trim();
         return <article key={project.id} className="project-card" data-project-card={project.slug} data-reveal>
           <Link data-project-link={project.slug} href={`/projects/${encodeURIComponent(project.slug)}`}
-            prefetch={false} className="work-link" title={summary || undefined}>
+            prefetch={false} className="work-link">
             <span className="work-index" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
             <div className="work-name">
               {project.image_url && <ProjectCoverImage transitionKey={project.slug} src={project.image_url} alt=""
                 className="project-cover work-thumbnail" sizes="64px" fallback={<ProjectPoster slug={project.slug} />} />}
-              <h3>{project.title}</h3>
-              {summary && <span className="sr-only">{summary}</span>}
+              <div className="work-copy">
+                <h3>{project.title}</h3>
+                {summary && <p className="work-summary">{summary}</p>}
+              </div>
             </div>
             {(technologies.length > 0 || isViewCount(project.view_count)) && <div className="work-tech">
               {technologies.map(tech => <span key={tech}>{tech}</span>)}
@@ -51,7 +53,7 @@ export function HomeLatestArticles({ loading, posts }: { loading: boolean; posts
         <Link href="/blog" prefetch={false} className="text-link mt-2 min-h-11">모든 글 보기<ArrowRight size={15} aria-hidden="true" /></Link>
       </div>
       <div>{loading ? <SkeletonCard /> : posts.map(post => {
-        const date = contentDate(post.published_at) || contentDate(post.created_at);
+        const date = postDate(post);
         return <article data-reveal key={post.id} className="border-b border-zinc-200 py-7 first:pt-0 last:border-0 dark:border-zinc-800">
           {(date || isViewCount(post.view_count)) && <div className="flex flex-wrap items-center justify-between gap-3">
             {date && <time className="font-mono text-xs muted-text" dateTime={date}>{new Date(date).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' })}</time>}

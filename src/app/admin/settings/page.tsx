@@ -24,7 +24,12 @@ type SettingsTab = typeof settingsTabs[number]['id'];
 const help: Record<string, string> = {
   site_title: '메뉴, 푸터와 공개 페이지 제목에 사용합니다. 이름을 등록하지 않은 경우 홈에도 표시합니다.',
   site_logo: '정사각형 이미지를 권장합니다. 비우면 기본 로고를 사용합니다.',
-  personal_bio: '홈과 소개 페이지, 푸터에 표시합니다. 비우면 개인정보의 한 줄 소개를 사용합니다.',
+  personal_bio: '푸터에만 표시합니다. 비우면 개인정보의 한 줄 소개를 사용합니다.',
+  contact_email: '소개, 푸터와 연락처에 표시하는 대표 주소입니다. 비우면 소개와 푸터에 개인정보의 이메일을 표시합니다.',
+  og_title: '비우면 홈의 검색 제목을 사용합니다.',
+  og_description: '비우면 홈의 검색 설명을 사용합니다.',
+  twitter_title: '비우면 홈의 검색 제목을 사용합니다.',
+  twitter_description: '비우면 홈의 검색 설명을 사용합니다.',
   seo_title: '홈에 적용합니다. 비우면 사이트 제목을 사용합니다.',
   seo_description: '홈에 적용합니다. 비우면 사이트 설명을 사용합니다.',
   meta_keywords: '키워드는 쉼표로 구분합니다.',

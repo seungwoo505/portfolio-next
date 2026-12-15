@@ -4,7 +4,7 @@ import Image from "next/image";
 import { shouldBypassImageOptimization } from "@/lib/image-policy";
 import { useState, useEffect, useRef } from "react";
 import ArticleContents from "@/components/site/ArticleContents";
-import { contentDate, isViewCount } from "@/lib/content-summary";
+import { isViewCount, postDate } from "@/lib/content-summary";
 import { blogApi } from "@/lib/api";
 import { getReadingTimeMinutes } from "@/lib/blog-reading-time";
 import { BlogPost as BlogPostType } from "@/types";
@@ -112,7 +112,7 @@ function BlogPostContent({ slug, showRelated = true, initialPost, initialContent
     return <div className="site-container site-section"><div className="surface-card mx-auto max-w-[720px] p-8 sm:p-12"><p className="section-label">개발 기록</p><h1 className="mt-4 text-3xl font-semibold tracking-tight">포스트를 찾을 수 없습니다.</h1><p className="muted-text mt-4">주소를 확인하거나 블로그 목록에서 다시 찾아보세요.</p><Link href="/blog" prefetch={false} className="action-secondary mt-8">모든 포스트 보기</Link></div></div>;
   }
 
-  const publishedAt = contentDate(post.published_at) || contentDate(post.created_at);
+  const publishedAt = postDate(post);
   const formattedDate = publishedAt
     ? new Date(publishedAt).toLocaleDateString('ko-KR', {
         year: 'numeric',

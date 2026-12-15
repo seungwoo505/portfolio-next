@@ -92,18 +92,23 @@ test('일부 정보만 있으면 해당 값만 표시하고 숙련도 0과 미�
   assert.equal(about.querySelector('a[target="_blank"]').getAttribute('href'), 'https://github.com/sample-user');
 });
 
-test('공개 설정과 실제 프로필에서만 이름, 한 줄 소개, 업무와 사이트명을 가져온다', async () => {
+test('홈과 소개는 저장한 프로필을 표시하고 푸터 문구와 공개 문의 주소는 따로 적용한다', async () => {
   const options = {
-    settings: { site_title: '바람의 노트', personal_bio: '공개 소개', social_github: 'https://github.com/real-sample' },
-    profile: { full_name: '송하늘', title: '데이터 분석가', bio: '기존 소개', github_url: '  ' },
+    settings: {
+      site_title: '바람의 노트', personal_bio: '푸터 전용 소개', personal_title: '이전 직무', intro_title: '예전 직무',
+      contact_email: 'contact@example.invalid', personal_email: 'old@example.invalid', social_github: 'https://github.com/real-sample',
+    },
+    profile: { full_name: '송하늘', title: '풀스택 개발자', bio: '저장한 소개', email: 'personal@example.invalid', github_url: '  ' },
   };
   const { home, about, footer, header } = await pages(options);
   for (const view of [home, about]) {
     assert.match(view.querySelector('h1').textContent, /송하늘/);
-    assert.match(view.body.textContent, /데이터 분석가/);
-    assert.doesNotMatch(view.body.textContent, /기존 소개/);
+    assert.match(view.body.textContent, /풀스택 개발자/);
+    assert.match(view.body.textContent, /저장한 소개/);
+    assert.doesNotMatch(view.body.textContent, /푸터 전용 소개|이전 직무|예전 직무/);
   }
-  for (const view of [home, about, footer]) assert.match(view.body.textContent, /공개 소개/);
+  assert.match(footer.body.textContent, /푸터 전용 소개/);
+  for (const view of [about, footer]) assert.equal(view.querySelector('a[href^="mailto:"]').href, 'mailto:contact@example.invalid');
   for (const view of [header, footer]) assert.match(view.body.textContent, /바람의 노트/);
   for (const view of [about, footer]) assert.ok(view.querySelector('a[href="https://github.com/real-sample"]'));
 });
@@ -142,8 +147,8 @@ for (const file of ['page', 'about/layout', 'blog/layout', 'projects/layout', 'c
     const current = await metadataOf(route, sources({ settings, profile: { full_name: '원본' } }));
     assert.match(current.title, /모음집/);
     assert.equal(current.openGraph.siteName, '모음집');
-    assert.equal(current.authors[0].name, '서현');
-    assert.equal(current.creator, '서현');
+    assert.equal(current.authors[0].name, '원본');
+    assert.equal(current.creator, '원본');
     assert.equal(current.verification.google, 'site-check');
     assert.equal(current.twitter.creator, '@archive');
     assert.equal(current.icons.icon, '/내아이콘.svg');
@@ -153,6 +158,30 @@ for (const file of ['page', 'about/layout', 'blog/layout', 'projects/layout', 'c
     assert.doesNotMatch(JSON.stringify(current), fakePersonalData);
   });
 }
+
+test('공유 시각과 검색용 구조화 데이터도 화면과 같은 발행·수정 시각을 명시한다', async () => {
+  const detail = { slug: 'sample', title: '발행 기록', published_at: '2026-11-14 15:50:16', updated_at: '2026-11-15 00:00:00' };
+  const route = loadWithMocks(urlOf('(site)/blog/[slug]/page'), {
+    ...sources({ detail }), './BlogPostClient': () => null,
+  });
+  const params = { params: Promise.resolve({ slug: detail.slug }) };
+  const meta = await route.generateMetadata(params);
+  const tree = await route.default(params);
+  const json = JSON.parse(nodes(tree, n => n.type === 'script')[0].props.dangerouslySetInnerHTML.__html);
+  assert.equal(json.datePublished, '2026-11-14T15:50:16+09:00');
+  assert.equal(json.dateModified, '2026-11-15T00:00:00Z');
+  assert.equal(meta.openGraph.publishedTime, json.datePublished);
+  assert.equal(meta.openGraph.modifiedTime, json.dateModified);
+});
+
+test('문의 화면의 기본 안내도 검색 설명에 포함하고 공개 설정은 검색에서 제외한다', async () => {
+  const contact = await metadataOf('(site)/contact/layout', sources({ settings: { contact_description: '  ' } }));
+  assert.equal(contact.description, '궁금한 점이나 협업하고 싶은 일이 있다면 메시지를 남겨주세요.');
+  const settings = await metadataOf('(site)/settings/page', sources({ settings: { robots_index: true } }));
+  assert.equal(settings.robots.index, false);
+  assert.equal(settings.robots.googleBot.index, false);
+  assert.equal(contact.robots.index, true);
+});
 
 for (const section of ['blog', 'projects']) {
   test(section + ' 상세 검색 정보에 근거 없는 직업, 무료 가격, 운영체제나 저자 정보를 만들지 않는다', async () => {

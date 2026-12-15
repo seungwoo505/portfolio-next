@@ -123,7 +123,10 @@ function ProjectDetailContent({ slug, showRelated = true, initialProject, initia
     : project.status === 'on_hold' ? '진행 보류'
     : project.status === 'completed' ? '완료된 프로젝트' : undefined;
   const dateFormat = new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long', timeZone: 'Asia/Seoul' });
-  const month = (date?: string) => date && contentDate(date) ? dateFormat.format(new Date(date)) : '';
+  const month = (value?: string) => {
+    const date = contentDate(value);
+    return date ? dateFormat.format(new Date(date)) : '';
+  };
   const startDate = month(project.start_date);
   const endDate = !isOngoing && month(project.end_date);
   const showDetails = Boolean(status || startDate || endDate || isViewCount(project.view_count));

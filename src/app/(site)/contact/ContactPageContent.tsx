@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import Link from 'next/link';
-import { publicText, settingEnabled } from '@/lib/public-settings';
+import { contactDescription, publicText, settingEnabled } from '@/lib/public-settings';
 import { api, contactApi } from "@/lib/api";
 import { ApiRequestError, getApiResponseMessage } from "@/lib/api-client";
 import { ContactMessage, SiteSettings } from "@/types";
@@ -300,7 +300,7 @@ export default function ContactPageContent({ initialSettings }: { initialSetting
         <header className="max-w-2xl">
           <p className="section-label">연락처</p>
           <h1 className="page-heading mt-5">함께 만들고 싶은 일이 있나요?</h1>
-          <p className="page-intro mt-6">{publicText(settings.contact_description) || '궁금한 점이나 협업하고 싶은 일이 있다면 메시지를 남겨주세요.'}</p>
+          <p className="page-intro mt-6">{contactDescription(settings)}</p>
         </header>
         <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-14">
           {contactStatus !== 'enabled' ? (
