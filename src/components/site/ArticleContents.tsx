@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type RefObject } from "react";
 import { prepareArticleContents, type ArticleContentsItem } from "@/lib/article-contents";
+import { watchArticleOverflow } from "@/lib/article-overflow";
 import "./article-contents.css";
 
 interface ArticleContentsProps {
@@ -27,13 +28,17 @@ export default function ArticleContents({ contentRef, contentKey }: ArticleConte
       return;
     }
     const prepared = prepareArticleContents(content);
+    const stopWatching = watchArticleOverflow(content);
     setContents({
       contentKey,
       items: prepared.items,
       expanded: prepared.items.length > 0 && typeof window !== 'undefined'
         && window.matchMedia('(min-width: 768px)').matches,
     });
-    return prepared.cleanup;
+    return () => {
+      stopWatching();
+      prepared.cleanup();
+    };
   }, [contentRef, contentKey]);
 
   useEffect(() => {

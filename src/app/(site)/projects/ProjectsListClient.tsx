@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import toast from "react-hot-toast";
+import ContentTitle from "@/components/site/ContentTitle";
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { isProjectFlagEnabled, projectLinks, projectTechnologyNames } from '@/utils/project-state';
 import { contentDate, contentTimestamp, isViewCount, projectSummary, textMatcher } from "@/lib/content-summary";
@@ -15,10 +15,11 @@ import ResponsiveListFilters, { EmptyList, ListResultsStatus } from '@/component
 import Pagination from "@/components/Pagination";
 import { scrollToPageStart } from '@/lib/page-scroll';
 import { completePublicList, listPageHref, needsCompleteList, type ListQuery, type ListSeed } from '@/lib/public-content-list';
-import { listenForListHistory, pushListPage, replaceListQuery } from '@/lib/public-list-history';
+import { listDetailLink, listenForListHistory, pushListPage, replaceListQuery, restoredListQuery, restoreDetailFocus } from '@/lib/public-list-history';
 import { PROJECT_DEFAULT_SORT, PROJECT_SORT_LABELS } from './list-sort';
 
 const RESULTS_ID = 'project-list-results';
+const SEARCH_HINT = '제목·설명 검색 (초성 가능)';
 
 interface ProjectsListProps {
   initialList?: ListSeed<Project> | null;
@@ -36,14 +37,15 @@ export default function ProjectsListClient({ initialList, initialQuery, initialT
   const [settings, setSettings] = useState<SiteSettings>(initialSettings ?? {});
   const hasSearch = searchEnabled(settings);
   const pageSize = listSize(settings.projects_per_page);
-  const [searchInput, setSearchQuery] = useState(initialQuery?.search ?? '');
+  const [startQuery] = useState(() => restoredListQuery('/projects', PROJECT_SORT_LABELS, PROJECT_DEFAULT_SORT) ?? initialQuery);
+  const [searchInput, setSearchQuery] = useState(startQuery?.search ?? '');
   const searchQuery = hasSearch ? searchInput : '';
-  const [selectedTechs, setSelectedTechs] = useState<string[]>(initialQuery?.filters ?? []);
+  const [selectedTechs, setSelectedTechs] = useState<string[]>(startQuery?.filters ?? []);
   const [availableTechs, setAvailableTechs] = useState<string[]>(initialTechs ?? []);
-  const [sortOrder, setSortOrder] = useState((initialQuery?.sort ?? PROJECT_DEFAULT_SORT) as keyof typeof PROJECT_SORT_LABELS);
+  const [sortOrder, setSortOrder] = useState((startQuery?.sort ?? PROJECT_DEFAULT_SORT) as keyof typeof PROJECT_SORT_LABELS);
   const sortLabel = PROJECT_SORT_LABELS[sortOrder];
   const githubUrl = initialGithubUrl || profileGithub(settings);
-  const [requestedPage, setCurrentPage] = useState(initialQuery?.page ?? 1);
+  const [requestedPage, setCurrentPage] = useState(startQuery?.page ?? 1);
   const resultsHeading = useRef<HTMLHeadingElement>(null);
   const movedPage = useRef(false);
 
@@ -106,19 +108,18 @@ export default function ProjectsListClient({ initialList, initialQuery, initialT
 
   const activeHref = getPageHref(loading || error ? requestedPage : currentPage);
   useEffect(() => replaceListQuery(activeHref), [activeHref]);
+  useEffect(() => {
+    if (!loading && !error) return restoreDetailFocus();
+  }, [loading, error]);
 
   const handleSearch = useCallback((query: string) => {
     setSearchQuery(query);
     setCurrentPage(1);
   }, []);
   const handleTechFilter = useCallback((tech: string) => {
-    const label = tech;
-    toast(`${label} 필터를 ${selectedTechs.includes(tech) ? '해제' : '선택'}했습니다.`, {
-      duration: 1500, ariaProps: { role: 'status', 'aria-live': 'off' },
-    });
     setSelectedTechs(prev => prev.includes(tech) ? prev.filter(t => t !== tech) : [...prev, tech]);
     setCurrentPage(1);
-  }, [selectedTechs]);
+  }, []);
   useEffect(() => {
     if (initialTechs) return;
     const fetchTags = async () => {
@@ -208,9 +209,9 @@ export default function ProjectsListClient({ initialList, initialQuery, initialT
     setCurrentPage(restored.page);
   }), []);
 
-  const handlePageChange = (page: number) => {
+  const handlePageChange = (page: number, label: string) => {
     if (page === currentPage) return;
-    pushListPage(getPageHref(currentPage), getPageHref(page));
+    pushListPage(getPageHref(currentPage), getPageHref(page), label);
     movedPage.current = true;
     setCurrentPage(page);
   };
@@ -227,7 +228,7 @@ export default function ProjectsListClient({ initialList, initialQuery, initialT
           <button type="submit" hidden />
           {selectedTechs.map(tech => <input key={tech} type="hidden" name="filter" value={tech} />)}
           <ResponsiveListFilters id="project-list-filters" hasSearch={hasSearch} selectedCount={selectedTechs.length} sortLabel={sortLabel}>
-            <div>
+            <div className="field-with-hint">
             {hasSearch && (
               <label className="block w-full">
                 <span className="sr-only">프로젝트 검색</span>
@@ -235,9 +236,10 @@ export default function ProjectsListClient({ initialList, initialQuery, initialT
                   <circle cx="10.5" cy="10.5" r="7.5" /><path d="m16 16 5 5" />
                 </svg>
                 <input type="search" name="q" value={searchQuery} onChange={e => handleSearch(e.target.value)}
-                  placeholder="제목·설명 검색 (초성 가능)" className="field-input w-full" />
+                  placeholder={SEARCH_HINT} className="field-input w-full" />
               </label>
             )}
+            {hasSearch && <span className="field-hint" aria-hidden="true">{SEARCH_HINT}</span>}
             </div>
             <label className="block md:w-40">
               <span className="sr-only">정렬</span>
@@ -276,9 +278,9 @@ export default function ProjectsListClient({ initialList, initialQuery, initialT
                 const href = `/projects/${encodeURIComponent(project.slug)}`;
                 return (
                   <article data-reveal data-layout-id={project.id} data-project-card={project.slug} key={project.id} className="project-card surface-card group flex min-w-0 flex-col overflow-hidden">
-                    <Link data-project-link={project.slug} href={href} prefetch={false} aria-label={`${project.title} 상세 보기`} className="block overflow-hidden border-b border-zinc-200 dark:border-zinc-800">
+                    <Link data-project-link={project.slug} {...listDetailLink(href, 'cover')} aria-label={`${project.title} 상세 보기`} className="block overflow-hidden border-b border-zinc-200 dark:border-zinc-800">
                       <ProjectCoverImage transitionKey={project.slug} src={project.featured_image?.trim() || project.image_url?.trim()} alt=""
-                        className="project-cover aspect-[16/10] w-full" imageClassName="object-cover"
+                        className="project-cover aspect-[16/10] w-full" fitPortrait
                         sizes="(min-width: 1440px) 600px, (min-width: 1024px) calc(43vw - 1rem), (min-width: 768px) calc(45vw - 1rem), 88vw"
                         priority={index === 0} fallback={<ProjectPoster slug={project.slug} />} />
                     </Link>
@@ -287,11 +289,15 @@ export default function ProjectsListClient({ initialList, initialQuery, initialT
                         {date && <time dateTime={date}>{new Date(date).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' })}</time>}
                         {featured && <span className="font-medium text-teal-700 dark:text-teal-400">대표 프로젝트</span>}
                       </div>}
-                      <h3 className="text-xl font-semibold tracking-tight sm:text-2xl"><Link data-project-link={project.slug} href={href} prefetch={false} className="transition-colors hover:text-teal-700 dark:hover:text-teal-400">{project.title}</Link></h3>
+                      <h3 className="text-balance text-xl font-semibold tracking-tight sm:text-2xl">
+                        <Link data-project-link={project.slug} {...listDetailLink(href, 'title')} className="transition-colors hover:text-teal-700 dark:hover:text-teal-400">
+                          <ContentTitle>{project.title}</ContentTitle>
+                        </Link>
+                      </h3>
                       <p className="muted-text mt-3 line-clamp-3 text-sm leading-7">{project.excerpt || project.description || project.content_text?.slice(0, 160)}</p>
                       {techList.length > 0 && <div className="mt-5 flex flex-wrap gap-2">{techList.map((tech, techIndex) => <span key={`${tech}-${techIndex}`} className="tag">{tech}</span>)}</div>}
                       <div className="flex-1 min-h-5" /><div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 pt-2 text-sm dark:border-zinc-800">
-                        <Link data-project-link={project.slug} href={href} prefetch={false} aria-label={`프로젝트 살펴보기: ${project.title}`} className="inline-flex min-h-11 items-center gap-1 font-semibold text-teal-700 hover:underline dark:text-teal-400">프로젝트 살펴보기 <span aria-hidden="true">→</span></Link>
+                        <Link data-project-link={project.slug} {...listDetailLink(href, 'action')} aria-label={`프로젝트 살펴보기: ${project.title}`} className="inline-flex min-h-11 items-center gap-1 font-semibold text-teal-700 hover:underline dark:text-teal-400">프로젝트 살펴보기 <span aria-hidden="true">→</span></Link>
                         {isViewCount(project.view_count) && <span className="muted-text text-xs">조회 {project.view_count}</span>}
                       </div>
                       {(projectUrl || githubUrl) && <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm">

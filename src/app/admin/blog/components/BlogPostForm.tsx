@@ -3,13 +3,15 @@
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import toast from "react-hot-toast";
-import { Plus, Save, Search, Tag, X } from "lucide-react";
+import { Plus, Search, Tag, X } from "lucide-react";
 import { useState } from "react";
 import type { Dispatch, FormEvent, SetStateAction } from "react";
 import { authApi } from "@/lib/api";
+import { withoutRepeatedTitle } from "@/lib/article-title";
 import type { AdminBlogPostForm, AdminTagOption } from "@/types";
 import type { BlockEditorValue } from "@/utils/block-content";
 import { ensureApiSuccess, getErrorMessage } from "@/utils/api-response";
+import EditorToolbar from "../../components/EditorToolbar";
 import { handleEditorFormKeyDown } from "../../components/editor-form-keyboard";
 import { preprocessContentForAI } from "./blogPostFormUtils";
 
@@ -59,12 +61,9 @@ export default function BlogPostForm({
     tag.name.toLowerCase().includes(tagSearchQuery.toLowerCase())
   );
   const aiContent = formData.content_text || formData.content;
+  const bodyHtml = formData.content_html ?? "";
+  const repeatsTitle = withoutRepeatedTitle(bodyHtml, formData.title) !== bodyHtml;
   const isAiDisabled = aiContent.trim().length === 0;
-  const saveLabel = isSubmitting
-    ? "저장 중..."
-    : formData.is_published
-      ? "공개로 저장"
-      : "비공개로 저장";
   const toggleBaseClass =
     "relative inline-flex h-9 w-14 shrink-0 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 dark:focus:ring-offset-slate-900";
   const toggleThumbClass =
@@ -104,52 +103,13 @@ export default function BlogPostForm({
       onKeyDownCapture={handleEditorFormKeyDown}
       className="min-h-screen bg-slate-50 dark:bg-slate-900"
     >
-      <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8">
-        <div className="sticky top-16 z-40 mb-6 rounded-lg border border-slate-200 bg-white/95 p-3 shadow-sm backdrop-blur dark:border-slate-700 dark:bg-slate-900/95">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div className="min-w-0">
-              <p className="text-xs font-semibold uppercase text-blue-600 dark:text-blue-300">
-                블로그 작성
-              </p>
-              <h1 className="truncate text-lg font-semibold text-slate-900 dark:text-white">
-                {formData.title.trim() || "새 블로그 포스트"}
-              </h1>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className={`inline-flex min-h-8 items-center rounded-full px-3 text-xs font-medium ${
-                formData.is_published
-                  ? "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200"
-                  : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200"
-              }`}>
-                {formData.is_published ? "공개" : "비공개"}
-              </span>
-              <Link
-                href="/admin/blog"
-                aria-disabled={isSubmitting}
-                tabIndex={isSubmitting ? -1 : undefined}
-                onClick={(event) => {
-                  if (isSubmitting) {
-                    event.preventDefault();
-                  }
-                }}
-                className={`inline-flex min-h-10 items-center rounded-lg border border-slate-300 px-4 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-800 ${
-                  isSubmitting ? "pointer-events-none cursor-not-allowed opacity-50" : ""
-                }`}
-              >
-                취소
-              </Link>
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                aria-keyshortcuts="Meta+Enter Control+Enter"
-                className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-blue-600 px-5 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <Save className="h-4 w-4" />
-                <span>{saveLabel}</span>
-              </button>
-            </div>
-          </div>
-        </div>
+      <div className="mx-auto max-w-[1440px] sm:px-6 sm:py-6 lg:px-8">
+        <EditorToolbar
+          title={formData.title.trim() || "새 블로그 포스트"}
+          listHref="/admin/blog"
+          published={formData.is_published}
+          pending={isSubmitting}
+        />
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
           <div className="space-y-6">
             <div className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-800">
@@ -204,6 +164,9 @@ export default function BlogPostForm({
                   {aiContent.trim().length.toLocaleString("ko-KR")}자
                 </span>
               </div>
+              {repeatsTitle && <p className="mb-3 text-sm leading-6 text-slate-600 dark:text-slate-300">
+                본문 첫 제목이 글 제목과 같습니다. 공개 화면에서는 글 제목만 표시됩니다.
+              </p>}
               <BlogBlockEditor
                 labelId="blog-post-content-label"
                 required
@@ -219,7 +182,7 @@ export default function BlogPostForm({
               />
             </div>
           </div>
-          <div className="space-y-5 xl:sticky xl:top-36 xl:self-start">
+          <div className="space-y-5 xl:sticky xl:top-[calc(var(--admin-header-height)+5.5rem)] xl:self-start">
             <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-800">
               <h3 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">
                 공개 설정

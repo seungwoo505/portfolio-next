@@ -5,6 +5,8 @@ import { shouldBypassImageOptimization } from "@/lib/image-policy";
 import { useState, useEffect, useRef } from "react";
 import BlogComments from './BlogComments';
 import ArticleContents from "@/components/site/ArticleContents";
+import ContentTitle from "@/components/site/ContentTitle";
+import { withoutRepeatedTitle } from "@/lib/article-title";
 import { isViewCount, postDate } from "@/lib/content-summary";
 import { blogApi } from "@/lib/api";
 import { getReadingTimeMinutes } from "@/lib/blog-reading-time";
@@ -27,7 +29,8 @@ function BlogPostContent({ slug, showRelated = true, showComments, initialPost, 
   const [post, setPost] = useState<BlogPostType | null>(initialPost ?? null);
   const [loading, setLoading] = useState(!initialPost);
   const [clientContentHtml, setPostContentHtml] = useState<string | null>(null);
-  const postContentHtml = initialContentHtml ?? clientContentHtml;
+  const rendered = initialContentHtml ?? clientContentHtml;
+  const postContentHtml = post && rendered ? withoutRepeatedTitle(rendered, post.title) : rendered;
   const storedHtml = post?.content_html;
   const markdown = post?.content;
   const contentRef = useRef<HTMLDivElement>(null);
@@ -137,7 +140,7 @@ function BlogPostContent({ slug, showRelated = true, showComments, initialPost, 
       <div className="mx-auto max-w-[720px]">
         <nav aria-label="현재 위치" className="muted-text mb-6 flex min-w-0 items-baseline gap-2 text-sm sm:mb-8"><Link href="/" prefetch={false} className="shrink-0 hover:text-teal-700 dark:hover:text-teal-400">홈</Link><span aria-hidden="true">/</span><Link href="/blog" prefetch={false} className="shrink-0 hover:text-teal-700 dark:hover:text-teal-400">블로그</Link><span aria-hidden="true">/</span><span aria-current="page" className="min-w-0 truncate">{post.title}</span></nav>
         <header className="border-b border-zinc-200 pb-7 sm:pb-9 dark:border-zinc-800">
-          <h1 className="page-heading break-words">{post.title}</h1>
+          <h1 className="page-heading break-words"><ContentTitle>{post.title}</ContentTitle></h1>
           {(post.excerpt || post.meta_description) && <p className="page-intro mt-4">{post.excerpt || post.meta_description}</p>}
           {(publishedAt || readingTime || isViewCount(viewCount)) && <div className="muted-text mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
             {publishedAt && <time dateTime={publishedAt}>{formattedDate}</time>}

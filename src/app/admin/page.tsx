@@ -73,7 +73,7 @@ export default function AdminDashboard() {
   }
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8">
+      <div className="@container max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8">
         {statsError && (
           <div className="mb-6 rounded-lg border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-800">
             <AdminErrorState
@@ -86,12 +86,12 @@ export default function AdminDashboard() {
             />
           </div>
         )}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mb-6 sm:mb-8">
+        <div className="grid grid-cols-1 @min-[30rem]:grid-cols-2 @min-[58rem]:grid-cols-4 gap-4 sm:gap-6 mb-6 sm:mb-8">
           <div className="bg-white dark:bg-slate-800 rounded-lg shadow-sm border border-slate-200 dark:border-slate-700 p-4 sm:p-6">
             <div className="flex items-center justify-between">
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-slate-600 dark:text-slate-400">블로그 포스트</p>
-                <p className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
+                <p className="whitespace-nowrap tabular-nums text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
                   {statsLoading ? '...' : stats?.blog.total || 0}
                 </p>
               </div>
@@ -104,7 +104,7 @@ export default function AdminDashboard() {
             <div className="flex items-center justify-between">
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-slate-600 dark:text-slate-400">프로젝트</p>
-                <p className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
+                <p className="whitespace-nowrap tabular-nums text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
                   {statsLoading ? '...' : stats?.projects.total || 0}
                 </p>
               </div>
@@ -117,7 +117,7 @@ export default function AdminDashboard() {
             <div className="flex items-center justify-between">
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-slate-600 dark:text-slate-400">연락 메시지</p>
-                <p className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
+                <p className="whitespace-nowrap tabular-nums text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
                   {statsLoading ? '...' : stats?.contacts.total || 0}
                 </p>
               </div>
@@ -130,7 +130,7 @@ export default function AdminDashboard() {
             <div className="flex items-center justify-between">
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-slate-600 dark:text-slate-400">관리자 활동</p>
-                <p className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
+                <p className="whitespace-nowrap tabular-nums text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
                   {statsLoading ? '...' : stats?.activities.total || 0}
                 </p>
               </div>
@@ -140,66 +140,29 @@ export default function AdminDashboard() {
             </div>
           </div>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mb-6 sm:mb-8">
-          <Link href="/admin/blog" prefetch={false} className="bg-white dark:bg-slate-800 rounded-lg shadow-sm border border-slate-200 dark:border-slate-700 p-4 sm:p-6 hover:shadow-md transition-shadow">
-            <div className="flex items-center space-x-3 sm:space-x-4">
-              <div className="p-2 sm:p-3 bg-blue-100 dark:bg-blue-900 rounded-lg flex-shrink-0">
-                <FileText className="w-5 h-5 sm:w-6 sm:h-6 text-blue-600 dark:text-blue-400" />
+        <div className="grid grid-cols-1 @min-[30rem]:grid-cols-2 @min-[58rem]:grid-cols-4 gap-4 sm:gap-6 mb-6 sm:mb-8">
+          {[
+            { href: '/admin/blog', title: '블로그 관리', description: '포스트 작성 및 관리', Icon: FileText, color: 'bg-blue-100 text-blue-600 dark:bg-blue-900 dark:text-blue-400' },
+            { href: '/admin/projects', title: '프로젝트 관리', description: '프로젝트 추가 및 수정', Icon: FolderOpen, color: 'bg-green-100 text-green-600 dark:bg-green-900 dark:text-green-400' },
+            { href: '/admin/contacts', title: '연락처 관리', description: '수신된 메시지 확인', Icon: Mail, color: 'bg-yellow-100 text-yellow-600 dark:bg-yellow-900 dark:text-yellow-400' },
+            { href: '/admin/tags', title: '태그 & 기술스택', description: '태그 및 기술스택 관리', Icon: Tag, color: 'bg-orange-100 text-orange-600 dark:bg-orange-900 dark:text-orange-400' },
+            ...(user?.role === 'super_admin' ? [
+              { href: '/admin/users', title: '사용자 관리', description: '관리자 계정 관리', Icon: Shield, color: 'bg-purple-100 text-purple-600 dark:bg-purple-900 dark:text-purple-400' },
+            ] : []),
+          ].map(({ href, title, description, Icon, color }) => (
+            <Link key={href} href={href} prefetch={false}
+              className="flex min-w-0 items-center gap-3 rounded-lg border border-slate-200 bg-white p-4 shadow-sm transition-shadow hover:shadow-md dark:border-slate-700 dark:bg-slate-800">
+              <div className={`shrink-0 rounded-lg p-2.5 ${color}`}>
+                <Icon className="h-5 w-5" aria-hidden="true" />
               </div>
-              <div className="min-w-0 flex-1">
-                <h2 className="text-base sm:text-lg font-semibold text-slate-900 dark:text-white">블로그 관리</h2>
-                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">포스트 작성 및 관리</p>
-              </div>
-            </div>
-          </Link>
-          <Link href="/admin/projects" prefetch={false} className="bg-white dark:bg-slate-800 rounded-lg shadow-sm border border-slate-200 dark:border-slate-700 p-6 hover:shadow-md transition-shadow">
-            <div className="flex items-center space-x-4">
-              <div className="p-3 bg-green-100 dark:bg-green-900 rounded-lg">
-                <FolderOpen className="w-6 h-6 text-green-600 dark:text-green-400" />
-              </div>
-              <div>
-                <h2 className="font-semibold text-slate-900 dark:text-white">프로젝트 관리</h2>
-                <p className="text-sm text-slate-600 dark:text-slate-400">프로젝트 추가 및 수정</p>
-              </div>
-            </div>
-          </Link>
-          <Link href="/admin/contacts" prefetch={false} className="bg-white dark:bg-slate-800 rounded-lg shadow-sm border border-slate-200 dark:border-slate-700 p-6 hover:shadow-md transition-shadow">
-            <div className="flex items-center space-x-4">
-              <div className="p-3 bg-yellow-100 dark:bg-yellow-900 rounded-lg">
-                <Mail className="w-6 h-6 text-yellow-600 dark:text-yellow-400" />
-              </div>
-              <div>
-                <h2 className="font-semibold text-slate-900 dark:text-white">연락처 관리</h2>
-                <p className="text-sm text-slate-600 dark:text-slate-400">수신된 메시지 확인</p>
-              </div>
-            </div>
-          </Link>
-          <Link href="/admin/tags" prefetch={false} className="bg-white dark:bg-slate-800 rounded-lg shadow-sm border border-slate-200 dark:border-slate-700 p-6 hover:shadow-md transition-shadow">
-            <div className="flex items-center space-x-4">
-              <div className="p-3 bg-orange-100 dark:bg-orange-900 rounded-lg">
-                <Tag className="w-6 h-6 text-orange-600 dark:text-orange-400" />
-              </div>
-              <div>
-                <h2 className="font-semibold text-slate-900 dark:text-white">태그 & 기술스택</h2>
-                <p className="text-sm text-slate-600 dark:text-slate-400">태그 및 기술스택 관리</p>
-              </div>
-            </div>
-          </Link>
-          {user?.role === 'super_admin' && (
-            <Link href="/admin/users" prefetch={false} className="bg-white dark:bg-slate-800 rounded-lg shadow-sm border border-slate-200 dark:border-slate-700 p-6 hover:shadow-md transition-shadow">
-              <div className="flex items-center space-x-4">
-                <div className="p-3 bg-purple-100 dark:bg-purple-900 rounded-lg">
-                  <Shield className="w-6 h-6 text-purple-600 dark:text-purple-400" />
-                </div>
-                <div>
-                  <h2 className="font-semibold text-slate-900 dark:text-white">사용자 관리</h2>
-                  <p className="text-sm text-slate-600 dark:text-slate-400">관리자 계정 관리</p>
-                </div>
+              <div className="min-w-0">
+                <h2 className="font-semibold text-slate-900 dark:text-white">{title}</h2>
+                <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{description}</p>
               </div>
             </Link>
-          )}
+          ))}
         </div>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 @min-[40rem]:grid-cols-2 gap-6">
           <div className="bg-white dark:bg-slate-800 rounded-lg shadow-sm border border-slate-200 dark:border-slate-700 p-6">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-semibold text-slate-900 dark:text-white">최근 연락 메시지</h2>

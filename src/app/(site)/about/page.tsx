@@ -136,7 +136,7 @@ export default async function AboutPage() {
             </section>}
           </aside>}
         </div>}
-        <section id="noonday" tabIndex={-1} aria-labelledby="noonday-heading" className="noon-story">
+        <section id="noonday" tabIndex={-1} aria-labelledby="noonday-heading" className="noon-story section-anchor">
           <span className="noon-mark" aria-hidden="true" />
           <div>
             <h2 id="noonday-heading">왜 Noonday인가요?</h2>

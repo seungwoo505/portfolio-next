@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import ProjectCoverImage from "@/components/ProjectCoverImage";
 import ProjectPoster from "@/components/site/ProjectPoster";
 import ArticleContents from "@/components/site/ArticleContents";
+import ContentTitle from "@/components/site/ContentTitle";
 import { projectApi } from "@/lib/api";
 import { Project } from "@/types";
 import { contentDate, isViewCount } from "@/lib/content-summary";
@@ -137,7 +138,7 @@ function ProjectDetailContent({ slug, showRelated = true, initialProject, initia
       <nav aria-label="현재 위치" className="muted-text mb-6 flex min-w-0 items-baseline gap-2 text-sm sm:mb-8"><Link href="/" prefetch={false} className="shrink-0 hover:text-teal-700 dark:hover:text-teal-400">홈</Link><span aria-hidden="true">/</span><Link href="/projects" prefetch={false} className="shrink-0 hover:text-teal-700 dark:hover:text-teal-400">프로젝트</Link><span aria-hidden="true">/</span><span aria-current="page" className="min-w-0 truncate">{project.title}</span></nav>
       <header className={`mb-7 grid gap-6 sm:mb-9 ${showDetails ? "lg:grid-cols-[minmax(0,1fr)_260px] lg:gap-14" : ""}`}>
         <div className="min-w-0">
-          <h1 className="page-heading">{project.title}</h1>
+          <h1 className="page-heading"><ContentTitle>{project.title}</ContentTitle></h1>
           {summary && <p className="page-intro mt-4 whitespace-pre-line">{summary}</p>}
           {technologies.length > 0 && (
             <ul className="mt-4 flex flex-wrap gap-2" aria-label="사용 기술과 태그">
@@ -163,7 +164,7 @@ function ProjectDetailContent({ slug, showRelated = true, initialProject, initia
           {isViewCount(project.view_count) && <div className="flex items-center justify-between gap-3"><dt className="muted-text">조회</dt><dd>{project.view_count}</dd></div>}
         </dl>}
       </header>
-      {coverImage && <ProjectCoverImage transitionKey={project.slug} transitionRole="detail" src={coverImage}
+      {coverImage && <ProjectCoverImage transitionKey={project.slug} transitionRole="detail" src={coverImage} fitPortrait
         alt={project.title} priority sizes="(min-width: 1440px) 1232px, (min-width: 1024px) 86vw, 89vw"
         fallback={<ProjectPoster slug={project.slug} />}
         className="mb-8 aspect-[16/9] w-full rounded-[10px] border border-zinc-200 sm:mb-12 dark:border-zinc-800" />}

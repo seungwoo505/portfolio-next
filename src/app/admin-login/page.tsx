@@ -91,14 +91,33 @@ function AdminLoginContent() {
     }));
   };
   return (
-    <main className="flex min-h-screen items-center justify-center bg-zinc-50 px-5 py-16 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
+    <main className="flex min-h-screen items-center justify-center bg-zinc-50 px-[min(1.25rem,5vw)] py-16 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
       <div className="w-full max-w-md">
         <Link href="/" className="text-lg font-semibold tracking-tight">사이트 홈</Link>
-        <section className="mt-8 rounded-2xl border border-zinc-200 bg-white p-6 sm:p-9 dark:border-zinc-800 dark:bg-zinc-900">
+        <section className="mt-8 rounded-2xl border border-zinc-200 bg-white p-[min(1.5rem,6vw)] sm:p-9 dark:border-zinc-800 dark:bg-zinc-900">
           <div className="mb-8"><p className="section-label">관리자</p><Heading className="mt-3">다시 오신 것을 환영합니다.</Heading><Text className="mt-3">계정으로 로그인해 콘텐츠를 관리하세요.</Text></div>
           <form method="post" action="/admin-login" onSubmit={handleSubmit} className="space-y-6" aria-busy={isLoading}>
-            <div><label htmlFor="username" className="mb-2 block text-sm font-medium text-zinc-700 dark:text-zinc-300">사용자명</label><div className="relative"><User className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-zinc-400" /><input type="text" id="username" name="username" value={credentials.username} onChange={handleChange} className="field-input pl-10" placeholder="사용자명을 입력하세요" required autoComplete="username" /></div></div>
-            <div><label htmlFor="password" className="mb-2 block text-sm font-medium text-zinc-700 dark:text-zinc-300">비밀번호</label><div className="relative"><Lock className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-zinc-400" /><input type={showPassword ? 'text' : 'password'} id="password" name="password" value={credentials.password} onChange={handleChange} className="field-input pl-10 pr-12" placeholder="비밀번호를 입력하세요" required autoComplete="current-password" /><button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200" aria-label={showPassword ? '비밀번호 숨기기' : '비밀번호 보기'}>{showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button></div></div>
+            <div>
+              <label htmlFor="username" className="mb-2 block text-sm font-medium text-zinc-700 dark:text-zinc-300">사용자명</label>
+              <div className="relative">
+                <User className="pointer-events-none absolute left-3 top-1/2 hidden size-4 -translate-y-1/2 text-zinc-400 sm:block" />
+                <input type="text" id="username" name="username" value={credentials.username} onChange={handleChange}
+                  className="field-input px-3 sm:pl-10" required autoComplete="username" />
+              </div>
+            </div>
+            <div>
+              <label htmlFor="password" className="mb-2 block text-sm font-medium text-zinc-700 dark:text-zinc-300">비밀번호</label>
+              <div className="relative">
+                <Lock className="pointer-events-none absolute left-3 top-1/2 hidden size-4 -translate-y-1/2 text-zinc-400 sm:block" />
+                <input type={showPassword ? 'text' : 'password'} id="password" name="password" value={credentials.password} onChange={handleChange}
+                  className="field-input pl-3 pr-12 sm:pl-10" required autoComplete="current-password" />
+                <button type="button" onClick={() => setShowPassword(!showPassword)}
+                  className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg muted-text transition-colors hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                  aria-label={showPassword ? '비밀번호 숨기기' : '비밀번호 보기'}>
+                  {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                </button>
+              </div>
+            </div>
             {needsOtp && <div>
               <label htmlFor="otp" className="mb-2 block text-sm font-medium">인증 앱 코드 또는 복구 코드</label>
               <input className="field-input" type="text" name="otp" id="otp" autoComplete="one-time-code" required autoFocus

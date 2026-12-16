@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import toast from "react-hot-toast";
+import ContentTitle from "@/components/site/ContentTitle";
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { contentText, contentTimestamp, isViewCount, postDate, textMatcher, type PostSummary } from "@/lib/content-summary";
 import { listSize, searchEnabled } from "@/lib/public-settings";
@@ -14,10 +14,11 @@ import ResponsiveListFilters, { EmptyList, ListResultsStatus } from '@/component
 import Pagination from "@/components/Pagination";
 import { scrollToPageStart } from '@/lib/page-scroll';
 import { completePublicList, listPageHref, needsCompleteList, type ListQuery, type ListSeed } from '@/lib/public-content-list';
-import { listenForListHistory, pushListPage, replaceListQuery } from '@/lib/public-list-history';
+import { listDetailLink, listenForListHistory, pushListPage, replaceListQuery, restoredListQuery, restoreDetailFocus } from '@/lib/public-list-history';
 import { BLOG_DEFAULT_SORT, POST_SORT_LABELS } from './list-sort';
 
 const RESULTS_ID = 'blog-list-results';
+const SEARCH_HINT = '제목·본문 검색 (초성 가능)';
 
 interface BlogListProps {
   initialList?: ListSeed<PostSummary> | null;
@@ -35,12 +36,13 @@ export default function BlogListClient({ initialList, initialQuery, initialTags,
   const [settings, setSettings] = useState<SiteSettings>(initialSettings ?? {});
   const hasSearch = searchEnabled(settings);
   const pageSize = listSize(settings.posts_per_page);
-  const [searchInput, setSearchQuery] = useState(initialQuery?.search ?? '');
+  const [startQuery] = useState(() => restoredListQuery('/blog', POST_SORT_LABELS, BLOG_DEFAULT_SORT) ?? initialQuery);
+  const [searchInput, setSearchQuery] = useState(startQuery?.search ?? '');
   const searchQuery = hasSearch ? searchInput : '';
-  const [selectedTags, setSelectedTags] = useState<string[]>(initialQuery?.filters ?? []);
-  const [sortOrder, setSortOrder] = useState((initialQuery?.sort ?? BLOG_DEFAULT_SORT) as keyof typeof POST_SORT_LABELS);
+  const [selectedTags, setSelectedTags] = useState<string[]>(startQuery?.filters ?? []);
+  const [sortOrder, setSortOrder] = useState((startQuery?.sort ?? BLOG_DEFAULT_SORT) as keyof typeof POST_SORT_LABELS);
   const sortLabel = POST_SORT_LABELS[sortOrder];
-  const [requestedPage, setCurrentPage] = useState(initialQuery?.page ?? 1);
+  const [requestedPage, setCurrentPage] = useState(startQuery?.page ?? 1);
   const resultsHeading = useRef<HTMLHeadingElement>(null);
   const movedPage = useRef(false);
 
@@ -112,6 +114,9 @@ export default function BlogListClient({ initialList, initialQuery, initialTags,
 
   const activeHref = getPageHref(loading || error ? requestedPage : currentPage);
   useEffect(() => replaceListQuery(activeHref), [activeHref]);
+  useEffect(() => {
+    if (!loading && !error) return restoreDetailFocus();
+  }, [loading, error]);
 
   // 첫 응답에는 미리보기와 현재 검색의 일치 여부만 담는다. 새 검색어부터 본문을 재사용한다.
   useEffect(() => {
@@ -187,9 +192,9 @@ export default function BlogListClient({ initialList, initialQuery, initialTags,
     setCurrentPage(restored.page);
   }), []);
 
-  const handlePageChange = (page: number) => {
+  const handlePageChange = (page: number, label: string) => {
     if (page === currentPage) return;
-    pushListPage(getPageHref(currentPage), getPageHref(page));
+    pushListPage(getPageHref(currentPage), getPageHref(page), label);
     movedPage.current = true;
     setCurrentPage(page);
   };
@@ -198,13 +203,9 @@ export default function BlogListClient({ initialList, initialQuery, initialTags,
     setCurrentPage(1);
   }, []);
   const handleTagToggle = useCallback((tagSlug: string) => {
-    const label = tags.find(tag => tag.slug === tagSlug)?.name || tagSlug;
-    toast(`${label} 필터를 ${selectedTags.includes(tagSlug) ? '해제' : '선택'}했습니다.`, {
-      duration: 1500, ariaProps: { role: 'status', 'aria-live': 'off' },
-    });
     setSelectedTags(prev => prev.includes(tagSlug) ? prev.filter(slug => slug !== tagSlug) : [...prev, tagSlug]);
     setCurrentPage(1);
-  }, [selectedTags, tags]);
+  }, []);
   const clearAllTags = useCallback(() => {
     setSelectedTags([]);
     setCurrentPage(1);
@@ -222,7 +223,7 @@ export default function BlogListClient({ initialList, initialQuery, initialTags,
           <button type="submit" hidden />
           {selectedTags.map(tag => <input key={tag} type="hidden" name="filter" value={tag} />)}
           <ResponsiveListFilters id="blog-list-filters" selectedCount={selectedTags.length} hasSearch={hasSearch} sortLabel={sortLabel}>
-            <div>
+            <div className="field-with-hint">
             {hasSearch && (
               <label className="block w-full">
                 <span className="sr-only">글 검색</span>
@@ -230,9 +231,10 @@ export default function BlogListClient({ initialList, initialQuery, initialTags,
                   <circle cx="10.5" cy="10.5" r="7.5" /><path d="m16 16 5 5" />
                 </svg>
                 <input type="search" name="q" value={searchQuery} onChange={e => handleSearch(e.target.value)}
-                  placeholder="제목·본문 검색 (초성 가능)" className="field-input w-full" />
+                  placeholder={SEARCH_HINT} className="field-input w-full" />
               </label>
             )}
+            {hasSearch && <span className="field-hint" aria-hidden="true">{SEARCH_HINT}</span>}
             </div>
             <label className="block md:w-40"><span className="sr-only">정렬</span><select name="sort" value={sortOrder} onChange={e => { setSortOrder(e.target.value as typeof sortOrder); setCurrentPage(1); }} aria-label="블로그 정렬 방식 선택" className="field-input w-full">{Object.entries(POST_SORT_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
           <div className="flex flex-wrap gap-2" role="group" aria-label="블로그 태그 필터"><button type="submit" name="reset" value="1" onClick={event => { event?.preventDefault(); clearAllTags(); }} data-all-posts="true" aria-pressed={selectedTags.length === 0} className="filter-chip">모든 포스트</button>{tags.map(tag => <button type="submit" name="toggle" value={tag.slug} key={tag.id} onClick={event => { event?.preventDefault(); handleTagToggle(tag.slug); }} data-blog-tag="true" aria-pressed={selectedTags.includes(tag.slug)} className="filter-chip">{tag.name}{tag.post_count ? ` (${tag.post_count})` : ''}</button>)}</div>
@@ -246,6 +248,7 @@ export default function BlogListClient({ initialList, initialQuery, initialTags,
           {loading ? <div className="divide-y divide-zinc-200 dark:divide-zinc-800"><span className="sr-only">포스트를 불러오는 중입니다.</span>{[0, 1, 2].map(index => <div key={index} className="space-y-4 py-9 motion-safe:animate-pulse"><div className="h-3 w-24 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-6 w-2/3 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-4 w-4/5 rounded bg-zinc-100 dark:bg-zinc-800" /></div>)}</div> : error ? <div className="surface-card p-8 sm:p-12" role="alert"><h3 className="text-xl font-semibold">글을 불러오지 못했습니다.</h3><p className="muted-text mt-3">{error} 잠시 후 다시 시도해 주세요.</p><a href={getPageHref(requestedPage).split('#')[0]} className="action-secondary mt-6">다시 시도</a></div> : paginatedPosts.length > 0 ? (
             <AnimatedList items={paginatedPosts.map(post => post.id)} className="divide-y divide-zinc-200 dark:divide-zinc-800">
               {paginatedPosts.map(post => {
+                const href = `/blog/${encodeURIComponent(post.slug)}`;
                 const date = postDate(post);
                 const readingTime = getReadingTimeMinutes(post);
                 const stats = [
@@ -255,9 +258,15 @@ export default function BlogListClient({ initialList, initialQuery, initialTags,
                 return (
                   <article data-reveal data-layout-id={post.id} key={post.id} className="group grid min-w-0 gap-2 py-6 sm:grid-cols-[146px_minmax(0,1fr)] sm:gap-8 sm:py-8 lg:grid-cols-[170px_minmax(0,1fr)]">
                     <div className="muted-text text-sm sm:pt-1">{date && <time dateTime={date}>{new Date(date).toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Asia/Seoul' })}</time>}<div className="mt-2 hidden h-5 border-l border-zinc-200 sm:block dark:border-zinc-800" /></div>
-                    <div className="min-w-0 max-w-[720px]"><h3 className="text-xl font-semibold tracking-tight sm:text-2xl"><Link href={`/blog/${encodeURIComponent(post.slug)}`} prefetch={false} className="transition-colors hover:text-teal-700 dark:hover:text-teal-400">{post.title}</Link></h3><p className="muted-text mt-3 line-clamp-3 text-sm leading-7">{post.excerpt || post.meta_description || contentText(post).slice(0, 180)}</p>
+                    <div className="min-w-0 max-w-[720px]">
+                      <h3 className="text-balance text-xl font-semibold tracking-tight sm:text-2xl">
+                        <Link {...listDetailLink(href, 'title')} className="transition-colors hover:text-teal-700 dark:hover:text-teal-400">
+                          <ContentTitle>{post.title}</ContentTitle>
+                        </Link>
+                      </h3>
+                      <p className="muted-text mt-3 line-clamp-3 text-sm leading-7">{post.excerpt || post.meta_description || contentText(post).slice(0, 180)}</p>
                       {post.tags && post.tags.length > 0 && <div className="mt-4 flex flex-wrap gap-2">{post.tags.slice(0, 3).map(tag => <span key={`${post.id}-${tag.id}`} className="tag">{tag.name}</span>)}</div>}
-                      <div className="mt-2 flex flex-wrap items-center justify-between gap-3"><Link href={`/blog/${encodeURIComponent(post.slug)}`} prefetch={false} aria-label={`글 읽기: ${post.title}`} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-teal-700 hover:underline dark:text-teal-400">글 읽기 <span aria-hidden="true">→</span></Link>{stats && <span className="muted-text text-xs">{stats}</span>}</div>
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-3"><Link {...listDetailLink(href, 'action')} aria-label={`글 읽기: ${post.title}`} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-teal-700 hover:underline dark:text-teal-400">글 읽기 <span aria-hidden="true">→</span></Link>{stats && <span className="muted-text text-xs">{stats}</span>}</div>
                     </div>
                   </article>
                 );

@@ -62,7 +62,8 @@ for (const [route, itemLabel] of [['projects', '프로젝트'], ['blog', '포스
 
     find('button', node => textContent(node) === 'React').props.onClick();
     assert.equal(await settleAnnouncement(), `${itemLabel} 1개. 제목순.`);
-    assert.equal(toasts[0][1].ariaProps?.['aria-live'], 'off');
+    assert.equal(find('button', node => textContent(node) === 'React').props['aria-pressed'], true);
+    assert.deepEqual(toasts, [], '선택한 필터를 팝업으로 가리지 않는다');
 
     find('input', node => node.props.type === 'search').props.onChange({ target: { value: '검증 7' } });
     await renderStatus();

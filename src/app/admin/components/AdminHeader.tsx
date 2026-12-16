@@ -36,7 +36,7 @@ export default function AdminHeader({ onMenuToggle, sidebarOpen = false }: Admin
   const backLink = pageInfo.backLink ?? '/admin';
   const backText = pageInfo.backText ?? '대시보드로 돌아가기';
   return (
-    <header className="w-full border-b border-zinc-200 bg-white/95 dark:border-zinc-800 dark:bg-zinc-950/95">
+    <header className="w-full border-b border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
       <nav className="flex min-h-16 items-center justify-between gap-3 px-4 sm:px-6" aria-label="관리자 도구">
         <div className="flex min-w-0 items-center gap-3 sm:gap-5">
           <Button plain onClick={onMenuToggle} className="lg:hidden" aria-label="관리자 메뉴 열기" aria-expanded={sidebarOpen} aria-controls="admin-navigation"><Menu className="h-5 w-5" /></Button>
@@ -51,8 +51,8 @@ export default function AdminHeader({ onMenuToggle, sidebarOpen = false }: Admin
         </div>
       </nav>
       {pathname !== '/admin' && (
-        <div className="flex items-center gap-2 border-t border-zinc-100 px-4 py-2 sm:px-6 dark:border-zinc-800/60">
-          <Link href={backLink} prefetch={false} className="inline-flex min-h-8 items-center gap-2 rounded-md px-2 text-xs font-medium text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-teal-700 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-teal-400">
+        <div className="flex items-center gap-2 border-t border-zinc-100 px-4 py-0.5 sm:px-6 dark:border-zinc-800/60">
+          <Link href={backLink} prefetch={false} className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md px-2 text-xs font-medium text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-teal-700 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-teal-400">
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{backText}</span>
           </Link>

@@ -1,20 +1,39 @@
 .list-filter-grid { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: .75rem; }
 .list-filter-search, .list-filter-sort, .list-filter-tags { min-width: 0; }
 .list-filter-search label { position: relative; }
-.list-filter-search svg { position: absolute; inset: 50% auto auto 1rem; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
-.list-filter-search input[type="search"] { padding-left: 2.75rem; font-size: 1rem; }
+.list-filter-search svg { position: absolute; inset: 50% auto auto min(1rem, 4vw); transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.list-filter-search input[type="search"] { padding-inline: min(2.75rem, 14vw) min(1rem, 4vw); }
+.list-filter-sort label { position: relative; }
+.list-filter-sort select {
+  appearance: none;
+  height: 2.875rem;
+  padding-block: .5rem;
+  padding-inline-end: 2.5rem;
+}
+.list-filter-sort label::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 1.125rem;
+  width: .5rem;
+  height: .5rem;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-75%) rotate(45deg);
+  pointer-events: none;
+}
 .list-filter-body :is(button, select):focus-visible { outline-offset: -3px; }
 @media (min-width: 768px) {
-  .list-filter-search input[type="search"] { font-size: .875rem; }
   .list-filter-body :is(button, select):focus-visible { outline-offset: 2px; }
 }
 .list-filter-native-submit.filter-chip { display: none; }
 .list-filter-grid[data-has-search="false"] .list-filter-search { display: none; }
-.list-filter-mobile-summary { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.list-filter-mobile-summary { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; }
 .list-filter-chevron { width: 1rem; height: 1rem; transition: transform 180ms ease; }
 .list-filter-chevron[data-open="true"] { transform: rotate(180deg); }
 .list-filter-panel { display: grid; grid-template-rows: 0fr; margin-top: -.75rem; opacity: 0; visibility: hidden; transition: grid-template-rows 180ms ease, margin-top 180ms ease, opacity 160ms ease, visibility 180ms ease; }
 .list-filter-panel[data-open="true"] { grid-template-rows: 1fr; margin-top: 0; opacity: 1; visibility: visible; }
+.list-filter-panel[data-restored="true"] { transition: none; }
 .list-filter-body { min-height: 0; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 @media (min-width: 768px) {
   .list-filter-grid { grid-template-columns: minmax(0,1fr) 10rem; align-items: end; gap: 1rem; }

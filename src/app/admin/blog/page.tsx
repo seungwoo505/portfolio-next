@@ -243,8 +243,8 @@ export default function BlogManagement() {
           </div>
         </div>
         <div className="bg-white dark:bg-slate-800 rounded-lg shadow-sm border border-slate-200 dark:border-slate-700 p-6 mb-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+            <div className="md:col-span-2">
               <label htmlFor="blog-list-search" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                 검색
               </label>
@@ -253,7 +253,7 @@ export default function BlogManagement() {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="포스트 제목 또는 내용으로 검색..."
+                placeholder="제목 또는 내용"
                 className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-slate-700 text-slate-900 dark:text-white"
               />
             </div>

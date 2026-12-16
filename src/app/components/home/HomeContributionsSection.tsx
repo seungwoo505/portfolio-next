@@ -44,7 +44,7 @@ export default function HomeContributionsSection({ contributions, allPullRequest
 
   return (
     <Container className="noon-contributions">
-      <section id="open-source" tabIndex={-1} aria-labelledby="open-source-heading">
+      <section id="open-source" tabIndex={-1} aria-labelledby="open-source-heading" className="section-anchor">
         <div className="work-heading">
           <h2 id="open-source-heading">오픈소스 기여</h2>
           {link && <a href={link.href} target="_blank" rel="noopener noreferrer" className="text-link">

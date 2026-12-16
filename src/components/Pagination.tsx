@@ -7,7 +7,7 @@ interface PaginationProps {
   currentPage: number;
   totalPages: number;
   getPageHref: (page: number) => string;
-  onPageChange?: (page: number) => void;
+  onPageChange?: (page: number, label: string) => void;
   className?: string;
 }
 
@@ -34,7 +34,7 @@ export default function Pagination({ currentPage, totalPages, getPageHref, onPag
       onClick={event => {
         if (!onPageChange || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
-        if (!current) onPageChange(page);
+        if (!current) onPageChange(page, label);
       }}>{children}</a>;
   }
 

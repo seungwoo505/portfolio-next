@@ -123,6 +123,9 @@ test('대표 작업은 번호와 기술이 있는 행으로 표시하며 등록�
     image_url: index === 2 ? '/images/cover.jpg' : undefined,
   }));
   const doc = render(createElement(HomeFeaturedProjects, { projects }));
+  const target = doc.querySelector('#selected-work[role="region"][tabindex="-1"]');
+  assert.ok(target);
+  assert.equal(target.getAttribute('aria-labelledby'), target.querySelector('h2').id);
   assert.deepEqual([...doc.querySelectorAll('.work-index')].map(el => el.textContent), ['01', '02', '03']);
   assert.equal(doc.querySelectorAll('article a[data-project-link]').length, 3);
   assert.equal(doc.querySelectorAll('article [data-project-image]').length, 1);
@@ -162,6 +165,22 @@ test('상세 화면의 표지 오류에도 목록과 같은 대체 표지를 쓰
   assert.equal(detail('').querySelector('.noon-poster'), null);
   assert.equal(detail('/missing.jpg').querySelector('.noon-poster')?.outerHTML,
     card.querySelector('.noon-poster').outerHTML);
+});
+
+test('세로형 표지는 전체가 보이고 가로형으로 교체하면 원래 채우기 방식으로 돌아온다', async t => {
+  const harness = createHarness();
+  t.after(() => harness.cleanup());
+  const Cover = loadWithMocks(require.resolve('@/components/ProjectCoverImage'), {
+    react: harness.react, 'next/image': 'img',
+  }).default;
+  const image = () => nodes(harness.tree(), node => node.type === 'img')[0];
+  for (const [name, width, height, fit] of [['phone', 400, 840, 'contain'], ['web', 800, 450, 'cover']]) {
+    harness.mount(Cover, { src: `/covers/${name}.jpg`, alt: '작업', fitPortrait: true });
+    await harness.flush();
+    image().props.onLoad({ currentTarget: { naturalWidth: width, naturalHeight: height } });
+    await harness.flush();
+    assert.equal(image().props.className, `object-${fit}`);
+  }
 });
 
 test('표지를 불러오지 못하면 대체 표지를 보여주고 새 이미지가 오면 그 이미지를 사용한다', async t => {

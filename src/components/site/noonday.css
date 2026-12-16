@@ -80,12 +80,18 @@ body:has(.site-shell), .site-shell {
   @variant dark { --foreground: #fff; --muted: #ededeb; --border: #aaa; }
 }
 .site-shell ::selection { background: #ffc895; color: #301709; }
+.section-anchor:focus-visible { outline: none; }
+.section-anchor:focus-visible h2 { outline: 2px solid var(--accent); outline-offset: 4px; }
+html:has(.site-masthead) {
+  --masthead-height: clamp(4.75rem, 6.65vw, 6.6875rem);
+  scroll-padding-top: calc(var(--masthead-height) + 1.25rem);
+}
 .site-masthead { background: var(--surface); }
 .noon-bar {
   display: flex;
   align-items: center;
   gap: clamp(1.5rem, 2.5vw, 2.625rem);
-  height: clamp(4.75rem, 6.65vw, 6.6875rem);
+  height: var(--masthead-height);
   font-size: clamp(.9375rem, 1.12vw, 1.125rem);
   font-weight: 540;
   letter-spacing: -.032em;
@@ -127,18 +133,38 @@ body:has(.site-shell), .site-shell {
 .site-masthead .icon-button:hover { color: var(--accent); }
 .noon-bar .site-header-actions { margin-inline: -.625rem; }
 @media (width < 48rem) {
-  .noon-bar { height: 4.375rem; gap: 1.25rem; }
-  .noon-brand { font-size: 1.4375rem; }
-  .noon-bar .site-header-actions { padding-inline-end: 2.75rem; }
+  html:has(.site-masthead) { --masthead-height: 4.375rem; }
+  .site-masthead .site-container { --site-container-gutter: 6.2vw; }
+  .noon-bar { gap: min(.75rem, 2vw); }
+  .noon-brand { gap: min(.32em, 1.6vw); font-size: clamp(1.1rem, 6.25vw, 1.4375rem); }
+  .noon-brand img { width: min(2rem, 9vw); height: min(2rem, 9vw); }
+  .site-masthead .icon-button { width: 44px; height: 44px; }
+  .noon-bar .site-header-actions { padding-inline-end: 44px; margin-inline: 0 -10px; }
   .site-masthead .mobile-menu-toggle {
-    inset-block-start: .8125rem;
-    inset-inline-end: calc(var(--site-container-gutter) - .625rem);
+    inset-block-start: calc((var(--masthead-height) - 44px) / 2);
+    inset-inline-end: calc(var(--site-container-gutter) - 10px);
   }
   .mobile-menu-content a { border-radius: .3125rem; }
 }
 
 .site-shell :is(.action-primary, .action-secondary, .icon-button, .filter-chip, .tag, .field-input) { border-radius: .3125rem; }
 .site-shell :is(.surface-card, .empty-panel) { border-radius: .625rem; }
+.field-with-hint { container: field / inline-size; }
+.field-hint { display: none; }
+@container field (width < 14.25rem) {
+  .field-input::placeholder { opacity: 0; }
+  .field-hint {
+    display: block;
+    margin-top: .5rem;
+    font-size: .875rem;
+    line-height: 1.5;
+    color: var(--muted);
+    word-break: keep-all;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+}
+.contact-form .field-input { padding-inline: min(1rem, 4vw); }
 .site-shell .action-primary {
   border-color: var(--foreground);
   background: var(--foreground);
@@ -151,6 +177,10 @@ body:has(.site-shell), .site-shell {
   padding: clamp(2.5rem, 5vw, 4rem) 0 0;
 }
 .site-footer { border-top: 1px solid var(--border); }
+@media (width < 48rem), (pointer: coarse) {
+  .site-footer nav { gap: 0; }
+  .site-footer nav a { display: flex; align-items: center; min-height: 2.75rem; }
+}
 .noon-signature {
   display: inline-flex;
   align-items: center;
@@ -171,7 +201,7 @@ body:has(.site-shell), .site-shell {
   border-top: 1px solid var(--border);
 }
 .noon-story .noon-mark { width: clamp(3rem, 6vw, 5rem); }
-.noon-story h2 { font-size: clamp(1.35rem, 2.5vw, 1.8rem); font-weight: 620; letter-spacing: -.045em; }
+.noon-story h2 { width: fit-content; font-size: clamp(1.35rem, 2.5vw, 1.8rem); font-weight: 620; letter-spacing: -.045em; }
 .noon-story p { max-width: 40rem; margin-top: .65rem; line-height: 1.9; color: var(--muted); }
 @media (width < 40rem) {
   .noon-story { flex-direction: column; align-items: flex-start; }

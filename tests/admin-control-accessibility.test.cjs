@@ -6,6 +6,26 @@ const { createHarness, loadWithMocks, nodes, textContent } = require('./helpers/
 const source = name => path.resolve(__dirname, '../src/app/admin', name);
 const ignore = () => {};
 
+test('공통 편집 도구는 제목과 공개 범위를 표시하고 저장 중에는 중복 제출과 취소를 막는다', () => {
+  const Toolbar = loadWithMocks(source('components/EditorToolbar.tsx'), { 'next/link': 'a' }).default;
+  for (const pending of [false, true]) {
+    for (const published of [false, true]) {
+      const tree = Toolbar({ title: '검증 문서', listHref: '/admin/blog', published, pending });
+      const save = nodes(tree, node => node.type === 'button' && node.props.type === 'submit')[0];
+      const cancel = nodes(tree, node => node.type === 'a')[0];
+      assert.equal(textContent(nodes(tree, node => node.type === 'h1')[0]), '검증 문서');
+      assert.equal(textContent(save), pending ? '저장 중...' : published ? '공개로 저장' : '비공개로 저장');
+      assert.equal(save.props.disabled, pending);
+      assert.equal(save.props['aria-keyshortcuts'], 'Meta+Enter Control+Enter');
+      assert.equal(cancel.props.href, '/admin/blog');
+      assert.equal(cancel.props['aria-disabled'], pending);
+      let prevented = false;
+      cancel.props.onClick({ preventDefault: () => { prevented = true; } });
+      assert.equal(prevented, pending);
+    }
+  }
+});
+
 for (const [kind, file] of [
   ['blog', 'blog/components/BlogPostForm.tsx'],
   ['project', 'projects/components/ProjectAdminForm.tsx'],

@@ -16,7 +16,7 @@ const report = { startedAt: new Date().toISOString(), baseUrl, apiUrl, checks: [
 let browser;
 
 async function createContext({ mobile = false, theme = 'light', javaScriptEnabled = true, timezoneId = 'Asia/Seoul' } = {}) {
-  const context = await browser.newContext({ viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 1000 }, isMobile: mobile, deviceScaleFactor: 1, colorScheme: theme, reducedMotion: 'reduce', serviceWorkers: 'block', javaScriptEnabled, timezoneId });
+  const context = await browser.newContext({ viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 1000 }, isMobile: mobile, hasTouch: mobile, deviceScaleFactor: 1, colorScheme: theme, reducedMotion: 'reduce', serviceWorkers: 'block', javaScriptEnabled, timezoneId });
   await context.addInitScript((value) => {
     if (!['http:', 'https:'].includes(location.protocol)) return;
     try {
@@ -123,6 +123,11 @@ async function publicInteractions() {
     await pagination.getByRole('link', { name: '다음', exact: true }).click();
     await page.waitForFunction(() => document.activeElement?.id === 'project-list-results');
     await page.getByRole('status').filter({ hasText: '2페이지.' }).waitFor({ state: 'attached' });
+    await page.goBack();
+    await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === '다음');
+    await page.goForward();
+    await page.waitForURL(url => url.searchParams.get('page') === '2');
+    await page.waitForFunction(() => document.activeElement?.id === 'project-list-results');
     await pagination.getByRole('link', { name: '이전', exact: true }).click();
   });
   await check('blog search, multiple tags and sorting', async () => {
@@ -238,6 +243,34 @@ async function publicInteractions() {
   await context.close();
   const mobileContext = await createContext({ mobile: true });
   const mobilePage = await mobileContext.newPage();
+  await check('모바일에서 대표 프로젝트로 이동하면 제목에만 초점이 표시된다', async () => {
+    await goto(mobilePage, '/');
+    await mobilePage.locator('a[href="#selected-work"]').press('Enter');
+    const target = mobilePage.locator('#selected-work:focus-visible');
+    await target.waitFor();
+    assert.equal(await target.evaluate(el => getComputedStyle(el).outlineStyle), 'none');
+    assert.notEqual(await target.locator('h2').evaluate(el => getComputedStyle(el).outlineStyle), 'none');
+    const rows = await target.locator('.work-link').evaluateAll(links => links.map(link =>
+      ['.work-index', 'h3', '.project-arrow'].map(selector => {
+        const rect = link.querySelector(selector).getBoundingClientRect();
+        return rect.y + rect.height / 2;
+      })));
+    assert.ok(rows.length && rows.every(row => Math.max(...row) - Math.min(...row) < 2));
+  });
+  await check('모바일 정렬과 필터는 연달아 조작할 수 있다', async () => {
+    for (const path of ['/projects', '/blog']) {
+      await goto(mobilePage, path);
+      await mobilePage.locator('[data-list-filter-toggle]').click();
+      const sort = mobilePage.locator('select[name="sort"]');
+      await sort.waitFor();
+      assert.ok((await sort.boundingBox()).height >= 44);
+      const filters = mobilePage.locator('.list-filter-tags button[name="toggle"]');
+      await filters.nth(0).click();
+      await filters.nth(1).click();
+      assert.equal(await mobilePage.locator('.list-filter-tags [aria-pressed="true"]').count(), 2);
+      assert.equal(await mobilePage.locator('[role="status"][aria-live="off"]').count(), 0);
+    }
+  });
   await check('mobile menu opens and navigates', async () => {
     await goto(mobilePage, '/');
     await mobilePage.locator('summary[aria-controls="mobile-navigation"]').click();
@@ -279,6 +312,108 @@ async function publicInteractions() {
     } finally { await readingContext.close(); }
   });
 }
+async function mobileLayoutChecks() {
+  const context = await createContext({ mobile: true });
+  const page = await context.newPage();
+  try {
+    await check('가로 화면에서 홈 버튼과 목록의 정렬, 푸터 터치 영역이 유지된다', async () => {
+      await goto(page, '/');
+      for (const width of [735, 736, 768, 838]) {
+        await page.setViewportSize({ width, height: 365 });
+        const layout = await page.evaluate(() => {
+          const center = el => el.getBoundingClientRect().top + el.getBoundingClientRect().height / 2;
+          const work = document.querySelector('.work-link');
+          return {
+            buttons: Array.from(document.querySelectorAll('.noon-actions a'), a => a.getBoundingClientRect().bottom),
+            row: ['.work-index', 'h3', '.project-arrow'].map(selector => center(work.querySelector(selector))),
+            links: Array.from(document.querySelectorAll('.site-footer nav a'), a => a.getBoundingClientRect().height),
+          };
+        });
+        assert.ok(layout.buttons.length && layout.buttons.every(y => y <= 365), `${width}px에서 홈 버튼이 가려집니다.`);
+        assert.ok(Math.max(...layout.row) - Math.min(...layout.row) < 2);
+        assert.ok(layout.links.length && layout.links.every(height => height >= 44));
+      }
+    });
+    await check('상세에서 뒤로 가면 목록에서 선택한 링크가 다시 초점을 받는다', async () => {
+      await page.setViewportSize({ width: 390, height: 664 });
+      for (const path of ['/projects', '/blog']) {
+        await goto(page, path);
+        const link = page.locator('main article h3 a').nth(2);
+        await link.press('Enter');
+        await page.waitForURL(`${baseUrl}${path}/*`);
+        await page.goBack();
+        await page.waitForURL(`${baseUrl}${path}`);
+        await page.waitForFunction(() => document.activeElement === document.querySelectorAll('main article h3 a')[2]);
+      }
+    });
+    await check('화면에서 정렬을 바꾼 뒤 상세에서 돌아와도 검색 조건과 진입 위치가 유지된다', async () => {
+      for (const path of ['/projects', '/blog']) {
+        await goto(page, path + '?utm_source=local');
+        const toggle = page.locator('[data-list-filter-toggle]');
+        await toggle.tap();
+        await page.locator('select[name=sort]').selectOption('title');
+        await page.waitForURL(url => url.searchParams.get('sort') === 'title');
+        const returnUrl = page.url();
+        const link = page.locator('main article h3 a').nth(2);
+        const id = await link.getAttribute('id');
+        await link.tap();
+        await page.waitForURL(`${baseUrl}${path}/*`);
+        await page.goBack();
+        await page.waitForFunction(expected => document.activeElement?.id === expected, id);
+        assert.equal(page.url(), returnUrl);
+        assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+        assert.equal(await page.locator('select[name=sort]').inputValue(), 'title');
+      }
+    });
+    await check('가로 검색창은 16px 이상이고 좁은 화면에서도 검색과 문의 안내를 읽을 수 있다', async () => {
+      for (const path of ['/projects', '/blog', '/contact']) {
+        await page.setViewportSize({ width: 838, height: 390 });
+        await goto(page, path);
+        const input = page.locator(path === '/contact' ? '#email' : 'input[type="search"]');
+        await input.waitFor();
+        assert.ok(await input.evaluate(el => parseFloat(getComputedStyle(el).fontSize) >= 16));
+        await page.setViewportSize({ width: 320, height: 568 });
+        await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+        const visible = await input.evaluate(el => {
+          const hint = el.closest('.field-with-hint').querySelector('.field-hint');
+          return hint.textContent === el.placeholder && hint.clientWidth > 0 && hint.scrollWidth <= hint.clientWidth
+            && getComputedStyle(el, '::placeholder').opacity === '0';
+        });
+        assert.ok(visible, path);
+        await noOverflow(page, path);
+      }
+    });
+    await check('320px에서 글자를 200%로 확대해도 비밀번호 입력과 보기 버튼을 구분할 수 있다', async () => {
+      await page.setViewportSize({ width: 320, height: 568 });
+      await goto(page, '/admin-login');
+      await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+      const password = page.locator('#password');
+      await password.fill('Sample');
+      await password.tap();
+      assert.ok(await password.evaluate(el => document.activeElement === el && el.type === 'password'));
+      await page.getByRole('button', { name: '비밀번호 보기' }).tap();
+      assert.equal(await password.getAttribute('type'), 'text');
+      await noOverflow(page, '확대된 로그인');
+    });
+    await check('짧은 가로 화면에서 Tab으로 선택한 관리자 입력칸이 보인다', async () => {
+      await page.setViewportSize({ width: 568, height: 320 });
+      await goto(page, '/admin-login');
+      await page.locator('#username').fill(credentials.username);
+      await page.locator('#password').fill(credentials.password);
+      await page.locator('form button[type="submit"]').tap();
+      await page.waitForURL(`${baseUrl}/admin`);
+      await goto(page, '/admin/personal-info');
+      await page.locator('#personal-title').focus();
+      await page.keyboard.press('Tab');
+      await page.waitForFunction(() => {
+        const el = document.activeElement;
+        const rect = el.getBoundingClientRect();
+        return el.id === 'personal-bio' && el.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+      });
+    });
+  } finally { await context.close(); }
+}
+
 async function responsiveAdminScreens() {
   for (const options of [{ mobile: false, theme: 'dark' }, { mobile: true, theme: 'light' }, { mobile: true, theme: 'dark' }]) {
     const label = `admin ${options.mobile ? 'mobile' : 'desktop'} ${options.theme}`;
@@ -294,7 +429,24 @@ async function responsiveAdminScreens() {
         await goto(page, pathname);
         if (pathname.endsWith('/new')) await page.locator('.bn-editor').first().waitFor({ state: 'visible' });
         await noOverflow(page, `${label} ${pathname}`);
+        if (options.mobile && pathname === '/admin/projects') {
+          const filter = page.locator('#project-status-filter');
+          assert.ok((await filter.boundingBox()).height >= 44);
+          const title = page.locator('main article h2').first();
+          assert.ok(await title.evaluate(el => el.scrollWidth <= el.clientWidth));
+        }
         await page.screenshot({ path: path.join(output, `${label.replace(/ /g, '-')}-${pathname.replace(/\//g, '_')}.png`), fullPage: true });
+        if (options.mobile && pathname.endsWith('/new')) {
+          await page.evaluate(() => window.scrollTo({ top: 525, behavior: 'instant' }));
+          const back = page.locator('header a[href^="/admin"]');
+          const save = page.locator('main button[type="submit"]');
+          for (const control of [back, save]) {
+            assert.ok(await control.evaluate(el => {
+              const rect = el.getBoundingClientRect();
+              return el.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+            }), `${pathname} 편집 중 돌아가기와 저장 버튼이 가려지지 않아야 합니다.`);
+          }
+        }
       }
       if (options.mobile) {
         await goto(page, '/admin/contacts');
@@ -431,6 +583,7 @@ async function adminInteractions() {
     if (!process.argv.includes('--interactions-only')) await publicScreens();
     await checkBlogDates();
     await publicInteractions();
+    await mobileLayoutChecks();
     await adminInteractions();
     await responsiveAdminScreens();
     assert.deepEqual(report.blockedRequests, [], 'Unexpected external browser request attempted');

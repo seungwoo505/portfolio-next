@@ -276,15 +276,6 @@ function EditUserContent() {
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="mb-8">
-          <div className="flex items-center space-x-4 mb-4">
-            <Link
-              href="/admin/users"
-              className="inline-flex items-center space-x-2 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 transition-colors"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span>사용자 목록</span>
-            </Link>
-          </div>
           <h1 className="text-3xl font-bold text-slate-900 dark:text-white">사용자 편집</h1>
           <p className="text-slate-600 dark:text-slate-400 mt-2">
             사용자 정보를 수정하고 권한을 관리합니다.

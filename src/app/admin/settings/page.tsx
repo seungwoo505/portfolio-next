@@ -184,6 +184,24 @@ export default function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const [activeTab, setActiveTab] = useState<SettingsTab>('general');
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const [tabDirection, setTabDirection] = useState('');
+  const measureTabs = useCallback((list: HTMLDivElement | null) => {
+    const viewport = list?.parentElement;
+    if (!list || !viewport) return;
+    const update = () => {
+      const left = viewport.scrollLeft > 1;
+      const right = viewport.scrollLeft + viewport.clientWidth < viewport.scrollWidth - 1;
+      setTabDirection(left && right ? '↔' : left ? '←' : right ? '→' : '');
+    };
+    const observer = new ResizeObserver(update);
+    viewport.addEventListener('scroll', update, { passive: true });
+    observer.observe(viewport);
+    observer.observe(list);
+    return () => {
+      viewport.removeEventListener('scroll', update);
+      observer.disconnect();
+    };
+  }, []);
   const [inactiveSettings, setInactiveSettings] = useState<AdminSettingsMap>({});
   const [savedSettings, setSavedSettings] = useState<AdminSettingsMap>({});
   const changedKeys = Object.keys(settings).filter(key => {
@@ -387,8 +405,14 @@ export default function SettingsPage() {
         <h1 className="text-2xl font-semibold tracking-tight">사이트 설정</h1>
         <p className="muted-text mt-2 text-sm leading-6">‘공개’로 저장한 값은 방문자에게 보입니다. ‘비공개’로 저장하면 사이트에는 기본값이 적용됩니다. 탭을 옮겨도 수정 내용은 유지됩니다.</p>
       </header>
+      {tabDirection && (
+        <p id="settings-tabs-hint" className="muted-text mb-1 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="tabular-nums">분류 {settingsTabs.findIndex(tab => tab.id === activeTab) + 1} / {settingsTabs.length}</span>
+          <span>옆으로 밀어 다른 분류 보기 <span aria-hidden="true">{tabDirection}</span></span>
+        </p>
+      )}
       <div className="overflow-x-auto border-b border-zinc-200 dark:border-zinc-700">
-        <div role="tablist" aria-label="설정 분류" className="flex min-w-max gap-1">
+        <div ref={measureTabs} role="tablist" aria-label="설정 분류" aria-describedby={tabDirection ? 'settings-tabs-hint' : undefined} className="flex min-w-max gap-1">
           {settingsTabs.map(({ id, title }, index) => (
             <button
               key={id}

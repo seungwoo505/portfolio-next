@@ -10,6 +10,7 @@ interface ProjectCoverImageProps {
   alt: string;
   className?: string;
   imageClassName?: string;
+  fitPortrait?: boolean;
   sizes?: string;
   priority?: boolean;
   fallbackLabel?: string;
@@ -23,6 +24,7 @@ export default function ProjectCoverImage({
   alt,
   className = "",
   imageClassName = "object-cover",
+  fitPortrait = false,
   sizes = "100vw",
   priority = false,
   fallbackLabel,
@@ -32,6 +34,7 @@ export default function ProjectCoverImage({
 }: ProjectCoverImageProps) {
   const normalizedSrc = useMemo(() => normalizeImageUrl(src), [src]);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const [portraitSrc, setPortraitSrc] = useState<string | null>(null);
   const shouldShowImage = normalizedSrc && failedSrc !== normalizedSrc;
   const fallbackText = fallbackLabel ?? alt;
   const alternate = (transitionKey || alt).length % 2 === 0;
@@ -51,7 +54,10 @@ export default function ProjectCoverImage({
           loading={priority ? 'eager' : 'lazy'}
           fetchPriority={priority ? 'high' : undefined}
           unoptimized={shouldBypassImageOptimization(normalizedSrc)}
-          className={imageClassName}
+          className={fitPortrait && portraitSrc === normalizedSrc ? "object-contain" : imageClassName}
+          onLoad={fitPortrait ? ({ currentTarget: image }) => {
+            setPortraitSrc(image.naturalHeight > image.naturalWidth ? normalizedSrc : null);
+          } : undefined}
           onError={() => setFailedSrc(normalizedSrc)}
         />
       ) : fallback ?? (

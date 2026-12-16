@@ -294,6 +294,10 @@ export default function ContactPageContent({ initialSettings }: { initialSetting
   );
 
   const contactEmail = publicText(settings.contact_email);
+  const nameHint = settings.contact_form_name_placeholder || '홍길동';
+  const emailHint = settings.contact_form_email_placeholder || 'hello@example.com';
+  const emailBreak = emailHint.indexOf('@') + 1;
+  const subjectHint = settings.contact_form_subject_placeholder || '문의 제목';
   const phone = publicText(settings.contact_phone);
   const address = publicText(settings.contact_address);
   const hours = publicText(settings.business_hours);
@@ -329,27 +333,30 @@ export default function ContactPageContent({ initialSettings }: { initialSetting
               {submitErrorNotice && <div className="mt-4">{submitErrorNotice}</div>}
               {canRetryStatus && <Button type="button" color="teal" className="mt-4" onClick={retryContactStatus}>다시 확인</Button>}
             </section>
-          ) : <section className="surface-card p-6 sm:p-8">
+          ) : <section className="surface-card p-[min(1.5rem,5vw)] sm:p-8">
             <h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">문의 내용</h2>
             <form className="contact-form mt-7 space-y-6" method="post" action="/contact" onSubmit={handleSubmit} aria-busy={isSubmitting}>
               <div className="grid gap-6 sm:grid-cols-2">
-                <div>
+                <div className="field-with-hint">
                   <label htmlFor="name" className="mb-2 block text-sm font-medium text-zinc-700 dark:text-zinc-300">이름 <span className="text-teal-700 dark:text-teal-400" aria-hidden="true">*</span></label>
-                  <input type="text" id="name" name="name" autoComplete="name" value={formData.name} onChange={handleChange} className="field-input" placeholder={settings.contact_form_name_placeholder || '홍길동'} {...validationProps('name')} />
+                  <input type="text" id="name" name="name" autoComplete="name" value={formData.name} onChange={handleChange} className="field-input" placeholder={nameHint} {...validationProps('name')} />
+                  <span className="field-hint" aria-hidden="true">{nameHint}</span>
                   {renderFieldError('name')}
                 </div>
-                <div>
+                <div className="field-with-hint">
                   <label htmlFor="email" className="mb-2 block text-sm font-medium text-zinc-700 dark:text-zinc-300">이메일 <span className="text-teal-700 dark:text-teal-400" aria-hidden="true">*</span></label>
-                  <input type="email" id="email" name="email" autoComplete="email" autoCorrect="off" autoCapitalize="none" spellCheck={false} value={formData.email} onChange={handleChange} className="field-input" placeholder={settings.contact_form_email_placeholder || 'hello@example.com'} {...validationProps('email')} />
+                  <input type="email" id="email" name="email" autoComplete="email" autoCorrect="off" autoCapitalize="none" spellCheck={false} value={formData.email} onChange={handleChange} className="field-input" placeholder={emailHint} {...validationProps('email')} />
+                  <span className="field-hint" aria-hidden="true">{emailHint.slice(0, emailBreak)}<wbr />{emailHint.slice(emailBreak)}</span>
                   {renderFieldError('email')}
                 </div>
               </div>
               {emailCopy && <p id="email-copy-hint" className="text-sm leading-6 muted-text">
                 입력하신 이메일로 문의 내역을 보내드립니다.
               </p>}
-              <div>
+              <div className="field-with-hint">
                 <label htmlFor="subject" className="mb-2 block text-sm font-medium text-zinc-700 dark:text-zinc-300">제목 <span className="ml-1 font-normal muted-text">선택</span></label>
-                <input type="text" id="subject" name="subject" value={formData.subject} onChange={handleChange} className="field-input" placeholder={settings.contact_form_subject_placeholder || '문의 제목'} {...validationProps('subject')} />
+                <input type="text" id="subject" name="subject" value={formData.subject} onChange={handleChange} className="field-input" placeholder={subjectHint} {...validationProps('subject')} />
+                <span className="field-hint" aria-hidden="true">{subjectHint}</span>
                 {renderFieldError('subject')}
               </div>
               <div>

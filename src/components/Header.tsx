@@ -125,7 +125,7 @@ export default function Header({ settings = {} }: { settings?: SiteSettings } = 
             {logo && failedLogo !== logo ? (
               <Image src={logo} alt="" width={32} height={32} unoptimized onError={() => setFailedLogo(logo)} className="size-8 shrink-0 rounded-lg object-contain" />
             ) : <span className="noon-mark" aria-hidden="true" />}
-            <span className="min-w-0 truncate" title={brand}>{brand}</span>
+            <span className="min-w-0 line-clamp-2 break-keep [overflow-wrap:anywhere] md:truncate md:block" title={brand}>{brand}</span>
           </Link>
           <nav ref={desktopNavigation} aria-label="주요 메뉴" className="brand-navigation hidden shrink-0 items-center md:flex">
             <span ref={activeIndicator} data-nav-indicator aria-hidden="true" className="brand-navigation-indicator" />

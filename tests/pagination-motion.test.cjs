@@ -87,3 +87,111 @@ test('목록 검색과 페이지 변경이 링크에 포함된 외부 유입 정
   assert.equal(window.location.searchParams.get('page'), '2');
   assert.equal(window.location.hash, '#blog-list-results');
 });
+
+test('목록을 떠난 링크를 이전 기록에만 보존하고 복원할 때 스크롤을 바꾸지 않는다', t => {
+  const { pushListPage, listenForListHistory } = require('../src/lib/public-list-history.ts');
+  const { JSDOM } = require('jsdom');
+  const dom = new JSDOM('<h2 id="results" tabindex="-1">글</h2><nav class="pagination-control"><a href="?page=2" aria-label="다음">다음</a></nav>', {
+    url: 'https://example.com/blog?q=css&utm_source=note',
+  });
+  const previous = { window: global.window, document: global.document };
+  global.window = dom.window;
+  global.document = dom.window.document;
+  t.after(() => { dom.window.close(); Object.assign(global, previous); });
+  window.history.replaceState({ existing: true }, '');
+  let saved, restored, frame;
+  const replace = window.history.replaceState.bind(window.history);
+  window.history.replaceState = (...args) => { replace(...args); saved = window.history.state; };
+  window.requestAnimationFrame = callback => { frame = callback; return 1; };
+  const cleanup = listenForListHistory('/blog', {}, '', query => { restored = query; });
+  pushListPage('/blog?q=css', '/blog?q=css&page=2#results', '다음');
+  assert.equal(saved.existing, true);
+  const next = window.history.state;
+  replace(saved, '', '/blog?q=css&utm_source=note');
+  let focusOptions;
+  document.querySelector('a').focus = options => { focusOptions = options; };
+  window.dispatchEvent(new window.PopStateEvent('popstate', { state: saved }));
+  assert.equal(restored.search, 'css');
+  assert.equal(restored.page, 1);
+  frame();
+  assert.deepEqual(focusOptions, { preventScroll: true });
+  replace(next, '', '/blog?q=css&page=2&utm_source=note#results');
+  window.dispatchEvent(new window.PopStateEvent('popstate', { state: next }));
+  frame();
+  assert.equal(document.activeElement.id, 'results');
+  cleanup();
+});
+
+test('상세에서 다시 마운트한 목록은 최초 서버 응답보다 방문 기록의 검색, 정렬, 필터와 페이지를 우선한다', t => {
+  const { listDetailLink, restoredListQuery } = require('../src/lib/public-list-history.ts');
+  const { JSDOM } = require('jsdom');
+  const dom = new JSDOM('<button data-list-filter-toggle aria-expanded="true"></button>', {
+    url: 'https://example.com/blog?q=API&sort=title&filter=next&filter=web&page=2&utm_source=note#blog-list-results',
+  });
+  const previous = { window: global.window, document: global.document };
+  global.window = dom.window;
+  global.document = dom.window.document;
+  t.after(() => { dom.window.close(); Object.assign(global, previous); });
+  const labels = { newest: '최신순', title: '제목순' };
+  assert.equal(restoredListQuery('/blog', labels, 'newest'), undefined);
+  listDetailLink('/blog/entry', 'title').onNavigate();
+  assert.equal(window.history.state.listFocus.filtersOpen, true);
+  assert.equal(restoredListQuery('/projects', labels, 'newest'), undefined);
+  assert.deepEqual(restoredListQuery('/blog', labels, 'newest'), {
+    search: 'API', sort: 'title', filters: ['next', 'web'], page: 2,
+  });
+});
+
+test('상세에서 복귀하면 같은 글의 다른 링크가 아닌 진입한 링크에 초점이 돌아온다', t => {
+  const { listDetailLink, restoreDetailFocus } = require('../src/lib/public-list-history.ts');
+  const { JSDOM } = require('jsdom');
+  const dom = new JSDOM('<main id="main-content" tabindex="-1"><input><article><a>제목</a><a>글 읽기</a></article></main>', {
+    url: 'https://example.com/blog?q=css&page=2#blog-list-results',
+    pretendToBeVisual: true,
+  });
+  const previous = { window: global.window, document: global.document };
+  global.window = dom.window;
+  global.document = dom.window.document;
+  t.after(() => { dom.window.close(); Object.assign(global, previous); });
+  const url = window.location.href;
+  window.history.replaceState({ existing: true }, '');
+  const links = [...document.querySelectorAll('a')];
+  const props = ['title', 'action'].map(part => listDetailLink('/blog/entry', part));
+  links.forEach((a, index) => { a.id = props[index].id; a.href = props[index].href; });
+  props[1].onNavigate();
+  assert.equal(window.history.state.existing, true);
+  assert.equal(window.location.href, url);
+  assert.equal(window.history.length, 1);
+  let frame;
+  window.requestAnimationFrame = callback => { frame = callback; return 1; };
+  const focus = links[1].focus.bind(links[1]);
+  links[1].focus = options => { assert.deepEqual(options, { preventScroll: true }); focus(options); };
+  restoreDetailFocus();
+  frame();
+  assert.equal(document.activeElement, links[1]);
+
+  document.querySelector('main').focus();
+  restoreDetailFocus();
+  frame();
+  assert.equal(document.activeElement, links[1], 'WebKit에서 탭 후 본문에 남은 초점도 링크로 이동한다');
+
+  const heading = document.createElement('h2');
+  heading.id = 'blog-list-results';
+  heading.tabIndex = -1;
+  document.querySelector('main').prepend(heading);
+  window.scrollY = 690;
+  props[1].onNavigate();
+  heading.focus();
+  window.scrollY = 295;
+  window.scrollTo = options => { window.scrollY = options.top; };
+  restoreDetailFocus();
+  frame();
+  assert.equal(document.activeElement, links[1], '페이지 이동용 주소가 가리키는 제목보다 진입한 글의 링크를 우선한다');
+  assert.equal(window.scrollY, 690);
+
+  restoreDetailFocus();
+  const input = document.querySelector('input');
+  input.focus();
+  frame();
+  assert.equal(document.activeElement, input, '이미 다른 곳으로 옮긴 초점은 유지한다');
+});

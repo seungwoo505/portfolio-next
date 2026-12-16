@@ -3,6 +3,7 @@
 import "@blocknote/core/fonts/inter.css";
 import "@blocknote/mantine/style.css";
 import { useEffect, useRef, useState } from "react";
+import { ko } from "@blocknote/core/locales";
 import { useCreateBlockNote } from "@blocknote/react";
 import { BlockNoteView } from "@blocknote/mantine";
 import type { BlockEditorValue } from "@/utils/block-content";
@@ -45,6 +46,10 @@ export default function BlockContentEditor({
   const editor = useCreateBlockNote(
     {
       initialContent: initialContentRef.current,
+      dictionary: {
+        ...ko,
+        placeholders: { ...ko.placeholders, default: "글을 쓰거나 / 키로 메뉴를 여세요." },
+      },
       uploadFile: onImageUpload,
       domAttributes: {
         editor: {

@@ -10,9 +10,9 @@ import { SkeletonCard } from "./HomeStateViews";
 
 export function HomeFeaturedProjects({ loading, projects }: { loading: boolean; projects: HomeProject[] }) {
   if (!loading && !projects.length) return null;
-  return <Container id="selected-work" tabIndex={-1} className="noon-work">
+  return <Container id="selected-work" tabIndex={-1} role="region" aria-labelledby="selected-work-heading" className="noon-work section-anchor">
     <div className="work-heading">
-      <h2>대표 프로젝트</h2>
+      <h2 id="selected-work-heading">대표 프로젝트</h2>
       <Link href="/projects" prefetch={false} className="text-link">전체 보기<ArrowRight size={16} aria-hidden="true" /></Link>
     </div>
     {loading ? <SkeletonCard /> : <div className="work-list">
@@ -33,7 +33,7 @@ export function HomeFeaturedProjects({ loading, projects }: { loading: boolean; 
             </div>
             {(technologies.length > 0 || isViewCount(project.view_count)) && <div className="work-tech">
               {technologies.map(tech => <span key={tech}>{tech}</span>)}
-              {isViewCount(project.view_count) && <span>조회 {project.view_count}</span>}
+              {isViewCount(project.view_count) && <span className="whitespace-nowrap">조회 {project.view_count}</span>}
             </div>}
             <ArrowUpRight className="project-arrow" size={23} strokeWidth={1.5} aria-hidden="true" />
           </Link>
@@ -45,9 +45,9 @@ export function HomeFeaturedProjects({ loading, projects }: { loading: boolean; 
 
 export function HomeLatestArticles({ loading, posts }: { loading: boolean; posts: HomePost[] }) {
   if (!loading && !posts.length) return null;
-  return <Container className="border-t border-zinc-200 py-10 sm:py-14 dark:border-zinc-800">
+  return <Container className="border-t border-zinc-200 py-10 sm:py-14 max-lg:pt-7 dark:border-zinc-800">
     <div className="grid gap-6 lg:grid-cols-[0.8fr_1.4fr] lg:gap-16">
-      <div data-reveal>
+      <div data-reveal className="home-section-intro">
         <h2 className="text-2xl font-bold leading-snug tracking-tight sm:text-3xl">개발 기록</h2>
         <p className="muted-text mt-3 max-w-sm text-sm leading-6">개발 중 마주한 문제와 해결 과정을 기록합니다.</p>
         <Link href="/blog" prefetch={false} className="text-link mt-2 min-h-11">모든 글 보기<ArrowRight size={15} aria-hidden="true" /></Link>
@@ -59,11 +59,11 @@ export function HomeLatestArticles({ loading, posts }: { loading: boolean; posts
             {date && <time className="font-mono text-xs muted-text" dateTime={date}>{new Date(date).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' })}</time>}
             {isViewCount(post.view_count) && <span className="muted-text text-xs">조회 {post.view_count}</span>}
           </div>}
-          <h3 className="mt-3 text-lg font-semibold leading-relaxed tracking-tight">
+          <h3 className="mt-3 text-lg font-semibold leading-relaxed tracking-tight max-lg:text-balance">
             <Link href={`/blog/${encodeURIComponent(post.slug)}`} prefetch={false} className="hover:text-teal-700 dark:hover:text-teal-300">{post.title}</Link>
           </h3>
           {post.excerpt && <p className="muted-text mt-3 line-clamp-2 text-sm leading-7">{post.excerpt}</p>}
-          <Link href={`/blog/${encodeURIComponent(post.slug)}`} prefetch={false} className="text-link mt-4 text-xs" aria-label={`글 읽기 · ${post.title}`}>글 읽기<ArrowUpRight size={14} aria-hidden="true" /></Link>
+          <Link href={`/blog/${encodeURIComponent(post.slug)}`} prefetch={false} className="text-link mt-1 min-h-11" aria-label={`글 읽기 · ${post.title}`}>글 읽기<ArrowUpRight size={14} aria-hidden="true" /></Link>
         </article>;
       })}</div>
     </div>
