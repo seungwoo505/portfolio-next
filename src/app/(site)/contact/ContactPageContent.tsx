@@ -24,7 +24,7 @@ const requiredFieldMessages: FieldErrors = {
 const fieldLimits = { name: 120, email: 255, subject: 255, message: 5000 };
 const contactFields = Object.keys(fieldLimits) as ContactField[];
 const isContactField = (id: string): id is ContactField => Object.hasOwn(fieldLimits, id);
-const contactEmailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const contactEmailPattern = /^(?=.{1,64}@)[a-z0-9!#$%&'*+\/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+\/=?^_`{|}~-]+)*@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;
 
 function normalizeContactField(field: ContactField, value: string) {
   const trimmed = value.trim();
@@ -67,6 +67,7 @@ export default function ContactPageContent({ initialSettings }: { initialSetting
   const isSubmitting = submitState === 'pending';
   const [settings, setSettings] = useState<Partial<SiteSettings>>(initialSettings ?? {});
   const [contactStatus, setContactStatus] = useState<ContactStatus>('checking');
+  const [emailCopy, setEmailCopy] = useState(false);
   const [statusAttempt, setStatusAttempt] = useState(0);
   const canRetryStatus = contactStatus === 'unavailable'
     || (contactStatus === 'disabled' && submitState === 'error');
@@ -82,9 +83,10 @@ export default function ContactPageContent({ initialSettings }: { initialSetting
       .catch(() => undefined);
 
     const fetchContactStatus = async () => {
-      const response = await api.get<{ enabled: boolean }>('/public/contact/status')
+      const response = await api.get<{ enabled: boolean; emailCopy?: boolean }>('/public/contact/status')
         .catch(() => undefined);
       const enabled = response?.success ? response.data?.enabled : undefined;
+      if (active) setEmailCopy(enabled === true && response?.data?.emailCopy === true);
       if (typeof enabled === 'boolean') {
         if (active) setContactStatus(enabled ? 'enabled' : 'disabled');
         return;
@@ -279,7 +281,10 @@ export default function ContactPageContent({ initialSettings }: { initialSetting
     onBlur: handleFieldBlur,
     onInvalid: handleInvalidField,
     'aria-invalid': Boolean(fieldErrors[field]),
-    'aria-describedby': fieldErrors[field] ? `${field}-error` : undefined,
+    'aria-describedby': [
+      field === 'email' && emailCopy && 'email-copy-hint',
+      fieldErrors[field] && `${field}-error`,
+    ].filter(Boolean).join(' ') || undefined,
   });
 
   const renderFieldError = (field: ContactField) => fieldErrors[field] && (
@@ -337,6 +342,9 @@ export default function ContactPageContent({ initialSettings }: { initialSetting
                   {renderFieldError('email')}
                 </div>
               </div>
+              {emailCopy && <p id="email-copy-hint" className="text-sm leading-6 muted-text">
+                입력한 이메일로 문의 내용의 사본을 보내고 담당자를 참조에 넣습니다. 주소를 다시 확인해 주세요.
+              </p>}
               <div>
                 <label htmlFor="subject" className="mb-2 block text-sm font-medium text-zinc-700 dark:text-zinc-300">제목 <span className="ml-1 font-normal muted-text">선택</span></label>
                 <input type="text" id="subject" name="subject" value={formData.subject} onChange={handleChange} className="field-input" placeholder={settings.contact_form_subject_placeholder || '문의 제목'} {...validationProps('subject')} />

@@ -51,6 +51,24 @@ async function setup(t, {
   return { harness, pending, sent, notices, requests, tree, form, button, state, input, change, messages };
 }
 
+test('사본을 보내는 경우에만 이메일 입력란에서 원문 발송과 담당자 참조를 안내한다', async t => {
+  for (const emailCopy of [false, true]) {
+    const env = await setup(t, { status: async () => ({ success: true, data: { enabled: true, emailCopy } }) });
+    const help = env.input('email').props['aria-describedby'];
+    if (emailCopy) {
+      assert.ok(help);
+      assert.match(textContent(env.input(help)), /문의.*사본.*담당자.*참조/);
+      await env.change('email', 'a,b@example.org');
+      assert.ok(env.messages.email);
+      env.input('email').props.onBlur({ currentTarget: { id: 'email', value: 'a,b@example.org', validity: {}, setCustomValidity() {} } });
+      await env.harness.flush();
+      assert.deepEqual(env.input('email').props['aria-describedby'].split(' ').sort(), [help, 'email-error'].sort());
+    } else {
+      assert.doesNotMatch(textContent(env.form()), /문의.*사본/);
+    }
+  }
+});
+
 test('문의 전송은 실제 응답까지 pending이고 같은 프레임 중복 제출도 차단한다', async t => {
   const env = await setup(t);
   await env.change('name', '테스터');
