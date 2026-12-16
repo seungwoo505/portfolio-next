@@ -1,5 +1,6 @@
 import type {
   ActivityLog,
+  AdminDashboardStats,
   AdminLoginResponse,
   AdminProfileResponse,
   AdminUser,
@@ -8,11 +9,39 @@ import type {
   ContactMessage,
   Project,
   Skill,
+  SkillCategory,
+  ApiResponse,
 } from "@/types";
 import { api } from "@/lib/api-client";
 import { authApi } from "@/lib/auth-api-client";
 
+type ListParams = { page?: number; limit?: number; status?: 'all' | 'draft' | 'published' };
+type Count = string | number | null;
+type DashboardResponse = {
+  blog: { total: Count; published: Count; drafts: Count };
+  projects: { total: Count; featured: Count };
+  contacts: { total: Count; unread: Count };
+  activities: { total_activities: Count; today: Count };
+};
+
+async function getDashboard(): Promise<ApiResponse<AdminDashboardStats>> {
+  const { data, ...response } = await authApi.get<DashboardResponse>("/admin/dashboard");
+  if (!response.success || !data) return response;
+  const { blog, projects, contacts, activities } = data;
+  return {
+    ...response,
+    data: {
+      blog: { total: Number(blog.total), published: Number(blog.published), drafts: Number(blog.drafts) },
+      projects: { total: Number(projects.total), featured: Number(projects.featured) },
+      contacts: { total: Number(contacts.total), unread: Number(contacts.unread) },
+      activities: { total: Number(activities.total_activities), today: Number(activities.today) },
+    },
+  };
+}
+
 export const skillApi = {
+  getSkills: () => authApi.get<Skill[]>("/admin/skills"),
+  getCategories: () => authApi.get<SkillCategory[]>("/admin/skills/categories"),
   createSkill: (skill: Partial<Skill>) =>
     authApi.post<Skill>("/admin/skills", skill),
   updateSkill: (id: string, skill: Partial<Skill>) =>
@@ -40,16 +69,10 @@ export const adminApi = {
       oldPassword,
       newPassword,
     }),
-  getDashboard: () =>
-    authApi.get<{ stats: Record<string, unknown> }>("/admin/dashboard"),
-  getStats: () =>
-    authApi.get<{
-      blog: { total: number; published: number };
-      projects: { total: number; published: number };
-      contacts: { total: number; unread: number };
-    }>("/admin/dashboard"),
+  getDashboard,
+  getStats: getDashboard,
   blog: {
-    getPosts: (params?: { page?: number; limit?: number; status?: string }) =>
+    getPosts: (params?: ListParams) =>
       authApi.get<BlogPost[]>("/admin/blog/posts", params),
     getPost: (id: string) =>
       authApi.get<BlogPost>(`/admin/blog/posts/slug/${encodeURIComponent(id)}`),
@@ -88,7 +111,7 @@ export const adminApi = {
       authApi.delete<{ message: string }>(`/admin/contacts/${id}`),
   },
   projects: {
-    getProjects: (params?: { page?: number; limit?: number }) =>
+    getProjects: (params?: ListParams & { featured?: boolean }) =>
       authApi.get<Project[]>("/admin/projects", params),
     getProject: (id: string) =>
       authApi.get<Project>(`/admin/projects/slug/${encodeURIComponent(id)}`),

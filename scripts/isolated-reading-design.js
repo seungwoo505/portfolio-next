@@ -119,7 +119,7 @@ async function localResponse(url) {
 
 async function measureHome() {
   const health = await localResponse(`${apiUrl}/health`);
-  gate('Synthetic API health marker', JSON.parse(health.body.toString()).data?.fixture === true);
+  gate('Synthetic API health marker', JSON.parse(health.body.toString()).fixture === true);
   const sources = [
     { name: 'posts', pathname: '/public/posts?limit=2&featured=true' },
     { name: 'projects', pathname: '/public/projects?limit=2&featured=true' },

@@ -6,6 +6,10 @@ const { createHarness, loadWithMocks, nodes, textContent } = require('./helpers/
 
 const source = file => path.resolve(__dirname, '../src/app', file);
 const button = (tree, label) => nodes(tree, node => node.type === 'button' && textContent(node) === label)[0];
+const skillApiFor = (items) => ({
+  getSkills: async () => ({ success: true, data: items }),
+  getCategories: async () => ({ success: true, data: [] }),
+});
 
 function setup(t, api) {
   const harness = createHarness();
@@ -76,9 +80,8 @@ test('카테고리명 입력은 IME 조합 확정 Enter를 저장 요청으로 �
   const requests = [];
   let finish;
   const saving = new Promise(resolve => { finish = resolve; });
-  const getSkills = async () => ({ success: true, data: { skills: [], categories: [] } });
   const { harness, mocks } = setup(t, {
-    personalApi: { getSkills },
+    skillApi: skillApiFor([]),
     authApi: { createCategory: name => { requests.push(name); return saving; } },
   });
   harness.mount(loadWithMocks(source('admin/skills/page.tsx'), mocks).default);
@@ -182,7 +185,7 @@ for (const kind of ['blog', 'projects', 'skills']) {
   for (const count of [undefined, 0]) test(kind + ' 관리자 화면의 수치를 구별한다 ' + (count ?? '미등록'), async t => {
     const item = { view_count: count, proficiency_level: count, id: '1', title: '제목', name: '기술', description: '', slug: 'local', content: '', tags: [], created_at: '2026-01-01', updated_at: '2026-01-02' };
     const { harness, mocks } = setup(t, {
-      personalApi: { getSkills: async () => ({ success: true, data: { skills: [item], categories: [] } }) },
+      skillApi: skillApiFor([item]),
       authApi: { get: async () => ({ success: true, data: [item] }) },
     });
     Object.assign(global.window, { addEventListener() {}, removeEventListener() {} });

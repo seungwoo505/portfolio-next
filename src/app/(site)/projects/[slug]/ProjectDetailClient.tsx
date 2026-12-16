@@ -119,7 +119,7 @@ function ProjectDetailContent({ slug, showRelated = true, initialProject, initia
   const { projectUrl, githubUrl } = projectLinks(project);
   const isOngoing = project.is_ongoing == null ? project.status === 'in_progress' : isProjectFlagEnabled(project.is_ongoing);
   const status = isOngoing ? '진행 중'
-    : project.status === 'planning' ? '기획 단계'
+    : project.status === 'planning' || project.status === 'planned' ? '기획 단계'
     : project.status === 'on_hold' ? '진행 보류'
     : project.status === 'completed' ? '완료된 프로젝트' : undefined;
   const dateFormat = new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long', timeZone: 'Asia/Seoul' });

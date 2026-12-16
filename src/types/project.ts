@@ -43,7 +43,7 @@ export interface Project {
   image_url?: string;
   featured_image?: string;
   slug: string;
-  status: 'planning' | 'in_progress' | 'completed' | 'on_hold';
+  status: 'planned' | 'planning' | 'in_progress' | 'completed' | 'on_hold';
   featured: boolean;
   is_featured?: boolean | 0 | 1;
   is_published?: boolean | 0 | 1;

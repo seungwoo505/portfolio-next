@@ -74,7 +74,7 @@ function createFixtureRouter() {
   return async ({ method = 'GET', path, body = {}, authorization, userAgent = '' }) => {
     const url = new URL(path, 'http://127.0.0.1');
     const pathname = decodeURIComponent(url.pathname).replace(/\/$/, '');
-    if (pathname === '/health') return success({ status: 'ok', fixture: true, timestamp });
+    if (pathname === '/health') return { status: 200, body: { status: 'healthy', fixture: true, timestamp, uptime: '1s' } };
     // Fault controls belong only to this synthetic, loopback-bound verification API.
     if (pathname === '/__fixture/faults') {
       if (authorization !== `Bearer ${token}`) return failure(401, '로컬 검증 토큰이 필요합니다.');
@@ -106,7 +106,7 @@ function createFixtureRouter() {
     if (pathname === '/admin/logout') return success({ message: '로컬 로그아웃' });
     if (pathname === '/admin/password') return success({ message: '로컬 비밀번호 검증 완료' });
     if (pathname === '/admin/upload/image') return success({ url: cover });
-    if (pathname === '/admin/dashboard') return success({ blog: { total: posts.length, published: posts.length, drafts: 0 }, projects: { total: projects.length, featured: 3 }, contacts: { total: collections.contacts.length, unread: collections.contacts.filter((item) => item.status === 'unread').length }, activities: { total: 0, today: 0 } });
+    if (pathname === '/admin/dashboard') return success({ blog: { total: posts.length, published: posts.length, drafts: 0 }, projects: { total: projects.length, featured: 3 }, contacts: { total: collections.contacts.length, unread: collections.contacts.filter((item) => item.status === 'unread').length }, activities: { total_activities: '24', today: '2' } });
     if (pathname === '/public/profile' || pathname === '/admin/personal-info') {
       if (method === 'PUT') Object.assign(profile, body);
       return success(profile);

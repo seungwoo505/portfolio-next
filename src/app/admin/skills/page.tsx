@@ -1,7 +1,7 @@
 'use client';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from '@headlessui/react';
-import { personalApi, skillApi, authApi } from '@/lib/api';
+import { skillApi, authApi } from '@/lib/api';
 import { isProficiency } from '@/lib/content-summary';
 import { Skill } from '@/types';
 import SkillModal from './components/SkillModal';
@@ -32,6 +32,13 @@ export default function AdminSkillsPage() {
   });
   const categoryInputRef = useRef<HTMLInputElement>(null);
   const categoryRequestPending = useRef(false);
+  const refreshSkills = useCallback(async () => {
+    const [skills, categories] = await Promise.all([skillApi.getSkills(), skillApi.getCategories()]);
+    ensureApiSuccess(skills, '기술 스택을 불러올 수 없습니다.');
+    ensureApiSuccess(categories, '카테고리 목록을 불러올 수 없습니다.');
+    setSkills(skills.data ?? []);
+    setCategories(categories.data ?? []);
+  }, []);
   /**
    * @description 모든 기술과 카테고리 정보를 불러옵니다.
    * @returns {Promise<void>}
@@ -40,10 +47,7 @@ export default function AdminSkillsPage() {
     try {
       setLoading(true);
       setLoadError(null);
-      const response = await personalApi.getSkills();
-      ensureApiSuccess(response, '기술 스택을 불러올 수 없습니다.');
-      setSkills(response.data?.skills || []);
-      setCategories(response.data?.categories || []);
+      await refreshSkills();
     } catch (error) {
       const errorMessage = getErrorMessage(error, '기술 스택을 불러오는 중 오류가 발생했습니다.');
       setLoadError(errorMessage);
@@ -53,7 +57,7 @@ export default function AdminSkillsPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [refreshSkills]);
   useEffect(() => {
     loadSkills();
   }, [loadSkills]);
@@ -143,12 +147,6 @@ export default function AdminSkillsPage() {
   const closeCategoryModal = () => {
     if (!categoryRequestPending.current) setIsCategoryModalOpen(false);
   };
-  const refreshCategories = async () => {
-    const response = await personalApi.getSkills();
-    ensureApiSuccess(response, '카테고리 목록을 새로고침하지 못했습니다.');
-    setSkills(response.data?.skills || []);
-    setCategories(response.data?.categories || []);
-  };
   const updateCategories = async (update: () => Promise<void>, errorMessage: string) => {
     if (categoryRequestPending.current) return;
     categoryRequestPending.current = true;
@@ -176,7 +174,7 @@ export default function AdminSkillsPage() {
       if (categoryInputRef.current) {
         categoryInputRef.current.value = '';
       }
-      await refreshCategories();
+      await refreshSkills();
       toast.success('카테고리가 추가되었습니다.');
     }, errorMessage);
   };
@@ -190,7 +188,7 @@ export default function AdminSkillsPage() {
     return updateCategories(async () => {
       const response = await authApi.deleteCategory(categoryId);
       ensureApiSuccess(response, errorMessage);
-      await refreshCategories();
+      await refreshSkills();
       toast.success('카테고리가 삭제되었습니다.');
     }, errorMessage);
   };

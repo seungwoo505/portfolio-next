@@ -13,7 +13,7 @@ import {
   Shield,
   Tag
 } from 'lucide-react';
-import { authApi } from '@/lib/api';
+import { adminApi } from '@/lib/api';
 import { AdminDashboardStats } from '@/types';
 import { ensureApiSuccess, getErrorMessage } from '@/utils/api-response';
 import { AdminErrorState } from './components/AdminState';
@@ -43,9 +43,9 @@ export default function AdminDashboard() {
     try {
       setStatsLoading(true);
       setStatsError(null);
-      const response = await authApi.get('/admin/dashboard');
+      const response = await adminApi.getDashboard();
       ensureApiSuccess(response, '대시보드 데이터를 불러올 수 없습니다.');
-      setStats((response.data || null) as AdminDashboardStats | null);
+      setStats(response.data ?? null);
     } catch (error) {
       const errorMessage = getErrorMessage(error, '대시보드 데이터를 불러올 수 없습니다.');
       setStatsError(errorMessage);
@@ -226,7 +226,7 @@ export default function AdminDashboard() {
                   <p className="text-slate-500 dark:text-slate-400">
                     총 {stats?.contacts.total || 0}개의 메시지
                   </p>
-                  {stats?.contacts.unread ? (
+                  {stats && stats.contacts.unread > 0 ? (
                     <p className="text-sm text-blue-600 dark:text-blue-400 mt-1">
                       {stats.contacts.unread}개의 읽지 않은 메시지
                     </p>

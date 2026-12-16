@@ -133,5 +133,14 @@ export const personalApi = {
 };
 
 export const generalApi = {
-  healthCheck: () => api.get<{ status: string; timestamp: string }>("/health"),
+  async healthCheck() {
+    const response: unknown = await api.get("/health");
+    if (!response || typeof response !== "object"
+      || !("status" in response) || response.status !== "healthy"
+      || !("timestamp" in response) || typeof response.timestamp !== "string"
+      || !("uptime" in response) || typeof response.uptime !== "string") {
+      throw new Error("서버 상태 응답을 확인할 수 없습니다.");
+    }
+    return { status: response.status, timestamp: response.timestamp, uptime: response.uptime };
+  },
 };
