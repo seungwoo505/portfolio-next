@@ -114,7 +114,9 @@ async function publicInteractions() {
     const filters = page.locator('[aria-label="기술 스택 필터"] button').filter({ hasNotText: '전체' });
     assert.ok(await filters.count() >= 2);
     await filters.nth(0).click(); await filters.nth(1).click();
-    assert.equal(await page.locator('[aria-label="기술 스택 필터"] button[aria-pressed="true"]').count(), 2);
+    const selectedFilters = page.locator('[aria-label="기술 스택 필터"] button[aria-pressed="true"]');
+    await selectedFilters.nth(1).waitFor({ state: 'visible' });
+    assert.equal(await selectedFilters.count(), 2);
     await page.locator('[data-all-projects]').click();
     await page.getByRole('combobox', { name: '프로젝트 정렬 방식 선택' }).selectOption('title');
     const pagination = page.getByRole('navigation', { name: '페이지 이동' });
