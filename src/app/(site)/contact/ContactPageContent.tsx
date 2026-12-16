@@ -345,7 +345,7 @@ export default function ContactPageContent({ initialSettings }: { initialSetting
                 </div>
               </div>
               {emailCopy && <p id="email-copy-hint" className="text-sm leading-6 muted-text">
-                입력한 이메일로 문의 내용의 사본을 보내고 담당자를 참조에 넣습니다. 주소를 다시 확인해 주세요.
+                입력하신 이메일로 문의 내역을 보내드립니다.
               </p>}
               <div>
                 <label htmlFor="subject" className="mb-2 block text-sm font-medium text-zinc-700 dark:text-zinc-300">제목 <span className="ml-1 font-normal muted-text">선택</span></label>
