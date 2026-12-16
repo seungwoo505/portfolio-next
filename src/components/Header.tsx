@@ -12,10 +12,10 @@ import type { SiteSettings } from "@/types";
 
 const NAV_ITEMS = [
   { href: "/", label: "홈" },
-  { href: "/projects", label: "프로젝트" },
   { href: "/about", label: "소개" },
+  { href: "/projects", label: "프로젝트" },
   { href: "/blog", label: "블로그" },
-  { href: "/contact", label: "연락처" },
+  { href: "/contact", label: "연락하기" },
 ];
 
 export default function Header({ settings = {} }: { settings?: SiteSettings } = {}) {
@@ -131,7 +131,7 @@ export default function Header({ settings = {} }: { settings?: SiteSettings } = 
             <span ref={activeIndicator} data-nav-indicator aria-hidden="true" className="brand-navigation-indicator" />
             {items.filter(item => item.href !== '/').map(item => (
               <Link key={item.href} href={item.href} prefetch={false} aria-current={currentLocation(item.href)}>
-                {item.href === '/contact' ? <>연락하기<ArrowUpRight size={16} aria-hidden="true" /></> : item.label}
+                {item.label}{item.href === '/contact' && <ArrowUpRight size={16} aria-hidden="true" />}
               </Link>
             ))}
           </nav>

@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
+const { JSDOM } = require('jsdom');
 const { loadWithMocks } = require('./helpers/react-harness.cjs');
 const data = require('@/lib/public-site-data');
 const source = name => path.resolve(__dirname, '../src', name);
@@ -43,6 +44,16 @@ test('홈의 검색 결과와 공유 정보에 공개한 제목, 설명과 작�
   assert.equal(meta.twitter.description, settings.site_description);
   assert.equal(meta.authors[0].name, settings.meta_author);
   assert.deepEqual(meta.keywords, ['웹', '서버']);
+});
+
+test('헤더는 데스크톱과 모바일에서 소개, 프로젝트, 블로그, 연락하기 순으로 연결한다', () => {
+  const Header = loadWithMocks(source('components/Header.tsx'), { 'next/navigation': { usePathname: () => '/' } }).default;
+  const header = JSDOM.fragment(renderToStaticMarkup(React.createElement(Header)));
+  const links = label => Array.from(header.querySelectorAll(`nav[aria-label="${label}"] a`),
+    link => [link.textContent.trim(), link.getAttribute('href')]);
+  const sections = [['소개', '/about'], ['프로젝트', '/projects'], ['블로그', '/blog'], ['연락하기', '/contact']];
+  assert.deepEqual(links('주요 메뉴'), sections);
+  assert.deepEqual(links('모바일 메뉴'), [['홈', '/'], ...sections]);
 });
 
 test('사이트 메뉴, 푸터와 사이트맵은 숨긴 섹션을 제외하고 브랜드명을 반영한다', async () => {
