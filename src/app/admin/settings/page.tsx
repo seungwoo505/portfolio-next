@@ -4,7 +4,7 @@ import { useAdmin } from '@/contexts/AdminContext';
 import { authApi } from '@/lib/api';
 import { DEFAULT_OG_IMAGE_URL, SITE_URL } from '@/lib/site-config';
 import toast from 'react-hot-toast';
-import { fontLabels, publicAsset, themeLabels, toggleSettings } from '@/lib/public-settings';
+import { contactNoticeKeys, contactNoticeText, fontLabels, publicAsset, themeLabels, toggleSettings } from '@/lib/public-settings';
 import TwoFactorPanel from './TwoFactorPanel';
 import type { AdminSettingEntry, AdminSettingsMap } from '@/types';
 import { ensureApiSuccess, getErrorMessage } from '@/utils/api-response';
@@ -38,7 +38,8 @@ const help: Record<string, string> = {
   enable_projects: '홈과 메뉴에서 프로젝트를 표시하고 목록과 상세 페이지를 엽니다.',
   enable_blog: '홈과 메뉴에서 글을 표시하고 목록과 상세 페이지를 엽니다.',
   enable_search: '프로젝트와 블로그 목록에서 검색을 사용할 수 있습니다.',
-  contact_form_error_message: '서버의 별도 오류 안내가 없을 때 표시합니다.',
+  contact_form_success_message: '문의가 접수되면 표시합니다. Enter 키로 줄을 바꿀 수 있습니다.',
+  contact_form_error_message: '서버의 별도 오류 안내가 없을 때 표시합니다. Enter 키로 줄을 바꿀 수 있습니다.',
   contact_phone: '공개하면 연락처 페이지에 전화 링크로 표시합니다.',
   contact_address: '공개하면 연락처 페이지에 표시합니다. 상세 주소 등 민감한 정보는 제외해 주세요.',
   enable_comments: '‘공개’와 ‘사용’을 모두 선택하면 댓글을 받습니다. 댓글 관리에서 승인한 내용만 방문자에게 보입니다.',
@@ -270,6 +271,11 @@ export default function SettingsPage() {
     const invalid = changedKeys.includes(key) && settingError(key, setting.value);
     const description = [help[key] && id + '-help', invalid && id + '-error'].filter(Boolean).join(' ') || undefined;
     const props = { id, 'aria-describedby': description, 'aria-invalid': Boolean(invalid) };
+    if (contactNoticeKeys.has(key)) {
+      return <textarea {...props} rows={3} className="field-input resize-y"
+        value={contactNoticeText(setting.value)}
+        onChange={event => handleSettingChange(key, contactNoticeText(event.target.value))} />;
+    }
     if (key === 'allowed_file_types') {
       const selected = Array.isArray(setting.value) ? setting.value : [];
       return <div {...props} role="group" aria-labelledby={id + '-label'} className="flex flex-wrap gap-2">

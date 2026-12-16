@@ -12,6 +12,13 @@ export function contactDescription(settings?: SiteSettings) {
   return publicText(settings?.contact_description) || '궁금한 점이나 협업하고 싶은 일이 있다면 메시지를 남겨주세요.';
 }
 
+export const contactNoticeKeys = new Set(['contact_form_success_message', 'contact_form_error_message']);
+
+export function contactNoticeText(value: unknown) {
+  // 기존 한 줄 입력란에 저장된 줄바꿈 표기도 지원한다.
+  return typeof value === 'string' ? value.replace(/\\r\\n|\\n|\r\n?/g, '\n') : '';
+}
+
 export function publicLink(value: unknown) {
   const text = publicText(value);
   if (!/^https?:\/\//i.test(text)) return;

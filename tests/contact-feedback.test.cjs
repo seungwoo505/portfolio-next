@@ -394,6 +394,34 @@ test('문의 성공 응답은 전송 대기 중 작성한 다음 문의를 지�
   assert.equal(env.input('message').props.value, '');
 });
 
+test('접수 알림의 줄바꿈을 복원해도 문의자가 입력한 본문은 유지한다', async t => {
+  const sent = [];
+  const env = await setup(t, {
+    settings: { contact_form_success_message: '접수 완료!\\n다시 연락드리겠습니다.' },
+    sendMessage: async body => { sent.push(body); return { success: true }; },
+  });
+  const message = '코드 예시 \\n\n두 번째 줄';
+  for (const [key, value] of Object.entries({ name: '테스터', email: 'a@example.test', message })) await env.change(key, value);
+  await env.form().props.onSubmit({ preventDefault() {} });
+  assert.equal(sent[0].message, message);
+  assert.deepEqual(env.notices.at(-1), ['success', '접수 완료!\n다시 연락드리겠습니다.']);
+});
+
+test('실패 안내의 줄바꿈은 알림과 폼 아래 오류 문구에 모두 유지한다', async t => {
+  const env = await setup(t, {
+    settings: { contact_form_error_message: '전송 실패\\r\\n다시 시도해 주세요.' },
+    sendMessage: async () => ({ success: false }),
+  });
+  for (const [key, value] of Object.entries({ name: '테스터', email: 'a@example.test', message: '문의' })) await env.change(key, value);
+  await env.form().props.onSubmit({ preventDefault() {} });
+  await env.harness.flush();
+  const expected = '전송 실패\n다시 시도해 주세요.';
+  assert.deepEqual(env.notices.at(-1), ['error', expected]);
+  const alert = nodes(env.tree(), node => node.props?.role === 'alert').find(node => textContent(node) === expected);
+  assert.ok(alert);
+  assert.match(alert.props.className, /whitespace-pre-(line|wrap)/);
+});
+
 test('공개 문의 설정의 접수 시간과 버튼, 성공 문구를 사용한다', async t => {
   const env = await setup(t, { settings: {
     business_hours: '월요일 오후', contact_form_submit_text: '문의 접수',

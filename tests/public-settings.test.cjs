@@ -138,6 +138,26 @@ test('예전 공개 설정의 문자열 스위치와 개수를 한 번만 정리
   assert.equal(original.enable_blog, 'false');
 });
 
+test('공개 설정에서 문의 결과 안내만 줄바꿈을 유지하며 일반 텍스트로 표시한다', async () => {
+  const settings = {
+    contact_form_success_message: '접수 완료\\n감사합니다.',
+    contact_form_error_message: '오류\n<확인>',
+    contact_form_submit_text: '원문\\n유지',
+  };
+  const Page = loadWithMocks(source('app/(site)/settings/page.tsx'), {
+    '@/lib/public-site-data': { getPublicSettings: async () => ({ success: true, data: settings }) },
+  }).default;
+  const { document } = new JSDOM(renderToStaticMarkup(await Page())).window;
+  const values = [...document.querySelectorAll('dd span')];
+  for (const message of ['접수 완료\n감사합니다.', '오류\n<확인>']) {
+    const element = values.find(span => span.textContent === message);
+    assert.ok(element);
+    assert.match(element.className, /whitespace-pre-(line|wrap)/);
+    assert.equal(element.childElementCount, 0);
+  }
+  assert.ok(values.some(span => span.textContent === '원문\\n유지'));
+});
+
 test('공개 설정에서 RSS와 기본 화면 모드를 표시하고 내부 보안 값은 제외한다', async () => {
   const Page = loadWithMocks(source('app/(site)/settings/page.tsx'), {
     '@/lib/public-site-data': { getPublicSettings: async () => ({ success: true, data: { enable_rss: true, dark_mode: 'dark', session_timeout: 720 } }) },

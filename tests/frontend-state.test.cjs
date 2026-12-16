@@ -219,6 +219,29 @@ async function settingsEditor(t, initial = {}) {
   };
 }
 
+test('연락처 설정의 성공·실패 안내를 여러 줄로 편집하고 각 공개 상태를 유지한다', async t => {
+  const editor = await settingsEditor(t, {
+    contact_form_success_message: { type: 'string', value: '접수 완료\\n감사합니다.', is_public: true },
+    contact_form_error_message: { type: 'string', value: '오류\n다시 시도해 주세요.', is_public: false },
+  });
+  await editor.tab('contact');
+  const fields = nodes(editor.tree(), node => node.type === 'textarea');
+  assert.deepEqual(fields.map(node => node.props.id), ['setting-contact_form_success_message', 'setting-contact_form_error_message']);
+  assert.equal(editor.field('contact_form_success_message').value, '접수 완료\n감사합니다.');
+  assert.equal(editor.field('contact_form_error_message').value, '오류\n다시 시도해 주세요.');
+  assert.equal(editor.field('contact_form_submit_text').type, 'text');
+  assert.equal(editor.requests.length, 0);
+  await editor.change('contact_form_success_message', '문의가 접수됐습니다.\n\n곧 연락드리겠습니다.');
+  await editor.change('contact_form_error_message', '오류입니다.\\r\\n다시 시도해 주세요.');
+  await editor.save();
+  const saved = editor.requests[0].settings;
+  assert.deepEqual(Object.keys(saved).sort(), ['contact_form_error_message', 'contact_form_success_message']);
+  assert.equal(saved.contact_form_success_message.value, '문의가 접수됐습니다.\n\n곧 연락드리겠습니다.');
+  assert.equal(saved.contact_form_success_message.is_public, true);
+  assert.equal(saved.contact_form_error_message.value, '오류입니다.\n다시 시도해 주세요.');
+  assert.equal(saved.contact_form_error_message.is_public, false);
+});
+
 test('관리자 설정의 페이지당 개수는 기본 6개이며 다른 탭에서 저장해도 범위를 검증한다', async t => {
   const editor = await settingsEditor(t);
   await editor.tab('other');

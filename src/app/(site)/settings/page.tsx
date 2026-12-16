@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import { fontLabels, publicLink, themeLabels } from '@/lib/public-settings';
+import { contactNoticeKeys, contactNoticeText, fontLabels, publicLink, themeLabels } from '@/lib/public-settings';
 import type { Metadata } from 'next';
 import { Heading } from '@/components/ui/heading';
 import { DescriptionList, DescriptionTerm, DescriptionDetails } from '@/components/ui/description-list';
@@ -46,6 +46,9 @@ export default async function SettingsPage() {
       case 'number':
         return <span className="font-mono text-teal-700 dark:text-teal-400">{value}</span>;
       case 'string':
+        if (contactNoticeKeys.has(key)) {
+          return <span className="whitespace-pre-line text-zinc-900 dark:text-zinc-100">{contactNoticeText(value)}</span>;
+        }
         if (key === 'dark_mode' && Object.hasOwn(themeLabels, value)) return themeLabels[value as keyof typeof themeLabels];
         if (key === 'font_family' && Object.hasOwn(fontLabels, value)) return fontLabels[value as keyof typeof fontLabels];
         if (key.endsWith('_color') && /^#[0-9a-f]{6}$/i.test(value)) {
@@ -103,6 +106,8 @@ export default async function SettingsPage() {
       contact_email: '연락처용 이메일 주소입니다.',
       contact_phone: '연락 가능한 전화번호입니다.',
       contact_address: '연락처 페이지에 공개된 주소입니다.',
+      contact_form_success_message: '문의 전송 성공 메시지입니다.',
+      contact_form_error_message: '문의 전송 실패 메시지입니다.',
       business_hours: '업무 가능 시간입니다.',
       social_github: 'GitHub 프로필 링크입니다.',
       social_linkedin: 'LinkedIn 프로필 링크입니다.',

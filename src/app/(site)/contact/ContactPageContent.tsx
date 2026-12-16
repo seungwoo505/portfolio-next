@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import Link from 'next/link';
-import { contactDescription, publicText, settingEnabled } from '@/lib/public-settings';
+import { contactDescription, contactNoticeText, publicText, settingEnabled } from '@/lib/public-settings';
 import { api, contactApi } from "@/lib/api";
 import { ApiRequestError, getApiResponseMessage } from "@/lib/api-client";
 import { ContactMessage, SiteSettings } from "@/types";
@@ -66,6 +66,8 @@ export default function ContactPageContent({ initialSettings }: { initialSetting
   const draftRevision = useRef(0);
   const isSubmitting = submitState === 'pending';
   const [settings, setSettings] = useState<Partial<SiteSettings>>(initialSettings ?? {});
+  const successNotice = contactNoticeText(settings.contact_form_success_message).trim();
+  const errorNotice = contactNoticeText(settings.contact_form_error_message).trim();
   const [contactStatus, setContactStatus] = useState<ContactStatus>('checking');
   const [emailCopy, setEmailCopy] = useState(false);
   const [statusAttempt, setStatusAttempt] = useState(0);
@@ -219,7 +221,7 @@ export default function ContactPageContent({ initialSettings }: { initialSetting
       if (response.success) {
         const hasNewDraft = draftRevision.current !== submittedRevision;
         setSubmitState(hasNewDraft ? 'idle' : 'success');
-        toast.success(settings.contact_form_success_message?.trim() || response.message || '메시지가 성공적으로 전송되었습니다!');
+        toast.success(successNotice || response.message || '메시지가 성공적으로 전송되었습니다!');
         if (!hasNewDraft) {
           setFormData({ name: '', email: '', subject: '', message: '' });
           setFieldErrors({});
@@ -230,14 +232,14 @@ export default function ContactPageContent({ initialSettings }: { initialSetting
         }
       } else {
         if (response.code === 'CONTACT_FORM_DISABLED') setContactStatus('disabled');
-        showSubmitError(response.message || settings.contact_form_error_message?.trim() || '전송 중 오류가 발생했습니다.');
+        showSubmitError(response.message || errorNotice || '전송 중 오류가 발생했습니다.');
       }
     } catch (error) {
       if (error instanceof ApiRequestError) {
-        const fallback = error.status === 429 ? error.message : settings.contact_form_error_message?.trim() || '전송 중 오류가 발생했습니다.';
+        const fallback = error.status === 429 ? error.message : errorNotice || '전송 중 오류가 발생했습니다.';
         showSubmitError(getApiResponseMessage(error.response.data, fallback));
       } else {
-        showSubmitError(settings.contact_form_error_message?.trim() || '네트워크 오류가 발생했습니다.');
+        showSubmitError(errorNotice || '네트워크 오류가 발생했습니다.');
       }
     } finally {
       submitting.current = false;
@@ -298,7 +300,7 @@ export default function ContactPageContent({ initialSettings }: { initialSetting
   const contactAlternative = contactEmail ? (
     <a href={`mailto:${contactEmail}`} className="text-link underline break-all">{contactEmail}</a>
   ) : <Link href="/about" prefetch={false} className="text-link underline">소개 페이지 보기</Link>;
-  const submitErrorNotice = submitError && <p role="alert" className="text-sm leading-6 text-red-700 dark:text-red-400">{submitError}</p>;
+  const submitErrorNotice = submitError && <p role="alert" className="whitespace-pre-line text-sm leading-6 text-red-700 dark:text-red-400">{submitError}</p>;
 
   return (
     <>
