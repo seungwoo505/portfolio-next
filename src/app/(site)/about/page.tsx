@@ -140,7 +140,7 @@ export default async function AboutPage() {
           <span className="noon-mark" aria-hidden="true" />
           <div>
             <h2 id="noonday-heading">왜 Noonday인가요?</h2>
-            <p>그림자가 짧아지고 윤곽이 또렷해지는 정오처럼, 제가 만든 것과 그 과정에서 내린 결정을 선명하게 보여주고 싶었습니다.</p>
+            <p>그림자가 짧아지고 사물의 윤곽이 또렷해지는 정오처럼, 제가 무엇을 만들었고 왜 그렇게 만들었는지 선명하게 보여주고 싶었습니다.</p>
           </div>
         </section>
         <section className="mt-16 border-t border-zinc-200 pt-10 dark:border-zinc-800"><h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">함께 이야기해요.</h2><p className="mt-3 muted-text">프로젝트와 협업에 관한 이야기를 기다립니다.</p><div className="mt-6 flex flex-wrap gap-3"><Link href="/contact" prefetch={false} className="action-primary">연락하기</Link>{settings?.enable_projects !== false && <Link href="/projects" prefetch={false} className="action-secondary">프로젝트 보기</Link>}</div></section>
