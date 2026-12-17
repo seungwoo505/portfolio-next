@@ -48,7 +48,9 @@ for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => stop());
 server.on('error', (error) => { console.error(error); stop(1); });
 function run(args, entry = next) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, [entry, ...args], { cwd: root, env, stdio: 'inherit', windowsHide: true });
+    const launcher = entry === next && args[0] === 'start' && env.PORTFOLIO_CLUSTER_LAUNCHER;
+    const command = launcher ? [launcher, entry, ...args] : [entry, ...args];
+    const child = spawn(process.execPath, command, { cwd: root, env, stdio: 'inherit', windowsHide: true });
     children.add(child);
     if (entry === next) {
       fs.mkdirSync(path.join(root, '.verification'), { recursive: true });

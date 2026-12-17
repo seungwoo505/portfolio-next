@@ -556,6 +556,10 @@ export default async function sitemap() {
 
 ### **Next 서버 배포**
 
+OCI에서는 하나의 빌드 디렉터리에서 두 Next.js 워커가 `127.0.0.1:3100`을 공유합니다. 릴리스의 `backend/scripts/cluster.cjs`가 두 워커를 관리합니다. 워커마다 증분 캐시가 따로 남지 않도록 `cacheMaxMemorySize`를 0으로 설정합니다. 공유 요청 제한과 중복 처리는 API에서 관리합니다.
+
+로컬에서 `npm run isolated:build`를 마친 뒤 `PORTFOLIO_CLUSTER_LAUNCHER="$PWD/../portfolio-server/scripts/cluster.cjs" npm run isolated:check`로 같은 실행기를 사용해 브라우저 검사를 할 수 있습니다.
+
 OCI 배포에 [GitHub Actions](.github/workflows/portfolio-release.yml)를 사용합니다. PR에서는 린트, 테스트와 격리 빌드를 실행합니다. `main` 변경 시 [공통 워크플로](https://github.com/seungwoo505/Portfolio2/blob/main/.github/workflows/portfolio-release.yml)가 웹과 API를 함께 검증합니다. 저장소 변수 `PORTFOLIO_AUTO_DEPLOY`가 `true`이면 검증한 두 커밋을 한 릴리스로 배포합니다. 서버 초기화와 운영 설정은 Portfolio2 작업 폴더의 `deploy/ansible/README.md`를 따릅니다.
 
 ```bash

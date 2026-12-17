@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 import { getImageRemotePatterns } from "./src/lib/image-policy";
 
 const nextConfig: NextConfig = {
+  // 같은 빌드 디렉터리를 사용하는 두 워커가 각자 오래된 응답을 보관하지 않도록 한다.
+  cacheMaxMemorySize: 0,
   experimental: {
     optimizePackageImports: [
       'lucide-react', 
