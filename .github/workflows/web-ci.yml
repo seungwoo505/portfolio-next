@@ -25,6 +25,13 @@ jobs:
           npm run lint
           npm test
           npm run isolated:build
+      - name: 두 프런트 워커의 공개 콘텐츠 캐시 검사
+        run: |
+          if ! command -v redis-server >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends redis-server
+          fi
+          npm run test:valkey
       - name: 격리 환경 브라우저 검사
         run: |
           node node_modules/playwright/cli.js install --with-deps chromium --only-shell

@@ -72,18 +72,17 @@ test('프로젝트는 primary/fallback 모두 캐시를 우회하며 기존 제�
   assert.deepEqual(requests.map(({ init }) => [init.cache, init.next]), [['no-store', undefined], ['no-store', undefined]]);
 });
 
-test('홈, 소개와 글·프로젝트의 관리자 편집 데이터는 서버 캐시를 우회한다', async t => {
+test('공개 캐시를 사용할 수 없을 때에는 Next 파일 캐시와 비공개 응답 저장을 피한다', async t => {
   const { server, requests } = setupFetch(t, [{ status: 200 }]);
   for (const path of [
     '/public/projects', '/public/posts', '/public/posts/detail', '/public/posts/tag/tag-a',
     '/public/settings', '/public/contributions', '/public/profile', '/public/skills',
     '/public/skills/featured', '/public/experiences/timeline', '/public/interests', '/public/tags',
+    '/public/social-links', '/admin/settings', '/public/contact',
   ]) {
     await server.serverFetch(path);
     assert.equal(requests.at(-1).init.cache, 'no-store', path);
   }
-  await server.serverFetch('/public/social-links');
-  assert.equal(requests.at(-1).init.cache, 'force-cache');
 });
 
 for (const kind of ['projects', 'blog']) {

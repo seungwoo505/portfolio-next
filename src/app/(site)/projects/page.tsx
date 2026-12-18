@@ -9,7 +9,6 @@ import { PROJECT_DEFAULT_SORT, PROJECT_SORT_LABELS } from './list-sort';
 
 const fetchProjects: FetchListBatch<Project> = params => serverFetch<Project[]>('/public/projects', {
   searchParams: { ...params, view: 'list', sort: PROJECT_DEFAULT_SORT, order: 'desc', status: 'published' },
-  revalidateSeconds: 0,
 }).then(response => ({
   ...response,
   data: Array.isArray(response?.data) ? response.data.map(projectSummary) : undefined,

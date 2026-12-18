@@ -9,7 +9,6 @@ import { BLOG_DEFAULT_SORT, POST_SORT_LABELS } from './list-sort';
 
 const fetchPosts: FetchListBatch<RawBlogPost> = params => serverFetch<RawBlogPost[]>('/public/posts', {
   searchParams: { ...params, view: 'list', sort: BLOG_DEFAULT_SORT, order: 'desc' },
-  revalidateSeconds: 0,
 });
 
 export default async function BlogPage({ searchParams }: { searchParams: Promise<ListSearchParams> }) {

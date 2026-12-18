@@ -10,6 +10,7 @@ const resolveFilename = Module._resolveFilename;
 
 // Node 내장 테스트에서 실제 TypeScript/TSX 모듈과 프로젝트 경로 별칭을 읽는다.
 Module._resolveFilename = function (request, parent, ...options) {
+  if (request === 'server-only') return require.resolve('next/dist/compiled/server-only/empty');
   const target = request.startsWith('@/')
     ? path.join(rootDir, 'src', request.slice(2))
     : request;

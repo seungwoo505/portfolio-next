@@ -558,6 +558,14 @@ export default async function sitemap() {
 
 OCI에서는 하나의 빌드 디렉터리에서 두 Next.js 워커가 `127.0.0.1:3100`을 공유합니다. 릴리스의 `backend/scripts/cluster.cjs`가 두 워커를 관리합니다. 워커마다 증분 캐시가 따로 남지 않도록 `cacheMaxMemorySize`를 0으로 설정합니다. 공유 요청 제한과 중복 처리는 API에서 관리합니다.
 
+두 워커는 [서버 전용 공개 콘텐츠 캐시](src/lib/public-content-cache.ts)를 통해 공개 글과 프로젝트의 목록·상세, 인기 태그, 공개 설정·프로필·기여·기술·경력·관심사를 공유합니다. `PORTFOLIO_WORKERS=2`이면 로컬 Valkey의 `127.0.0.1:6379`에 연결하며 `PORTFOLIO_VALKEY_PORT`로 포트를 지정할 수 있습니다. 격리 미리보기에서는 공유 캐시를 끕니다.
+
+- 성공한 공개 JSON만 `portfolio:v1:web:*`에 항목당 256KiB 이하, 최대 60초 동안 보관합니다. HTML, 관리자·문의·인증 요청, 직접 전달한 검색어, 점검·오류·대체 API 응답은 저장하지 않습니다. 원본 요청은 `no-store`로 처리합니다.
+- 관리자 저장을 시작하면 API가 공유 버전 `portfolio:v1:cache:revision`을 올립니다. 저장 중에는 캐시를 우회하고 완료 뒤에는 새 버전만 읽습니다. 이전 버전에서 시작된 조회는 최신 항목을 덮어쓸 수 없습니다. 이미 열린 화면은 다시 요청할 때 변경을 확인합니다.
+- Valkey 연결이나 명령이 250ms를 넘기면 원본 API를 조회하고 2초 뒤부터 다시 연결을 시도합니다.
+
+`redis-server`를 PATH에 추가하거나 `VALKEY_SERVER`에 `valkey-server` 경로를 지정한 뒤 `npm run test:valkey`를 실행합니다. 두 프로세스와 별도의 임시 저장소로 공유·비공개 전환·장애 처리를 검사합니다.
+
 로컬에서 `npm run isolated:build`를 마친 뒤 `PORTFOLIO_CLUSTER_LAUNCHER="$PWD/../portfolio-server/scripts/cluster.cjs" npm run isolated:check`로 같은 실행기를 사용해 브라우저 검사를 할 수 있습니다.
 
 OCI 배포에 [GitHub Actions](.github/workflows/portfolio-release.yml)를 사용합니다. PR에서는 린트, 테스트와 격리 빌드를 실행합니다. `main` 변경 시 [공통 워크플로](https://github.com/seungwoo505/Portfolio2/blob/main/.github/workflows/portfolio-release.yml)가 웹과 API를 함께 검증합니다. 저장소 변수 `PORTFOLIO_AUTO_DEPLOY`가 `true`이면 검증한 두 커밋을 한 릴리스로 배포합니다. 서버 초기화와 운영 설정은 Portfolio2 작업 폴더의 `deploy/ansible/README.md`를 따릅니다.

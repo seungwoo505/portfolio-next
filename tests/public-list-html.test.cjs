@@ -47,7 +47,8 @@ for (const [section, endpoint] of [['blog', '/public/posts'], ['projects', '/pub
       if (url !== endpoint) return { success: true, data: [] };
       requests.push(searchParams);
       assert.equal(searchParams.page, 1);
-      assert.equal(revalidateSeconds, 0);
+      assert.notEqual(revalidateSeconds, 0, '공개 목록은 두 워커가 같은 캐시를 사용한다');
+      assert.equal(searchParams.view, 'list');
       const data = searchParams.featured ? featured : standard.slice(0, 6);
       return { success: true, data, pagination: { total: searchParams.featured ? 1 : 7, totalPages: searchParams.featured ? 1 : 2 } };
     });

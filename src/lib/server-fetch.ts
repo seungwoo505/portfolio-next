@@ -1,10 +1,10 @@
 import type { ApiResponse } from "@/types";
+import { publicContent } from "./public-content-cache";
 import {
   getServerApiBaseUrl,
   getServerPublicApiFallbackBaseUrl,
 } from "@/lib/api-config";
 
-const DEFAULT_REVALIDATE_SECONDS = 300;
 const DEFAULT_PRIMARY_TIMEOUT_MS = 1500;
 const DEFAULT_FALLBACK_TIMEOUT_MS = 5000;
 const MIN_TIMEOUT_MS = 250;
@@ -192,19 +192,20 @@ async function readApiResponse<T>(
   }
 }
 
-export async function serverFetch<T>(
-  path: string,
-  options?: {
-    searchParams?: Record<string, QueryValue>;
-    revalidateSeconds?: number;
-    init?: RequestInit;
-  }
-): Promise<ApiResponse<T>> {
+type ServerFetchOptions = {
+  searchParams?: Record<string, QueryValue>;
+  revalidateSeconds?: number;
+  init?: RequestInit;
+};
+
+export async function serverFetch<T>(path: string, options?: ServerFetchOptions): Promise<ApiResponse<T>> {
   const baseUrls = getServerFetchBaseUrls(path, options?.init);
-  const needsFreshPublicData = /^\/?public\/(?:posts|projects|settings|profile|contributions|skills|experiences|interests|tags)(?:[/?]|$)/.test(path);
-  const revalidate = needsFreshPublicData
-    ? 0
-    : options?.revalidateSeconds ?? DEFAULT_REVALIDATE_SECONDS;
+  const load = () => fetchFromApi<T>(baseUrls, path, options);
+  if (options?.init || options?.revalidateSeconds === 0) return (await load()).result;
+  return publicContent(path, new URL(buildUrl(baseUrls[0].baseUrl, path, options?.searchParams)), load);
+}
+
+async function fetchFromApi<T>(baseUrls: ServerFetchBaseUrl[], path: string, options?: ServerFetchOptions) {
   let lastError: unknown = null;
   let nonNotFoundError: unknown = null;
 
@@ -217,12 +218,11 @@ export async function serverFetch<T>(
 
     try {
       const response = await fetch(url, {
-        cache: revalidate === 0 ? "no-store" : "force-cache",
-        next: revalidate === 0 ? undefined : { revalidate },
         headers: {
           Accept: "application/json",
         },
         ...options?.init,
+        cache: "no-store",
         signal: timeout.signal,
       });
       const data = await readApiResponse<T>(response, url);
@@ -237,7 +237,12 @@ export async function serverFetch<T>(
         );
       }
 
-      return data;
+      return {
+        result: data,
+        cacheable: !isFallback && response.status === 200 && !response.redirected &&
+          !response.headers.has("set-cookie") && !/\bprivate\b/i.test(response.headers.get("cache-control") ?? "") &&
+          !/(?:^|,)\s*(?:\*|Cookie|Authorization)\s*(?:,|$)/i.test(response.headers.get("vary") ?? ""),
+      };
     } catch (error) {
       lastError = error;
       // 문서 부재는 모든 대상이 404일 때만 확정한다.
