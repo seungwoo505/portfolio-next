@@ -6,6 +6,7 @@ import Header from "@/components/Header";
 import Footer, { SiteFooter } from "@/components/Footer";
 import { ProjectTransitions } from '@/components/site/ProjectTransitions';
 import { SiteMotion } from "@/components/site/SiteMotion";
+import { VisitTracker } from '@/components/site/VisitTracker';
 
 interface SiteLayoutProps {
   children: ReactNode;
@@ -35,6 +36,7 @@ export default async function SiteLayout({ children }: SiteLayoutProps) {
       {settings?.enable_rss === true && settings.enable_blog !== false &&
         <link rel="alternate" type="application/rss+xml" href="/rss.xml" title="블로그 RSS" />}
       <a href="#main-content" className="skip-link">본문으로 바로가기</a>
+      <Suspense fallback={null}><VisitTracker /></Suspense>
       <Header settings={{
         site_title: settings?.site_title,
         site_logo: settings?.site_logo,

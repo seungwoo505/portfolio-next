@@ -1,0 +1,62 @@
+export const periods = {
+  today: '오늘', yesterday: '어제', '7d': '7일', '30d': '30일', all: '전체', custom: '직접 지정',
+};
+
+export type Period = keyof typeof periods;
+export type Filter = { period: Period; country: string; from?: string; to?: string };
+export type Counts = { views: number; visitors: number };
+export type Group = Counts & { key: string };
+export type Report = {
+  today: string;
+  from: string | null;
+  to: string;
+  country: string;
+  todayStats: Counts;
+  total: Counts;
+  selected: Counts;
+  daily: Group[];
+  countries: Group[];
+  pages: Group[];
+  devices: Group[];
+  sources: Group[];
+};
+export type IpReport = {
+  page: number;
+  hasNext: boolean;
+  rows: (Counts & { country: string; ip: string; lastSeen: string })[];
+};
+
+const sources: Record<string, string> = {
+  direct: '직접 방문·출처 없음', internal: '사이트 내 이동', google: 'Google', naver: '네이버',
+  github: 'GitHub', bing: 'Bing', daum: '다음', other: '기타 외부 사이트',
+};
+const devices: Record<string, string> = { desktop: 'PC', mobile: '모바일', tablet: '태블릿' };
+const sites: Record<string, string> = {
+  '/': '홈', '/blog': '블로그', '/projects': '프로젝트', '/about': '소개', '/contact': '연락처', '/settings': '사이트 설정',
+};
+const regions = new Intl.DisplayNames('ko', { type: 'region' });
+const number = new Intl.NumberFormat('ko-KR');
+const time = new Intl.DateTimeFormat('ko-KR', {
+  timeZone: 'Asia/Seoul', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
+export const formatNumber = (value: number) => number.format(value);
+export const localTime = (value: string) => time.format(new Date(value));
+export const countryName = (code: string) => code === 'ZZ' ? '미확인' : regions.of(code) ?? code;
+export const sourceName = (key: string) => sources[key] ?? '기타';
+export const deviceName = (key: string) => devices[key] ?? '기타';
+export const pageName = (key: string) => sites[key] ?? key;
+export const shortDate = (value: string) => value.slice(5).replace('-', '.');
+export const fullDate = (value: string) => value.replaceAll('-', '.');
+
+export function dailySeries(data: Report): Group[] {
+  const first = data.from ?? data.daily[0]?.key;
+  if (!first) return [];
+  const days = new Map(data.daily.map(row => [row.key, row]));
+  const end = Date.parse(data.to);
+  const result: Group[] = [];
+  for (let i = Date.parse(first); i <= end; i += 86400000) {
+    const key = new Date(i).toISOString().slice(0, 10);
+    result.push(days.get(key) ?? { key, visitors: 0, views: 0 });
+  }
+  return result;
+}

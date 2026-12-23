@@ -7,6 +7,7 @@ interface AdminPageInfo {
 
 export const adminRoutes: Record<string, AdminPageInfo> = {
   '/admin': { title: '관리자 대시보드', useHeaderHeading: true },
+  '/admin/analytics': { title: '방문 통계' },
   '/admin/personal-info': { title: '개인정보 관리' },
   '/admin/blog': { title: '블로그 관리' },
   '/admin/blog/new': { title: '새 블로그 포스트 작성', backLink: '/admin/blog', backText: '블로그 관리로 돌아가기' },

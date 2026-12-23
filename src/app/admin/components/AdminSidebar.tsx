@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from 'next/navigation';
+import { usePermission } from '@/contexts/AdminContext';
 import { useState, useEffect, useRef } from 'react';
 import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from '@headlessui/react';
 import {
@@ -11,6 +12,7 @@ import {
   GitPullRequest,
   Heart,
   Home,
+  ChartNoAxesCombined,
   Mail,
   MessageSquare,
   Settings,
@@ -22,6 +24,7 @@ import {
 } from 'lucide-react';
 const navigation = [
   { name: '대시보드', href: '/admin', icon: Home },
+  { name: '방문 통계', href: '/admin/analytics', icon: ChartNoAxesCombined },
   { name: '개인정보 관리', href: '/admin/personal-info', icon: User },
   { name: '블로그 관리', href: '/admin/blog', icon: FileText },
   { name: '댓글 관리', href: '/admin/comments', icon: MessageSquare },
@@ -43,6 +46,7 @@ interface AdminSidebarProps {
 
 export default function AdminSidebar({ isOpen = true, onClose }: AdminSidebarProps) {
   const pathname = usePathname();
+  const canViewAnalytics = usePermission('dashboard.read');
   const [isDesktop, setIsDesktop] = useState<boolean | null>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const previousPath = useRef(pathname);
@@ -72,6 +76,7 @@ export default function AdminSidebar({ isOpen = true, onClose }: AdminSidebarPro
     <nav className="p-4 lg:px-5 lg:py-6" aria-label="관리자 메뉴">
       <p className="mb-4 px-3 text-xs font-semibold tracking-wide text-zinc-400 dark:text-zinc-500">콘텐츠 관리</p>
       <ul className="space-y-1">{navigation.map(item => {
+        if (item.href === '/admin/analytics' && !canViewAnalytics) return null;
         const isActive = item.href === '/admin' ? pathname === '/admin' || pathname === '/admin/' : pathname === item.href || pathname === item.href + '/' || pathname.startsWith(item.href);
         return <li key={item.name}><Link href={item.href} onClick={onClose} aria-current={isActive ? 'page' : undefined} className={`flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${isActive ? 'bg-teal-50 font-semibold text-teal-800 dark:bg-teal-950/40 dark:text-teal-300' : 'font-medium text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-100'}`}><item.icon className={`h-[18px] w-[18px] shrink-0 ${isActive ? 'text-teal-600 dark:text-teal-400' : 'text-zinc-400 dark:text-zinc-500'}`} /><span>{item.name}</span></Link></li>;
       })}</ul>

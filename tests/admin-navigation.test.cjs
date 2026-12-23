@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { createHarness, loadWithMocks, nodes } = require('./helpers/react-harness.cjs');
 
-async function setup(t, desktop = false) {
+async function setup(t, desktop = false, dashboard = true) {
   const harness = createHarness();
   const previousWindow = global.window;
   const listeners = new Set();
@@ -14,6 +14,7 @@ async function setup(t, desktop = false) {
   const onClose = () => { closes += 1; };
   const Sidebar = loadWithMocks(path.resolve(__dirname, '../src/app/admin/components/AdminSidebar.tsx'), {
     react: harness.react, 'next/navigation': { usePathname: () => pathname },
+    '@/contexts/AdminContext': { usePermission: name => dashboard && name === 'dashboard.read' },
   }).default;
   t.after(() => { harness.cleanup(); global.window = previousWindow; });
   harness.mount(Sidebar, { isOpen: true, onClose });
@@ -23,6 +24,15 @@ async function setup(t, desktop = false) {
     async desktop(value) { media.matches = value; for (const listener of listeners) listener(); await harness.flush(); },
   };
 }
+
+test('대시보드 조회가 허용된 관리자에게만 방문 통계 메뉴를 표시한다', async t => {
+  const links = env => nodes(env.harness.tree(), node => node.props?.href === '/admin/analytics');
+  const allowed = await setup(t, true);
+  await allowed.path('/admin/analytics');
+  assert.equal(links(allowed)[0].props['aria-current'], 'page');
+  const denied = await setup(t, true, false);
+  assert.equal(links(denied).length, 0);
+});
 
 test('관리자 모바일 메뉴는 native 경로 변경 뒤 닫혀 이전 화면의 overlay를 남기지 않는다', async t => {
   const env = await setup(t);

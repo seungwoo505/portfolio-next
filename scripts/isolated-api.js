@@ -102,6 +102,16 @@ function createFixtureRouter() {
     }
     if (pathname === '/admin/refresh' && method === 'POST') return body.refreshToken === refreshToken ? success({ token, refreshToken }) : failure(401, '검증 refresh token 오류');
     if (pathname.startsWith('/admin/') && authorization !== `Bearer ${token}`) return failure(401, '로컬 검증 로그인이 필요합니다.');
+    if (pathname === '/public/visits' && method === 'POST') return { status: 204 };
+    if (pathname === '/admin/analytics' && method === 'GET') {
+      const empty = { views: 0, visitors: 0 };
+      const today = timestamp.slice(0, 10);
+      return success({
+        today, from: '2026-10-21', to: today, country: '', todayStats: empty, total: empty, selected: empty,
+        daily: [], countries: [], pages: [], devices: [], sources: [],
+      });
+    }
+    if (pathname === '/admin/analytics/ips' && method === 'GET') return success({ page: 1, hasNext: false, rows: [] });
     if (pathname === '/admin/me') return success({ user: collections.users[0], permissions: ['*', 'users.manage', 'settings.manage'] });
     if (pathname === '/admin/logout') return success({ message: '로컬 로그아웃' });
     if (pathname === '/admin/password') return success({ message: '로컬 비밀번호 검증 완료' });

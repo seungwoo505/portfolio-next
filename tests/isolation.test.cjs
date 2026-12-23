@@ -2,6 +2,17 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const config = require('../src/lib/api-config.ts');
 
+test('격리 미리보기에서 방문 기록은 로컬로 끝나고 관리자 통계는 인증된 요청에만 응답한다', async () => {
+  const route = require('../scripts/isolated-api.js').createFixtureRouter();
+  assert.equal((await route({ method: 'POST', path: '/public/visits' })).status, 204);
+  for (const path of ['/admin/analytics', '/admin/analytics/ips']) {
+    assert.equal((await route({ path })).status, 401);
+    const { body } = await route({ path, authorization: 'Bearer isolated-fixture-token' });
+    assert.equal(body.success, true);
+    assert.ok(body.data);
+  }
+});
+
 const keys = ['NODE_ENV', 'NEXT_PUBLIC_ISOLATED_PREVIEW', 'NEXT_PUBLIC_API_URL', 'INTERNAL_API_URL', 'SERVER_PUBLIC_API_FALLBACK_URL'];
 function environment(values, run) {
   const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]));

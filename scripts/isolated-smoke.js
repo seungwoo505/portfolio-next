@@ -485,9 +485,16 @@ async function adminInteractions() {
     await page.locator('form button[type="submit"]').click();
     await page.waitForURL(`${baseUrl}/admin`, { timeout: 30000 });
   });
-  for (const pathname of ['/admin', '/admin/projects', '/admin/blog', '/admin/tags', '/admin/skills', '/admin/personal-info', '/admin/experiences', '/admin/interests', '/admin/contacts', '/admin/comments', '/admin/users', '/admin/logs', '/admin/settings']) await check(`admin read ${pathname}`, async () => {
+  for (const pathname of ['/admin', '/admin/analytics', '/admin/projects', '/admin/blog', '/admin/tags', '/admin/skills', '/admin/personal-info', '/admin/experiences', '/admin/interests', '/admin/contacts', '/admin/comments', '/admin/users', '/admin/logs', '/admin/settings']) await check(`admin read ${pathname}`, async () => {
     await goto(page, pathname);
     assert.equal(new URL(page.url()).pathname, pathname);
+    if (pathname === '/admin/analytics') {
+      await page.getByText('선택한 조건에 해당하는 방문 기록이 없습니다.').waitFor();
+      await page.getByRole('button', { name: '접속 IP' }).click();
+      await page.getByText('선택한 조건에 보관 중인 IP가 없습니다.').waitFor();
+      await page.getByRole('button', { name: '통계 요약' }).click();
+      await page.getByRole('heading', { name: '방문 추이' }).waitFor();
+    }
     await noOverflow(page, pathname);
     await page.screenshot({ path: path.join(output, `${pathname.replace(/\//g, '_')}.png`), fullPage: true });
   });
