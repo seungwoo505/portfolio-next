@@ -86,6 +86,7 @@ test('일반 관리자는 기간·국가별 지표를 보지만 IP 원문과 요
   assert.match(document.body.textContent, /\/projects\/sample/);
   assert.ok(![...document.querySelectorAll('button')].some(button => button.textContent.includes('접속 IP')));
   await click('30일');
+  assert.deepEqual(calls.at(-1).params, { period: '30d' });
   const country = document.querySelector('select[aria-label="국가 선택"]');
   await act(async () => {
     country.value = 'KR';
@@ -116,4 +117,63 @@ test('이전에 요청한 기간의 응답이 늦게 도착해도 최근 결과�
   await click('오늘');
   await act(async () => finish({ success: true, data: { ...stats, pages: [] } }));
   assert.match(document.body.textContent, /\/projects\/sample/);
+});
+
+const history = {
+  dataset: 'legacy', from: '2026-12-15', to: '2026-12-23', country: '',
+  window: { start: '2026-12-15T09:59:26+09:00', end: '2026-12-23T18:40:21+09:00' },
+  selected: { uniqueIps: 2, requests: 4 },
+  daily: [{ key: '2026-12-23', uniqueIps: 2, requests: 4 }],
+  countries: [{ key: 'KR', uniqueIps: 2, requests: 4 }],
+  pages: [{ key: '/blog/post', uniqueIps: 1, requests: 3 }, { key: '/projects/app', uniqueIps: 1, requests: 1 }],
+};
+
+test('이전 로그에서 조회 요청·고유 IP만 표시하고 날짜와 국가 선택을 별도로 보낸다', async t => {
+  const { click, calls } = await render(t, { get: async (_, params) => ({
+    success: true, data: params.dataset === 'legacy' ? history : stats,
+  }) });
+  window.scrollTo = () => {};
+  await click('이전 로그');
+  assert.deepEqual(calls.at(-1).params, { dataset: 'legacy', period: 'all' });
+  const text = document.body.textContent;
+  assert.match(text, /18:40:21/);
+  assert.match(text, /조회 요청4건/);
+  assert.match(text, /고유 IP2개/);
+  assert.match(text, /블로그3건/);
+  assert.match(text, /프로젝트1건/);
+  assert.doesNotMatch(text, /오늘 방문자|누적|순방문자|유입 경로|기기별|접속 IP$/);
+  assert.equal(document.querySelector('input[type="range"]').getAttribute('aria-valuetext'), '2026-12-23 고유 IP 2개 조회 요청 4건');
+  await click('2026.12.23');
+  assert.equal(document.querySelector('input[type="date"]').min, '2026-12-15');
+  await click('KR대한민국');
+  assert.deepEqual(calls.at(-1).params, { dataset: 'legacy', period: 'custom', country: 'KR', from: stats.today, to: stats.today });
+  assert.ok(calls.every(call => call.url === '/admin/analytics'));
+  await click('배포 이후');
+  assert.deepEqual(calls.at(-1).params, { period: '7d' });
+  assert.match(document.body.textContent, /순방문자/);
+});
+
+test('이전 로그의 원문 IP는 최고 관리자가 직접 열고 통계를 바꾸면 즉시 닫힌다', async t => {
+  const { click, calls } = await render(t, { role: 'super_admin', get: async (url, params) => ({
+    success: true, data: url.endsWith('/ips')
+      ? { dataset: 'legacy', page: 1, hasNext: false, rows: [{ ip: '192.0.2.5', country: 'KR', requests: 3, lastSeen: '2026-12-23T07:00:00Z' }] }
+      : params.dataset === 'legacy' ? history : stats,
+  }) });
+  await click('이전 로그');
+  assert.ok(!calls.some(call => call.url.endsWith('/ips')));
+  await click('접속 IP');
+  assert.deepEqual(calls.at(-1).params, { dataset: 'legacy', period: 'all', page: 1 });
+  assert.match(document.body.textContent, /192\.0\.2\.5/);
+  assert.match(document.body.textContent, /3건/);
+  assert.doesNotMatch(document.body.textContent, /NaN|방문자/);
+  await click('배포 이후');
+  assert.doesNotMatch(document.body.textContent, /192\.0\.2\.5/);
+  assert.equal(calls.filter(call => call.url.endsWith('/ips')).length, 1);
+});
+
+test('이전 로그 요청에 배포 이후 응답이 오면 잘못된 수치를 표시하지 않는다', async t => {
+  const { click } = await render(t);
+  await click('이전 로그');
+  assert.match(document.body.textContent, /불러오지 못했습니다/);
+  assert.doesNotMatch(document.body.textContent, /누적 방문자|\/projects\/sample/);
 });

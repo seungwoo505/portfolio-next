@@ -1,5 +1,5 @@
 import { useId, useState, type PointerEvent } from 'react';
-import { formatNumber, fullDate, shortDate, type Counts, type Group } from './report';
+import { formatNumber, fullDate, liveLabels, logLabels, shortDate, type Counts, type Group } from './report';
 
 const visitorsColor = 'text-teal-700 dark:text-teal-400';
 const viewsColor = 'text-indigo-600 dark:text-indigo-400';
@@ -11,7 +11,7 @@ function scale(max: number) {
   return Math.ceil(step / unit) * unit * 4;
 }
 
-function Plot({ rows }: { rows: Group[] }) {
+function Plot({ rows, labels }: { rows: Group[]; labels: typeof liveLabels }) {
   const [hover, setHover] = useState<number | null>(null);
   const fillId = useId();
   const last = rows.length - 1;
@@ -21,6 +21,7 @@ function Plot({ rows }: { rows: Group[] }) {
   const points = (key: keyof Counts) => rows.map((row, i) => `${x(i)},${y(row[key])}`).join(' ');
   const ticks = Math.min(last, 6);
   const active = hover !== null && hover <= last ? rows[hover] : null;
+  const current = active ?? rows[last];
 
   function show(event: PointerEvent<HTMLDivElement>) {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -53,8 +54,8 @@ function Plot({ rows }: { rows: Group[] }) {
         return <span aria-hidden key={i} className={`absolute top-full mt-3 -translate-x-1/2 whitespace-nowrap text-xs text-[var(--muted)] ${hide ? 'hidden sm:inline' : ''}`}
           style={{ left: `${x(i)}%` }}>{shortDate(rows[i].key)}</span>;
       })}
-      <input aria-label="일자별 방문 통계" type="range" min={0} max={last} value={hover ?? last}
-        aria-valuetext={`${rows[hover ?? last].key} 방문자 ${rows[hover ?? last].visitors}명 조회수 ${rows[hover ?? last].views}회`}
+      <input aria-label={labels === logLabels ? '일자별 조회 요청' : '일자별 방문 통계'} type="range" min={0} max={last} value={hover ?? last}
+        aria-valuetext={`${current.key} ${labels.audience} ${current.visitors}${labels.unit} ${labels.views} ${current.views}${labels.times}`}
         className="absolute inset-0 h-full w-full cursor-crosshair touch-pan-y opacity-0"
         onChange={event => setHover(Number(event.target.value))}
         onFocus={() => setHover(current => current ?? last)} onBlur={() => setHover(null)} />
@@ -66,8 +67,8 @@ function Plot({ rows }: { rows: Group[] }) {
           ))}
           <div className={`absolute top-0 w-32 rounded-lg bg-zinc-900 p-3 text-xs text-white shadow-md dark:bg-zinc-100 dark:text-zinc-900 ${x(hover) > 50 ? 'right-2' : 'left-2'}`}>
             <p className="mb-2 font-semibold">{fullDate(active.key)}</p>
-            <p className="flex justify-between">방문자 <strong>{formatNumber(active.visitors)}명</strong></p>
-            <p className="mt-1 flex justify-between">조회수 <strong>{formatNumber(active.views)}회</strong></p>
+            <p className="flex justify-between">{labels.audience} <strong>{formatNumber(active.visitors)}{labels.unit}</strong></p>
+            <p className="mt-1 flex justify-between">{labels.views} <strong>{formatNumber(active.views)}{labels.times}</strong></p>
           </div>
         </div>
       )}
@@ -75,29 +76,30 @@ function Plot({ rows }: { rows: Group[] }) {
   );
 }
 
-export function VisitChart({ days, selected }: { days: Group[]; selected: Counts }) {
+export function VisitChart({ days, selected, legacy }: { days: Group[]; selected: Counts; legacy: boolean }) {
+  const labels = legacy ? logLabels : liveLabels;
   return (
     <section className="rounded-xl border border-[var(--border)] p-4 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold">방문 추이</h2>
+          <h2 className="text-base font-semibold">{legacy ? '조회 요청 추이' : '방문 추이'}</h2>
           {days.length > 0 && <p className="mt-1 text-xs text-[var(--muted)]">
             {fullDate(days[0].key)}{days.length > 1 && ' – ' + fullDate(days[days.length - 1].key)}
           </p>}
         </div>
         <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
-          <span className="flex items-center gap-2"><span className={`size-2.5 rounded-full bg-current ${visitorsColor}`} />순방문자 <strong>{formatNumber(selected.visitors)}명</strong></span>
-          <span className="flex items-center gap-2"><span className={`size-2.5 rounded-full bg-current ${viewsColor}`} />조회수 <strong>{formatNumber(selected.views)}회</strong></span>
+          <span className="flex items-center gap-2"><span className={`size-2.5 rounded-full bg-current ${visitorsColor}`} />{legacy ? labels.audience : '순방문자'} <strong>{formatNumber(selected.visitors)}{labels.unit}</strong></span>
+          <span className="flex items-center gap-2"><span className={`size-2.5 rounded-full bg-current ${viewsColor}`} />{labels.views} <strong>{formatNumber(selected.views)}{labels.times}</strong></span>
         </div>
       </div>
       {selected.views === 0 ? (
-        <p className="py-12 text-center text-sm text-[var(--muted)]">선택한 조건에 해당하는 방문 기록이 없습니다.</p>
+        <p className="py-12 text-center text-sm text-[var(--muted)]">{legacy ? '선택한 조건에 해당하는 조회 요청이 없습니다.' : '선택한 조건에 해당하는 방문 기록이 없습니다.'}</p>
       ) : days.length === 1 ? (
         <div className="mt-6 space-y-3" aria-hidden>
           <div className={`h-3 rounded-full bg-current ${visitorsColor}`} style={{ width: `${selected.visitors / selected.views * 100}%` }} />
           <div className={`h-3 rounded-full bg-current ${viewsColor}`} />
         </div>
-      ) : <Plot rows={days} />}
+      ) : <Plot rows={days} labels={labels} />}
     </section>
   );
 }

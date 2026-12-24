@@ -103,15 +103,21 @@ function createFixtureRouter() {
     if (pathname === '/admin/refresh' && method === 'POST') return body.refreshToken === refreshToken ? success({ token, refreshToken }) : failure(401, '검증 refresh token 오류');
     if (pathname.startsWith('/admin/') && authorization !== `Bearer ${token}`) return failure(401, '로컬 검증 로그인이 필요합니다.');
     if (pathname === '/public/visits' && method === 'POST') return { status: 204 };
-    if (pathname === '/admin/analytics' && method === 'GET') {
+    if (['/admin/analytics', '/admin/analytics/ips'].includes(pathname) && method === 'GET') {
+      const dataset = url.searchParams.get('dataset') || 'live';
+      if (pathname.endsWith('/ips')) return success({ dataset, page: 1, hasNext: false, rows: [] });
+      const window = { start: '2026-10-11T09:00:00+09:00', end: '2026-10-20T18:00:00+09:00' };
+      if (dataset === 'legacy') return success({
+        dataset, window, from: '2026-10-11', to: '2026-10-20', country: '',
+        selected: { requests: 0, uniqueIps: 0 }, daily: [], countries: [], pages: [],
+      });
       const empty = { views: 0, visitors: 0 };
       const today = timestamp.slice(0, 10);
       return success({
-        today, from: '2026-10-21', to: today, country: '', todayStats: empty, total: empty, selected: empty,
+        dataset, window, today, from: '2026-10-21', to: today, country: '', todayStats: empty, total: empty, selected: empty,
         daily: [], countries: [], pages: [], devices: [], sources: [],
       });
     }
-    if (pathname === '/admin/analytics/ips' && method === 'GET') return success({ page: 1, hasNext: false, rows: [] });
     if (pathname === '/admin/me') return success({ user: collections.users[0], permissions: ['*', 'users.manage', 'settings.manage'] });
     if (pathname === '/admin/logout') return success({ message: '로컬 로그아웃' });
     if (pathname === '/admin/password') return success({ message: '로컬 비밀번호 검증 완료' });

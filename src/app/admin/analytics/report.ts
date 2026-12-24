@@ -3,28 +3,45 @@ export const periods = {
 };
 
 export type Period = keyof typeof periods;
-export type Filter = { period: Period; country: string; from?: string; to?: string };
+export type Filter = { dataset?: 'legacy'; period: Period; country: string; from?: string; to?: string };
 export type Counts = { views: number; visitors: number };
+type LogCounts = { requests: number; uniqueIps: number };
 export type Group = Counts & { key: string };
-export type Report = {
-  today: string;
+type Series<T> = {
+  window: { start: string; end: string };
   from: string | null;
   to: string;
   country: string;
+  selected: T;
+  daily: (T & { key: string })[];
+  countries: (T & { key: string })[];
+  pages: (T & { key: string })[];
+};
+export type Report = (Series<Counts> & {
+  dataset: 'live';
+  today: string;
   todayStats: Counts;
   total: Counts;
-  selected: Counts;
-  daily: Group[];
-  countries: Group[];
-  pages: Group[];
   devices: Group[];
   sources: Group[];
-};
+}) | (Series<LogCounts> & { dataset: 'legacy' });
 export type IpReport = {
+  dataset: 'live' | 'legacy';
   page: number;
   hasNext: boolean;
-  rows: (Counts & { country: string; ip: string; lastSeen: string })[];
+  rows: ((Counts | { requests: number }) & { country: string; ip: string; lastSeen: string })[];
 };
+
+export const liveLabels = { audience: '방문자', unit: '명', views: '조회수', times: '회' };
+export const logLabels = { audience: '고유 IP', unit: '개', views: '조회 요청', times: '건' };
+
+export function chartCounts(row: Counts | LogCounts): Counts {
+  return 'requests' in row ? { views: row.requests, visitors: row.uniqueIps } : row;
+}
+
+export function chartGroup(row: (Counts | LogCounts) & { key: string }): Group {
+  return { key: row.key, ...chartCounts(row) };
+}
 
 const sources: Record<string, string> = {
   direct: '직접 방문·출처 없음', internal: '사이트 내 이동', google: 'Google', naver: '네이버',
@@ -47,11 +64,12 @@ export const deviceName = (key: string) => devices[key] ?? '기타';
 export const pageName = (key: string) => sites[key] ?? key;
 export const shortDate = (value: string) => value.slice(5).replace('-', '.');
 export const fullDate = (value: string) => value.replaceAll('-', '.');
+export const releaseTime = (kst: string) => fullDate(kst.slice(0, 10)) + ' ' + kst.slice(11, 19);
 
 export function dailySeries(data: Report): Group[] {
   const first = data.from ?? data.daily[0]?.key;
   if (!first) return [];
-  const days = new Map(data.daily.map(row => [row.key, row]));
+  const days = new Map(data.daily.map(row => [row.key, chartGroup(row)]));
   const end = Date.parse(data.to);
   const result: Group[] = [];
   for (let i = Date.parse(first); i <= end; i += 86400000) {

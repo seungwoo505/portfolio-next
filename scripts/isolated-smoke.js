@@ -494,6 +494,12 @@ async function adminInteractions() {
       await page.getByText('선택한 조건에 보관 중인 IP가 없습니다.').waitFor();
       await page.getByRole('button', { name: '통계 요약' }).click();
       await page.getByRole('heading', { name: '방문 추이' }).waitFor();
+      await page.getByRole('button', { name: '이전 로그' }).click();
+      await page.getByText('선택한 조건에 해당하는 조회 요청이 없습니다.').waitFor();
+      await page.getByRole('button', { name: '접속 IP' }).click();
+      await page.getByRole('heading', { name: 'IP별 조회 요청' }).waitFor();
+      await page.getByRole('button', { name: '배포 이후' }).click();
+      await page.getByRole('heading', { name: '방문 추이' }).waitFor();
     }
     await noOverflow(page, pathname);
     await page.screenshot({ path: path.join(output, `${pathname.replace(/\//g, '_')}.png`), fullPage: true });

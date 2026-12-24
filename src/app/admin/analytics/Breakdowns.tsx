@@ -1,13 +1,18 @@
 import { useState } from 'react';
-import { ArrowDown, ChevronLeft, ChevronRight, Eye, Globe2, UsersRound } from 'lucide-react';
+import { ArrowDown, ChevronLeft, ChevronRight, Eye, FileText, Folder, Globe2, UsersRound } from 'lucide-react';
 import {
-  countryName, dailySeries, deviceName, formatNumber, fullDate, localTime, pageName, sourceName,
+  chartCounts, chartGroup, countryName, dailySeries, deviceName, formatNumber, fullDate, liveLabels, localTime, logLabels, pageName, sourceName,
   type Group, type IpReport, type Report,
 } from './report';
 import { VisitChart } from './VisitChart';
 
 function Totals({ data }: { data: Report }) {
-  const cards = [
+  const cards = data.dataset === 'legacy' ? [
+    { label: '고유 IP', count: data.selected.uniqueIps, unit: '개', Icon: Globe2 },
+    { label: '조회 요청', count: data.selected.requests, unit: '건', Icon: Eye },
+    { label: '블로그', count: data.pages.reduce((n, row) => n + (row.key.startsWith('/blog/') ? row.requests : 0), 0), unit: '건', Icon: FileText },
+    { label: '프로젝트', count: data.pages.reduce((n, row) => n + (row.key.startsWith('/projects/') ? row.requests : 0), 0), unit: '건', Icon: Folder },
+  ] : [
     { label: '오늘 방문자', count: data.todayStats.visitors, unit: '명', Icon: UsersRound },
     { label: '오늘 조회수', count: data.todayStats.views, unit: '회', Icon: Eye },
     { label: '누적 방문자', count: data.total.visitors, unit: '명', Icon: UsersRound },
@@ -19,7 +24,7 @@ function Totals({ data }: { data: Report }) {
         <div key={label} className="rounded-xl border border-[var(--border)] p-4 sm:p-5">
           <dt className="flex items-center justify-between gap-1 text-sm font-medium text-[var(--muted)]">
             {label}
-            <Icon aria-hidden className={unit === '명' ? 'size-4 text-teal-700 dark:text-teal-400' : 'size-4 text-indigo-600 dark:text-indigo-400'} />
+            <Icon aria-hidden className={unit === '명' || unit === '개' ? 'size-4 text-teal-700 dark:text-teal-400' : 'size-4 text-indigo-600 dark:text-indigo-400'} />
           </dt>
           <dd className="mt-3 text-2xl font-semibold tracking-tight sm:text-3xl">
             {formatNumber(count)}<span className="ml-1 text-sm font-normal text-[var(--muted)]">{unit}</span>
@@ -31,6 +36,7 @@ function Totals({ data }: { data: Report }) {
 }
 
 type RowsProps = {
+  labels?: typeof liveLabels;
   title: string;
   label: string;
   rows: Group[];
@@ -40,7 +46,7 @@ type RowsProps = {
   hint?: string;
 };
 
-function Rows({ title, label, rows, name, select, selected, hint }: RowsProps) {
+function Rows({ title, label, labels = liveLabels, rows, name, select, selected, hint }: RowsProps) {
   const [size, setSize] = useState(7);
   const max = Math.max(...rows.map(row => row.views), 1);
   return (
@@ -52,8 +58,8 @@ function Rows({ title, label, rows, name, select, selected, hint }: RowsProps) {
           <thead>
             <tr className="border-b border-[var(--border)]">
               <th scope="col" className="py-2 text-left">{label}</th>
-              <th scope="col" className="w-[24%] py-2">방문자</th>
-              <th scope="col" className="w-[24%] py-2">조회수</th>
+              <th scope="col" className="w-[24%] py-2">{labels.audience}</th>
+              <th scope="col" className="w-[24%] py-2">{labels.views}</th>
             </tr>
           </thead>
           <tbody>
@@ -88,22 +94,29 @@ export function Summary({ data, onDay, onCountry }: {
   data: Report; onDay: (day: string) => void; onCountry: (code: string) => void;
 }) {
   const days = dailySeries(data);
+  const legacy = data.dataset === 'legacy';
+  const labels = legacy ? logLabels : liveLabels;
   return (
     <div className="space-y-5 tabular-nums">
       <Totals data={data} />
-      <VisitChart days={days} selected={data.selected} />
+      <VisitChart days={days} selected={chartCounts(data.selected)} legacy={legacy} />
+      {legacy && <p className="text-sm leading-6 text-[var(--muted)]">고유 IP는 각 집계 범위에서 같은 주소를 한 번만 셉니다. 한 주소를 여러 사람이 쓰거나 한 사람이 여러 주소를 쓸 수 있습니다.</p>}
       <div className="grid gap-5 xl:grid-cols-2">
-        <Rows title="일자별 통계" label="날짜" rows={days.slice().reverse()} name={fullDate} select={onDay}
+        <Rows title="일자별 통계" label="날짜" labels={labels} rows={days.slice().reverse()} name={fullDate} select={onDay}
           hint="날짜를 선택하면 해당 일자의 기록만 표시합니다." />
-        <Rows title="국가별 통계" label="국가" rows={data.countries} name={countryName} select={onCountry}
+        <Rows title="국가별 통계" label="국가" labels={labels} rows={data.countries.map(chartGroup)} name={countryName} select={onCountry}
           selected={data.country} hint="선택한 기간의 모든 국가를 비교합니다. 접속 IP와 MaxMind GeoLite2로 국가를 추정합니다." />
       </div>
-      <Rows title="페이지별 조회수" label="페이지" rows={data.pages} name={pageName} />
-      <div className="grid gap-5 xl:grid-cols-2">
-        <Rows title="유입 경로" label="경로" rows={data.sources} name={sourceName} />
-        <Rows title="기기별 통계" label="기기" rows={data.devices} name={deviceName} />
-      </div>
-      <p className="text-xs leading-5 text-[var(--muted)]">순방문자는 같은 브라우저의 쿠키를 기준으로 각 기간에 한 번씩 집계합니다. 오늘과 누적 수치는 국가 필터만 반영합니다.</p>
+      <Rows title={legacy ? '페이지별 조회 요청' : '페이지별 조회수'} label="페이지" labels={labels} rows={data.pages.map(chartGroup)} name={pageName} />
+      {!legacy && (
+        <>
+          <div className="grid gap-5 xl:grid-cols-2">
+            <Rows title="유입 경로" label="경로" rows={data.sources} name={sourceName} />
+            <Rows title="기기별 통계" label="기기" rows={data.devices} name={deviceName} />
+          </div>
+          <p className="text-xs leading-5 text-[var(--muted)]">순방문자는 같은 브라우저의 쿠키를 기준으로 각 기간에 한 번씩 집계합니다. 오늘과 누적 수치는 국가 필터만 반영합니다.</p>
+        </>
+      )}
     </div>
   );
 }
@@ -111,7 +124,7 @@ export function Summary({ data, onDay, onCountry }: {
 export function IpTable({ data, onPage }: { data: IpReport; onPage: (page: number) => void }) {
   return (
     <section className="rounded-xl border border-[var(--border)] p-4 tabular-nums sm:p-6">
-      <h2 className="flex items-center gap-2 font-semibold"><Globe2 aria-hidden className="size-4" />IP별 방문 기록</h2>
+      <h2 className="flex items-center gap-2 font-semibold"><Globe2 aria-hidden className="size-4" />{data.dataset === 'legacy' ? 'IP별 조회 요청' : 'IP별 방문 기록'}</h2>
       <p className="mt-2 text-sm leading-6 text-[var(--muted)]">최고 관리자에게만 표시합니다. 각 조회 시점부터 30일이 지나면 IP를 삭제하고 통계는 유지합니다.</p>
       {data.rows.length === 0 && <p className="py-12 text-center text-sm text-[var(--muted)]">선택한 조건에 보관 중인 IP가 없습니다.</p>}
       <ul className="mt-4 divide-y divide-[var(--border)]">
@@ -119,9 +132,11 @@ export function IpTable({ data, onPage }: { data: IpReport; onPage: (page: numbe
           <li key={row.country + row.ip} className="flex flex-wrap items-center justify-between gap-3 py-4">
             <div className="min-w-0">
               <p className="break-all font-mono text-sm font-semibold">{row.ip}</p>
-              <p className="mt-1 text-xs text-[var(--muted)]">{countryName(row.country)} · 최근 방문 <time dateTime={row.lastSeen}>{localTime(row.lastSeen)}</time></p>
+              <p className="mt-1 text-xs text-[var(--muted)]">{countryName(row.country)} · {data.dataset === 'legacy' ? '최근 요청' : '최근 방문'} <time dateTime={row.lastSeen}>{localTime(row.lastSeen)}</time></p>
             </div>
-            <p className="flex gap-4 text-sm"><span>방문자 <strong>{formatNumber(row.visitors)}명</strong></span><span>조회수 <strong>{formatNumber(row.views)}회</strong></span></p>
+            {'requests' in row ? <p className="text-sm">조회 요청 <strong>{formatNumber(row.requests)}건</strong></p> : (
+              <p className="flex gap-4 text-sm"><span>방문자 <strong>{formatNumber(row.visitors)}명</strong></span><span>조회수 <strong>{formatNumber(row.views)}회</strong></span></p>
+            )}
           </li>
         ))}
       </ul>

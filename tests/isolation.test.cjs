@@ -9,7 +9,11 @@ test('격리 미리보기에서 방문 기록은 로컬로 끝나고 관리자 �
     assert.equal((await route({ path })).status, 401);
     const { body } = await route({ path, authorization: 'Bearer isolated-fixture-token' });
     assert.equal(body.success, true);
-    assert.ok(body.data);
+    assert.equal(body.data.dataset, 'live');
+    const old = await route({ path: path + '?dataset=legacy&period=all', authorization: 'Bearer isolated-fixture-token' });
+    assert.equal(old.body.data.dataset, 'legacy');
+    if (path.endsWith('/ips')) assert.deepEqual(old.body.data.rows, []);
+    else assert.deepEqual(old.body.data.selected, { requests: 0, uniqueIps: 0 });
   }
 });
 
