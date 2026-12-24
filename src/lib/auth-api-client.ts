@@ -149,7 +149,9 @@ export class AuthenticatedApiClient {
     try {
       const response = await fetch(url, this.buildRequestConfig(options, snapshot));
       this.applyResponseTokens(response, snapshot);
-      const data = await readApiResponse<T>(response);
+      const data = response.ok && response.headers.get("content-type")?.startsWith("text/csv")
+        ? { success: true, data: await response.blob() as T }
+        : await readApiResponse<T>(response);
       return { response, data };
     } finally {
       finish();
@@ -334,6 +336,14 @@ export class AuthenticatedApiClient {
     const url = searchParams ? `${endpoint}?${searchParams}` : endpoint;
 
     return this.request<T>(url);
+  }
+
+  async downloadCsv(endpoint: string, params: Record<string, string>): Promise<Blob> {
+    const response = await this.get<Blob>(endpoint, params);
+    if (!response.success || !(response.data instanceof Blob) || !response.data.type.startsWith("text/csv")) {
+      throw new Error(response.message || "CSV 파일을 내려받지 못했습니다.");
+    }
+    return response.data;
   }
 
   async post<T>(

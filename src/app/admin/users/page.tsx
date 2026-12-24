@@ -1,4 +1,5 @@
 "use client";
+import { adminTime } from '@/lib/admin-time';
 import Link from "next/link";
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
@@ -323,13 +324,13 @@ export default function UsersManagement() {
                         <div>
                           <span className="text-slate-500 dark:text-slate-400">마지막 로그인:</span>
                           <p className="text-slate-900 dark:text-white">
-                            {user.last_login_at ? new Date(user.last_login_at).toLocaleDateString('ko-KR') : '없음'}
+                            {user.last_login_at ? adminTime(user.last_login_at, 'date') : '없음'}
                           </p>
                         </div>
                         <div>
                           <span className="text-slate-500 dark:text-slate-400">가입일:</span>
                           <p className="text-slate-900 dark:text-white">
-                            {new Date(user.created_at).toLocaleDateString('ko-KR')}
+                            {adminTime(user.created_at, 'date')}
                           </p>
                         </div>
                       </div>
@@ -440,11 +441,11 @@ export default function UsersManagement() {
                         </td>
                         <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">
                           {user.last_login_at 
-                            ? new Date(user.last_login_at).toLocaleString('ko-KR')
+                            ? adminTime(user.last_login_at)
                             : '로그인 기록 없음'}
                         </td>
                         <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">
-                          {new Date(user.created_at).toLocaleDateString('ko-KR')}
+                          {adminTime(user.created_at, 'date')}
                         </td>
                         <td className="px-6 py-4">
                           <div className="flex justify-center">

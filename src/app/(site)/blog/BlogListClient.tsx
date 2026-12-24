@@ -56,13 +56,25 @@ export default function BlogListClient({ initialList, initialQuery, initialTags,
   const loading = (needsBodies && !bodyError && !remainingError) || loadingList || (remaining && needsFullList && !remainingError);
   const error = listError || (needsBodies && bodyError ? '검색할 본문을 불러올 수 없습니다.' : null) || (needsFullList && remainingError ? '전체 목록을 불러올 수 없습니다.' : null);
   const getPageHref = (page: number) => listPageHref('/blog', { ...query, page }, BLOG_DEFAULT_SORT, RESULTS_ID);
-  const tags = useMemo(() => tagOptions.filter(tag => tag.type === 'blog' || tag.type === 'general'), [tagOptions]);
   const allPosts = useMemo<(BlogPost & Pick<PostSummary, 'deferredBody' | 'bodyMatched'>)[]>(() => rawPosts.map(post => ({
     ...post,
-    tags: post.tags?.map(tag => typeof tag === 'string'
+    tags: post.tag_details ?? post.tags?.map(tag => typeof tag === 'string'
       ? tagOptions.find(option => option.name === tag) || { id: tag, name: tag, slug: tag }
       : tag),
   })), [rawPosts, tagOptions]);
+
+  const tags = useMemo(() => {
+    const bySlug = new Map<string, BlogTag>();
+    for (const post of allPosts) {
+      for (const tag of post.tags ?? []) {
+        const count = bySlug.get(tag.slug)?.post_count ?? 0;
+        bySlug.set(tag.slug, { ...tag, post_count: count + 1 });
+      }
+    }
+    return [...bySlug.values()].sort((a, b) =>
+      (b.post_count ?? 0) - (a.post_count ?? 0) || a.name.localeCompare(b.name, 'ko')
+    );
+  }, [allPosts]);
 
   // 프론트엔드에서 검색, 필터, 정렬, 페이지네이션 처리
   const filteredPosts = useMemo(() => {
@@ -72,7 +84,7 @@ export default function BlogListClient({ initialList, initialQuery, initialTags,
     if (searchQuery.trim()) {
       const matches = textMatcher(searchQuery);
       filtered = filtered.filter(post =>
-        matches(post.title) || matches(post.excerpt) || matches(post.meta_description) ||
+        matches(post.title) || matches(post.excerpt) || matches(post.meta_description) || matches(post.meta_keywords) ||
         (sameQuery && post.bodyMatched) || matches(bodies?.get(post.id) ?? contentText(post))
       );
     }
@@ -144,7 +156,7 @@ export default function BlogListClient({ initialList, initialQuery, initialTags,
   useEffect(() => {
     let active = true;
     if (initialList?.remaining.length) {
-      completePublicList(initialList, params => blogApi.getPosts({ ...params, view: 'list', sort: BLOG_DEFAULT_SORT, order: 'desc' })).then(result => {
+      completePublicList<PostSummary>(initialList, params => blogApi.getPosts({ ...params, view: 'list', sort: BLOG_DEFAULT_SORT, order: 'desc' })).then(result => {
         if (!active) return;
         setRawPosts(result.items);
         setRemaining(false);
@@ -169,7 +181,7 @@ export default function BlogListClient({ initialList, initialQuery, initialTags,
     };
     const fetchTags = async () => {
       try {
-        const response = await blogApi.getTags(true);
+        const response = await blogApi.getTags();
         if (active && response.success && response.data) setTagOptions(response.data);
       } catch { /* 태그를 불러오지 못해도 글과 검색은 사용할 수 있다. */ }
     };
@@ -237,7 +249,7 @@ export default function BlogListClient({ initialList, initialQuery, initialTags,
             {hasSearch && <span className="field-hint" aria-hidden="true">{SEARCH_HINT}</span>}
             </div>
             <label className="block md:w-40"><span className="sr-only">정렬</span><select name="sort" value={sortOrder} onChange={e => { setSortOrder(e.target.value as typeof sortOrder); setCurrentPage(1); }} aria-label="블로그 정렬 방식 선택" className="field-input w-full">{Object.entries(POST_SORT_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-          <div className="flex flex-wrap gap-2" role="group" aria-label="블로그 태그 필터"><button type="submit" name="reset" value="1" onClick={event => { event?.preventDefault(); clearAllTags(); }} data-all-posts="true" aria-pressed={selectedTags.length === 0} className="filter-chip">모든 포스트</button>{tags.map(tag => <button type="submit" name="toggle" value={tag.slug} key={tag.id} onClick={event => { event?.preventDefault(); handleTagToggle(tag.slug); }} data-blog-tag="true" aria-pressed={selectedTags.includes(tag.slug)} className="filter-chip">{tag.name}{tag.post_count ? ` (${tag.post_count})` : ''}</button>)}</div>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="블로그 태그 필터"><button type="submit" name="reset" value="1" onClick={event => { event?.preventDefault(); clearAllTags(); }} data-all-posts="true" aria-pressed={selectedTags.length === 0} className="filter-chip">모든 포스트</button>{tags.map(tag => <button type="submit" name="toggle" value={tag.slug} key={tag.id} onClick={event => { event?.preventDefault(); handleTagToggle(tag.slug); }} data-blog-tag="true" aria-pressed={selectedTags.includes(tag.slug)} className="filter-chip">{tag.name}{!remaining && tag.post_count ? ` (${tag.post_count})` : ''}</button>)}</div>
           </ResponsiveListFilters>
           <button type="submit" className="list-filter-native-submit filter-chip mt-4">검색 및 정렬 적용</button>
           </form>

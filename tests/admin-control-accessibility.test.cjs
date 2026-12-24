@@ -154,6 +154,7 @@ for (const [route, labels] of [
     const previousWindow = global.window;
     global.window = { addEventListener: ignore, removeEventListener: ignore };
     t.after(() => { harness.cleanup(); global.window = previousWindow; });
+    if (route === 'logs') delete require.cache[require.resolve(source('components/useAdminPage.ts'))];
     const Page = loadWithMocks(source(route + '/page.tsx'), {
       react: harness.react,
       'next/image': 'img',

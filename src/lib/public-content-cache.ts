@@ -24,7 +24,7 @@ function publicResource(path: string, url: URL): string | undefined {
     try { slug = decodeURIComponent(match[2]); } catch { return; }
     if (slug === '.' || slug === '..' || /[/\\?#\u0000-\u001f]/.test(slug)) return;
   } else if (match) {
-    allowed = listOptions;
+    allowed = match[1] === 'projects' ? { ...listOptions, view: /^(?:list|search)$/ } : listOptions;
   } else if (path === '/public/tags') {
     allowed = tagOptions;
   } else if (!/^\/public\/(?:settings|profile|contributions|skills(?:\/featured)?|experiences\/timeline|interests)$/.test(path)) {
@@ -91,6 +91,7 @@ async function getClient(port: number): Promise<Client | undefined> {
 const publish = [
   "if redis.call('exists', KEYS[1]) == 1 then return 0 end",
   "if (redis.call('get', KEYS[2]) or '0') ~= ARGV[1] then return 0 end",
+  "if KEYS[4] and (redis.call('get', KEYS[4]) or '0') ~= ARGV[4] then return 0 end",
   "redis.call('set', KEYS[3], ARGV[2], 'EX', ARGV[3])",
   "return 1",
 ].join('\n');
@@ -111,9 +112,14 @@ export async function publicContent<T>(
   const client = await getClient(port).catch(() => undefined);
   if (!client) return (await load()).result;
 
-  const snapshot = await bounded(client, client.multi().exists(EDITING).get(REVISION).get(key).execTyped());
+  // 조회수는 해당 콘텐츠 종류의 버전만 바꾼다. 관리자 저장은 공통 버전을 바꾼다.
+  const group = resource === 'posts' ? 'blog' : resource === 'projects' ? 'projects' : undefined;
+  const scope = group ? [REVISION + ':' + group] : [];
+  const snapshot = await bounded(client, client.multi().exists(EDITING).mGet([REVISION, ...scope]).get(key).execTyped());
   if (!snapshot || snapshot[0]) return (await load()).result;
-  const version = snapshot[1] ?? '0';
+  const revision = snapshot[1][0] ?? '0';
+  const groupRevision = snapshot[1][1] ?? '0';
+  const version = group ? revision + ':' + groupRevision : revision;
   if (snapshot[2]) {
     try {
       const cached = JSON.parse(snapshot[2]);
@@ -126,7 +132,7 @@ export async function publicContent<T>(
   const entry = JSON.stringify({ version, result });
   if (Buffer.byteLength(entry) > MAX_ENTRY_BYTES) return result;
   const stored = await bounded(client, client.eval(publish, {
-    keys: [EDITING, REVISION, key], arguments: [version, entry, String(TTL_SECONDS)],
+    keys: [EDITING, REVISION, key, ...scope], arguments: [revision, entry, String(TTL_SECONDS), groupRevision],
   }));
   return stored === 0 ? (await load()).result : result;
 }

@@ -75,7 +75,13 @@ for (const [section, endpoint] of [['blog', '/public/posts'], ['projects', '/pub
     const client = section === 'blog' ? 'BlogListClient' : 'ProjectsListClient';
     const fetchMethod = section === 'blog' ? 'getPosts' : 'getProjects';
     const fetches = [];
-    const listApi = { [fetchMethod]: params => { fetches.push(params); return later.promise; } };
+    const listApi = {
+      [fetchMethod]: params => { fetches.push(params); return later.promise; },
+      getAllProjects: async params => {
+        assert.equal(params.view, 'search');
+        return { success: true, data: standard };
+      },
+    };
     const List = loadWithMocks(path.resolve(__dirname, `../src/app/(site)/${section}/${client}.tsx`), {
       react: harness.react, 'next/link': 'a', '@/components/ProjectCoverImage': () => null,
       '@/lib/api': { blogApi: listApi, projectApi: listApi },
@@ -252,4 +258,62 @@ test('예전 프로젝트의 긴 상세 설명은 첫 데이터에 160자까지�
   }]));
   assert.equal(props.initialList.items[0].content_text, '안내'.repeat(80));
   assert.equal(props.initialList.items[0].detailed_description, undefined);
+});
+
+test('프로젝트 검색은 긴 본문과 기술 문자열까지 찾고 본문은 새 검색에서 한 번만 요청한다', async t => {
+  const raw = { ...entries[0], content_text: '기록'.repeat(3000) + 'Next_100%', technologies: 'MariaDB',
+    content: '구형본문', short_description: '간단설명', detailed_description: '상세설명' };
+  const views = [];
+  const mock = listFixture([raw]);
+  const element = await listElement('projects', { q: 'Next' }, async (url, params) => {
+    if (url === '/public/projects') views.push(params.searchParams.view);
+    return mock(url, params);
+  });
+  assert.deepEqual(views, ['search', 'search']);
+  assert.match(renderToStaticMarkup(element), /<article /);
+  assert.doesNotMatch(JSON.stringify(element.props.initialList), /100%|상세설명|구형본문/);
+  const harness = createHarness();
+  t.after(() => harness.cleanup());
+  let calls = 0;
+  const List = loadWithMocks(path.resolve(__dirname, '../src/app/(site)/projects/ProjectsListClient.tsx'), {
+    react: harness.react, 'next/link': 'a',
+    '@/lib/api': { projectApi: { getAllProjects: async params => {
+      calls++;
+      assert.equal(params.view, 'search');
+      return { success: true, data: [raw] };
+    } } },
+  }).default;
+  harness.mount(List, element.props);
+  await harness.flush();
+  assert.equal(calls, 0);
+  for (const value of ['_', '100%', 'ㅅㅅㅅㅁ', '간단', '구형', 'mariadb', '없는키워드', 'Next']) {
+    nodes(harness.tree(), n => n.type === 'input' && n.props.type === 'search')[0].props.onChange({ target: { value } });
+    await harness.flush();
+    assert.equal(nodes(harness.tree(), n => n.type === 'article').length, value === '없는키워드' ? 0 : 1, value);
+  }
+  assert.equal(calls, 1);
+});
+
+test('인기 순위나 원래 유형에 상관없이 실제로 연결된 블로그 태그와 메타 키워드로 찾을 수 있다', async () => {
+  const tags = Array.from({ length: 25 }, (_, i) => ({ id: i + 1, name: '태그, ' + i, slug: 'tag-' + i, type: 'project' }));
+  const raw = { ...entries[0], tag_details: tags, tags: tags.map(t => t.name), meta_keywords: '비동기키워드' };
+  const html = await renderList('blog', { filter: 'tag-24', q: '비동기키워드' }, listFixture([raw]));
+  assert.match(html, /<article /);
+  assert.match(html, /value="tag-24"/);
+  assert.equal((html.match(/data-blog-tag="true"/g) || []).length, tags.length);
+});
+
+test('프로젝트에 연결된 항목만 기술 필터로 표시하고 태그 목록을 중복 요청하지 않는다', async () => {
+  const requests = [];
+  const mock = listFixture([{ ...entries[0], tags: ['사용중'] }]);
+  const html = await renderList('projects', {}, async (url, params) => {
+    if (url === '/public/tags') {
+      requests.push(url);
+      return { success: true, data: [{ name: '미사용' }] };
+    }
+    return mock(url, params);
+  });
+  assert.match(html, /사용중/);
+  assert.doesNotMatch(html, /미사용/);
+  assert.deepEqual(requests, []);
 });

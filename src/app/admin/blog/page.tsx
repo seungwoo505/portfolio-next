@@ -1,4 +1,5 @@
 "use client";
+import { adminTime } from '@/lib/admin-time';
 import Link from "next/link";
 import Image from "next/image";
 import { shouldBypassImageOptimization } from "@/lib/image-policy";
@@ -208,11 +209,7 @@ export default function BlogManagement() {
    * @returns {string} 변환된 날짜 문자열.
    */
   const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('ko-KR', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-    });
+    return adminTime(dateString, 'short');
   };
   if (isLoading) {
     return <AdminPageLoading />;
@@ -367,13 +364,13 @@ export default function BlogManagement() {
                       <div>
                         <span className="text-slate-500 dark:text-slate-400">생성일:</span>
                         <p className="text-slate-900 dark:text-white">
-                          {new Date(post.created_at).toLocaleDateString('ko-KR')}
+                          {adminTime(post.created_at, 'date')}
                         </p>
                       </div>
                     </div>
                     <div className="mt-3 flex items-center justify-between">
                       <div className="text-xs text-slate-500 dark:text-slate-400">
-                        수정: {new Date(post.updated_at).toLocaleDateString('ko-KR')}
+                        수정: {adminTime(post.updated_at, 'date')}
                       </div>
                       <div className="flex items-center space-x-2">
                         <Link

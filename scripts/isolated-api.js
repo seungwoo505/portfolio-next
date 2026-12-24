@@ -179,6 +179,15 @@ function createFixtureRouter() {
       ? { ...body, tags: body.tags.map(tag => typeof tag === 'string' ? tags.find(item => item.name === tag || item.id === tag) || tag : tag) }
       : body;
     const remainder = resource.slice(key.length).replace(/^\/slug\//, '/').replace(/^\//, '');
+    if (!isPublic && method === 'GET' && key === 'logs' && remainder === 'stats') {
+      return success({ total: items.length, today: 0, uniqueUsers: 0, uniqueResources: 0, users: [], actions: [], resources: [] });
+    }
+    if (!isPublic && method === 'GET' && key === 'contacts' && !remainder) {
+      const status = url.searchParams.get('status');
+      const search = url.searchParams.get('search')?.toLowerCase();
+      return list(items.filter(item => (!status || status === 'all' || status === item.status) &&
+        (!search || [item.name, item.email, item.subject, item.message].some(value => value?.toLowerCase().includes(search)))), url.searchParams);
+    }
     if (key === 'contributions') {
       if (!isPublic && method === 'PUT' && remainder === 'showcase') {
         const ids = body.featured_ids;

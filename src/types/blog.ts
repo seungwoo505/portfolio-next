@@ -19,6 +19,7 @@ export interface BlogPost {
   updated_at: string;
   published_at?: string;
   tags?: BlogTag[];
+  tag_details?: BlogTag[];
 }
 export interface BlogTag {
   id: string;
@@ -30,4 +31,4 @@ export interface BlogTag {
   post_count?: number;
 }
 
-export type RawBlogPost = BlogPost & { tags?: Array<string | BlogTag> };
+export type RawBlogPost = Omit<BlogPost, 'tags'> & { tags?: Array<string | BlogTag> };

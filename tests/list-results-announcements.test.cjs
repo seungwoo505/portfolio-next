@@ -60,9 +60,10 @@ for (const [route, itemLabel] of [['projects', '프로젝트'], ['blog', '포스
     assert.equal(await settleAnnouncement(), `${itemLabel} 8개. 제목순.`);
     assert.equal(nodes(page.tree(), node => node.type === 'article').length, 6);
 
-    find('button', node => textContent(node) === 'React').props.onClick();
+    const tagLabel = route === 'blog' ? 'React (1)' : 'React';
+    find('button', node => textContent(node) === tagLabel).props.onClick();
     assert.equal(await settleAnnouncement(), `${itemLabel} 1개. 제목순.`);
-    assert.equal(find('button', node => textContent(node) === 'React').props['aria-pressed'], true);
+    assert.equal(find('button', node => textContent(node) === tagLabel).props['aria-pressed'], true);
     assert.deepEqual(toasts, [], '선택한 필터를 팝업으로 가리지 않는다');
 
     find('input', node => node.props.type === 'search').props.onChange({ target: { value: '검증 7' } });

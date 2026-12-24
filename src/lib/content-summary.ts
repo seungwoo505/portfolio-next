@@ -76,12 +76,19 @@ export function postSummary(post: RawBlogPost, matches?: ReturnType<typeof textM
   };
 }
 
-export function projectSummary(project: Project): Project {
+export type ProjectSummary = Project & { deferredBody?: boolean; bodyMatched?: boolean };
+
+export function projectSearchFields(project: Project) {
+  return [project.content, project.content_text, project.detailed_description];
+}
+
+export function projectSummary(project: Project, matches?: ReturnType<typeof textMatcher>): ProjectSummary {
   const preview = project.excerpt?.trim() || project.description?.trim() ? undefined : contentText({
     ...project, content: project.content || project.detailed_description || project.long_description,
   }).slice(0, 160);
   return {
     ...project, content: undefined, content_html: undefined, content_json: undefined,
+    deferredBody: true, bodyMatched: matches && projectSearchFields(project).some(matches),
     images: undefined, long_description: undefined, detailed_description: undefined, content_text: preview,
   };
 }

@@ -16,10 +16,11 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
   const response = await settingsRequest.catch(() => null);
   if (response?.success && response.data?.maintenance_mode) return null;
   const requested = readListQuery(await searchParams, POST_SORT_LABELS, BLOG_DEFAULT_SORT);
-  const [{ list, query, settings }, tags] = await Promise.all([
-    loadListPage(fetchPosts, requested, BLOG_DEFAULT_SORT, settingsRequest),
-    serverFetch<BlogTag[]>('/public/tags', { searchParams: { popular: true } }).catch(() => null),
-  ]);
+  const { list, query, settings } = await loadListPage(fetchPosts, requested, BLOG_DEFAULT_SORT, settingsRequest);
+  // 구형 API에서는 이름만 내려오므로 태그의 슬러그를 별도로 확인한다.
+  const tags = list?.items.some(post => !post.tag_details && post.tags?.some(tag => typeof tag === 'string'))
+    ? await serverFetch<BlogTag[]>('/public/tags').catch(() => null)
+    : { success: true, data: [] };
   const matches = query.search.trim() ? textMatcher(query.search) : undefined;
   const initialList = list && { ...list, items: list.items.map(post => postSummary(post, matches)) };
   const initialTags = tags?.success && Array.isArray(tags.data) ? tags.data : undefined;

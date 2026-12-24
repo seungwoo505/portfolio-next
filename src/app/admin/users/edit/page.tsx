@@ -1,4 +1,5 @@
 "use client";
+import { adminTime } from '@/lib/admin-time';
 import Link from "next/link";
 import { Suspense } from "react";
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -301,7 +302,7 @@ function EditUserContent() {
                   <div className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap">
                     <Calendar className="w-4 h-4 shrink-0 text-slate-400" />
                     <span className="text-sm text-slate-600 dark:text-slate-400">
-                      {new Date(user.created_at).toLocaleDateString('ko-KR')}
+                      {adminTime(user.created_at, 'date')}
                     </span>
                   </div>
                 </div>

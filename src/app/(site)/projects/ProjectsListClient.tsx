@@ -3,13 +3,13 @@ import Link from "next/link";
 import ContentTitle from "@/components/site/ContentTitle";
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { isProjectFlagEnabled, projectLinks, projectTechnologyNames } from '@/utils/project-state';
-import { contentDate, contentTimestamp, isViewCount, projectSummary, textMatcher } from "@/lib/content-summary";
+import { contentDate, contentTimestamp, isViewCount, projectSearchFields, projectSummary, textMatcher, type ProjectSummary } from "@/lib/content-summary";
 import { listSize, profileGithub, searchEnabled } from "@/lib/public-settings";
 import ScrollProgress from "@/components/ScrollProgress";
 import ProjectCoverImage from "@/components/ProjectCoverImage";
 import ProjectPoster from "@/components/site/ProjectPoster";
 import { projectApi, api } from "@/lib/api";
-import type { Project, SiteSettings } from "@/types";
+import type { SiteSettings } from "@/types";
 import { AnimatedList } from '@/components/site/AnimatedList';
 import ResponsiveListFilters, { EmptyList, ListResultsStatus } from '@/components/site/ResponsiveListFilters';
 import Pagination from "@/components/Pagination";
@@ -19,17 +19,16 @@ import { listDetailLink, listenForListHistory, pushListPage, replaceListQuery, r
 import { PROJECT_DEFAULT_SORT, PROJECT_SORT_LABELS } from './list-sort';
 
 const RESULTS_ID = 'project-list-results';
-const SEARCH_HINT = '제목·설명 검색 (초성 가능)';
+const SEARCH_HINT = '제목·설명·본문·기술 검색 (초성 가능)';
 
 interface ProjectsListProps {
-  initialList?: ListSeed<Project> | null;
+  initialList?: ListSeed<ProjectSummary> | null;
   initialQuery?: ListQuery;
-  initialTechs?: string[];
   initialGithubUrl?: string;
   initialSettings?: SiteSettings;
 }
 
-export default function ProjectsListClient({ initialList, initialQuery, initialTechs, initialGithubUrl, initialSettings }: ProjectsListProps) {
+export default function ProjectsListClient({ initialList, initialQuery, initialGithubUrl, initialSettings }: ProjectsListProps) {
   const [loadingList, setLoading] = useState(initialList === undefined);
   const [listError, setError] = useState<string | null>(initialList === null ? '서버와의 연결에 문제가 발생했습니다.' : null);
   const [remaining, setRemaining] = useState(Boolean(initialList?.remaining.length));
@@ -41,7 +40,6 @@ export default function ProjectsListClient({ initialList, initialQuery, initialT
   const [searchInput, setSearchQuery] = useState(startQuery?.search ?? '');
   const searchQuery = hasSearch ? searchInput : '';
   const [selectedTechs, setSelectedTechs] = useState<string[]>(startQuery?.filters ?? []);
-  const [availableTechs, setAvailableTechs] = useState<string[]>(initialTechs ?? []);
   const [sortOrder, setSortOrder] = useState((startQuery?.sort ?? PROJECT_DEFAULT_SORT) as keyof typeof PROJECT_SORT_LABELS);
   const sortLabel = PROJECT_SORT_LABELS[sortOrder];
   const githubUrl = initialGithubUrl || profileGithub(settings);
@@ -49,17 +47,21 @@ export default function ProjectsListClient({ initialList, initialQuery, initialT
   const resultsHeading = useRef<HTMLHeadingElement>(null);
   const movedPage = useRef(false);
 
-  const [allProjects, setAllProjects] = useState<Project[]>(initialList?.items ?? []);
+  const [allProjects, setAllProjects] = useState<ProjectSummary[]>(initialList?.items ?? []);
   const query = { page: requestedPage, search: searchQuery, sort: sortOrder, filters: selectedTechs };
   const needsFullList = needsCompleteList(query, PROJECT_DEFAULT_SORT);
-  const loading = loadingList || (remaining && needsFullList && !remainingError);
-  const error = listError || (needsFullList && remainingError ? '전체 목록을 불러올 수 없습니다.' : null);
+  const [bodies, setBodies] = useState<Map<string, ReturnType<typeof projectSearchFields>> | null>(null);
+  const [bodyError, setBodyError] = useState(false);
+  const sameQuery = searchQuery.trim() === (initialQuery?.search ?? '').trim();
+  const needsBodies = Boolean(searchQuery.trim()) && !sameQuery && !bodies && allProjects.some(item => item.deferredBody);
+  const loading = (needsBodies && !bodyError && !remainingError) || loadingList || (remaining && needsFullList && !remainingError);
+  const error = listError || (needsBodies && bodyError ? '검색할 본문을 불러올 수 없습니다.' : null) || (needsFullList && remainingError ? '전체 목록을 불러올 수 없습니다.' : null);
   const getPageHref = (page: number) => listPageHref('/projects', { ...query, page }, PROJECT_DEFAULT_SORT, RESULTS_ID);
 
   const filterOptions = useMemo(() => {
-    const names = new Set([...availableTechs, ...allProjects.flatMap(projectTechnologyNames), ...selectedTechs]);
+    const names = new Set([...allProjects.flatMap(projectTechnologyNames), ...selectedTechs]);
     return [...names].sort((left, right) => left.localeCompare(right, 'ko'));
-  }, [allProjects, availableTechs, selectedTechs]);
+  }, [allProjects, selectedTechs]);
   const filteredProjects = useMemo(() => {
     let filtered = [...allProjects];
 
@@ -67,7 +69,9 @@ export default function ProjectsListClient({ initialList, initialQuery, initialT
     if (searchQuery.trim()) {
       const matches = textMatcher(searchQuery);
       filtered = filtered.filter(project =>
-        matches(project.title) || matches(project.description) || matches(project.excerpt)
+        matches(project.title) || matches(project.description) || matches(project.excerpt) ||
+        matches(project.short_description) || matches(project.technologies) ||
+        (sameQuery && project.bodyMatched) || bodies?.get(project.id)?.some(matches)
       );
     }
 
@@ -95,7 +99,7 @@ export default function ProjectsListClient({ initialList, initialQuery, initialT
     });
 
     return filtered;
-  }, [allProjects, searchQuery, selectedTechs, sortOrder]);
+  }, [allProjects, searchQuery, selectedTechs, sortOrder, bodies, sameQuery]);
 
   const resultCount = remaining && !needsFullList ? initialList?.total ?? filteredProjects.length : filteredProjects.length;
   const totalPages = Math.max(1, Math.ceil(resultCount / pageSize));
@@ -121,28 +125,15 @@ export default function ProjectsListClient({ initialList, initialQuery, initialT
     setCurrentPage(1);
   }, []);
   useEffect(() => {
-    if (initialTechs) return;
-    const fetchTags = async () => {
-      try {
-        const [projectTagsResponse, generalTagsResponse] = await Promise.all([
-          api.get('/tags', { type: 'project', popular: 'true' }),
-          api.get('/tags', { type: 'general', popular: 'true' })
-        ]);
-        let allTags: Array<{id: string; name: string; slug: string}> = [];
-        if (projectTagsResponse.success && projectTagsResponse.data && Array.isArray(projectTagsResponse.data)) {
-          allTags = [...allTags, ...projectTagsResponse.data];
-        }
-        if (generalTagsResponse.success && generalTagsResponse.data && Array.isArray(generalTagsResponse.data)) {
-          allTags = [...allTags, ...generalTagsResponse.data];
-        }
-        const techNames = allTags.map(tag => tag.name).sort();
-        setAvailableTechs(techNames);
-
-      } catch {
-      }
-    };
-    fetchTags();
-  }, [initialTechs]);
+    if (!needsBodies || remaining || bodyError) return;
+    let active = true;
+    projectApi.getAllProjects({ view: 'search', sort: PROJECT_DEFAULT_SORT, order: 'desc' }).then(response => {
+      if (!active) return;
+      if (!response.success || !response.data) throw new Error();
+      setBodies(new Map(response.data.map(project => [project.id, projectSearchFields(project)])));
+    }).catch(() => { if (active) setBodyError(true); });
+    return () => { active = false; };
+  }, [needsBodies, remaining, bodyError]);
   useEffect(() => {
     if (initialList === null) return;
     let active = true;
@@ -150,7 +141,7 @@ export default function ProjectsListClient({ initialList, initialQuery, initialT
       if (!initialList.remaining.length) return;
       completePublicList(initialList, params => projectApi.getProjects({ ...params, view: 'list', status: 'published', sort: PROJECT_DEFAULT_SORT, order: 'desc' })).then(result => {
         if (!active) return;
-        setAllProjects(result.items.map(projectSummary));
+        setAllProjects(result.items.map(project => projectSummary(project)));
         setRemaining(false);
       }).catch(() => { if (active) setRemainingError(true); });
       return () => { active = false; };
@@ -166,7 +157,7 @@ export default function ProjectsListClient({ initialList, initialQuery, initialT
         });
         if (!active) return;
         if (projectsResponse.success && projectsResponse.data) {
-          setAllProjects(projectsResponse.data.map(projectSummary));
+          setAllProjects(projectsResponse.data.map(project => projectSummary(project)));
           setError(null);
         } else {
           setError('프로젝트를 불러올 수 없습니다.');

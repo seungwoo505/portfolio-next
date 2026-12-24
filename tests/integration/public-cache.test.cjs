@@ -204,3 +204,40 @@ test('커다란 본문과 잘못된 캐시, 점검 응답은 정상 캐시를 �
   assert.equal((await a('/public/settings')).response.data.title, state.title);
   assert.ok(await client.ttl(key) > 0);
 });
+
+test('조회수 변경은 다른 종류의 캐시를 유지하면서 목록과 상세에 즉시 반영된다', async t => {
+  const { state, client, a, b } = await fixture(t);
+  for (const [resource, group, other] of [['posts', 'blog', 'projects'], ['projects', 'projects', 'posts']]) {
+    const list = '/public/' + resource;
+    const detail = list + '/item';
+    const unrelated = '/public/' + other + '/different';
+    const options = { searchParams: { view: 'list', limit: 50 } };
+    await a(list, options);
+    await a(detail);
+    await a(unrelated);
+    const before = state.count;
+    state.title = '변경 ' + resource;
+    await client.incr(revision + ':' + group);
+    assert.equal((await b(list, options)).response.data[0].title, state.title);
+    assert.equal((await b(detail)).response.data.title, state.title);
+    await b(unrelated);
+    await a(list, options);
+    await a(detail);
+    assert.equal(state.count, before + 2);
+  }
+});
+
+test('조회수 변경 전에 시작한 느린 목록은 이전 값을 다시 저장하지 않는다', async t => {
+  const { state, client, a, b } = await fixture(t);
+  const started = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  state.onRead = () => { started.resolve(); return release.promise; };
+  const pending = a('/public/projects');
+  await Promise.race([started.promise, pending.then(() => assert.fail('느린 요청이 완료됨'))]);
+  state.onRead = null;
+  state.title = '추가 조회 반영';
+  await client.incr(revision + ':projects');
+  release.resolve();
+  assert.equal((await pending).response.data[0].title, state.title);
+  assert.equal((await b('/public/projects')).response.data[0].title, state.title);
+});

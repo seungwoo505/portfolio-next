@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAdmin } from '@/contexts/AdminContext';
 import ConfirmModal from '@/components/ConfirmModal';
@@ -13,7 +13,9 @@ import {
   Search
 } from 'lucide-react';
 import { authApi } from '@/lib/api';
-import { fetchAllPages } from '@/lib/paginated-api';
+import { adminTime } from '@/lib/admin-time';
+import { useAdminPage } from '../components/useAdminPage';
+import AdminPagination from '../components/AdminPagination';
 import { AdminContactMessage } from '@/types';
 import { ensureApiSuccess, getErrorMessage } from '@/utils/api-response';
 import {
@@ -28,12 +30,10 @@ import {
  */
 export default function ContactsManagement() {
   const { isAuthenticated, isLoading } = useAdmin();
-  const [messages, setMessages] = useState<AdminContactMessage[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedMessage, setSelectedMessage] = useState<AdminContactMessage | null>(null);
   const [filter, setFilter] = useState<'all' | 'unread' | 'read'>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const pendingReads = useRef(new Set<string>());
   const messageTriggerRef = useRef<HTMLButtonElement>(null);
   const messageHeadingRef = useRef<HTMLHeadingElement>(null);
   const [deleteModal, setDeleteModal] = useState<{ isOpen: boolean; messageId: string | null }>({
@@ -46,34 +46,13 @@ export default function ContactsManagement() {
       router.push('/admin-login');
     }
   }, [isAuthenticated, isLoading, router]);
-  /**
-   * @description 문의 메시지 목록을 불러옵니다.
-   * @returns {Promise<void>}
-   */
-  const fetchMessages = useCallback(async () => {
-    if (!isAuthenticated) return;
-    try {
-      setLoading(true);
-      setLoadError(null);
-      const response = await fetchAllPages<AdminContactMessage>(
-        ({ page, limit }) => authApi.get('/admin/contacts', { page, limit }),
-        { pageSize: 1000 }
-      );
-      ensureApiSuccess(response, '문의 메시지를 가져오는데 실패했습니다.');
-      setMessages(response.data || []);
-    } catch (error) {
-      const errorMessage = getErrorMessage(error, '문의 메시지를 가져오는데 실패했습니다.');
-      setLoadError(errorMessage);
-      setMessages([]);
-      setSelectedMessage(null);
-      toast.error(errorMessage);
-    } finally {
-      setLoading(false);
-    }
-  }, [isAuthenticated]);
-  useEffect(() => {
-    fetchMessages();
-  }, [fetchMessages]);
+  const filters = useMemo(() => ({ status: filter }), [filter]);
+  const list = useAdminPage<AdminContactMessage>(isAuthenticated, '/admin/contacts', filters, searchQuery, 20);
+  const { loading, error: loadError, refresh } = list;
+  const messages = useMemo(() => list.items.map(message => ({
+    ...message, id: String(message.id),
+    status: message.is_read == null ? message.status : Number(message.is_read) === 1 ? 'read' as const : 'unread' as const,
+  })), [list.items]);
   useEffect(() => {
     const trigger = messageTriggerRef.current;
     if (trigger && !trigger.isConnected) {
@@ -89,15 +68,18 @@ export default function ContactsManagement() {
    * @returns {Promise<void>}
    */
   const markAsRead = async (messageId: string) => {
+    if (pendingReads.current.has(messageId)) return;
+    pendingReads.current.add(messageId);
     try {
       const response = await authApi.put(`/admin/contacts/${messageId}/read`);
       ensureApiSuccess(response, '메시지 상태 변경에 실패했습니다.');
-      setMessages(prev => prev.map(msg => 
-        msg.id === messageId ? { ...msg, status: 'read' } : msg
-      ));
+      setSelectedMessage(current => current?.id === messageId ? { ...current, is_read: 1, status: 'read' } : current);
+      refresh();
       toast.success('메시지가 읽음 상태로 변경되었습니다.');
     } catch (error) {
       toast.error(getErrorMessage(error, '메시지 상태 변경에 실패했습니다.'));
+    } finally {
+      pendingReads.current.delete(messageId);
     }
   };
   /**
@@ -120,7 +102,7 @@ export default function ContactsManagement() {
     try {
       const response = await authApi.delete(`/admin/contacts/${deleteModal.messageId}`);
       ensureApiSuccess(response, '메시지 삭제에 실패했습니다.');
-      setMessages(prev => prev.filter(msg => msg.id !== deleteModal.messageId));
+      refresh();
       if (selectedMessage?.id === deleteModal.messageId) {
         setSelectedMessage(null);
       }
@@ -144,15 +126,6 @@ export default function ContactsManagement() {
       await markAsRead(message.id);
     }
   };
-  const filteredMessages = messages.filter(message => {
-    const matchesFilter = filter === 'all' || message.status === filter;
-    const matchesSearch = !searchQuery || 
-      message.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      message.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (message.subject?.toLowerCase().includes(searchQuery.toLowerCase())) ||
-      message.message.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesFilter && matchesSearch;
-  });
   if (isLoading) {
     return <AdminPageLoading />;
   }
@@ -171,7 +144,7 @@ export default function ContactsManagement() {
                     메시지 목록
                   </h2>
                   <output className="text-sm text-slate-500 dark:text-slate-400">
-                    {filteredMessages.length}개
+                    {loading || loadError ? '–' : list.total}개
                   </output>
                 </div>
                 <div className="relative mb-4">
@@ -237,11 +210,11 @@ export default function ContactsManagement() {
                       embedded
                       compact
                       description={loadError}
-                      onRetry={fetchMessages}
+                      onRetry={refresh}
                     />
                   </div>
-                ) : filteredMessages.length > 0 ? (
-                  filteredMessages.map((message) => (
+                ) : messages.length > 0 ? (
+                  messages.map((message) => (
                     <button
                       key={message.id}
                       type="button"
@@ -275,7 +248,7 @@ export default function ContactsManagement() {
                               {message.name}
                             </span>
                             <span className="text-xs text-slate-500 dark:text-slate-400">
-                              {new Date(message.created_at).toLocaleDateString('ko-KR')}
+                              {adminTime(message.created_at, 'date')}
                             </span>
                           </span>
                           <span className="block text-sm text-slate-600 dark:text-slate-400 truncate">
@@ -304,6 +277,7 @@ export default function ContactsManagement() {
                   </div>
                 )}
               </div>
+              {!loading && !loadError && <AdminPagination {...list} />}
             </div>
           </div>
           <div id="contact-message-detail" className="min-w-0 [overflow-wrap:anywhere] lg:col-span-2">
@@ -326,7 +300,8 @@ export default function ContactsManagement() {
                         </div>
                         <div className="flex min-w-0 items-center gap-2">
                           <Calendar className="size-4 shrink-0" aria-hidden="true" />
-                          <span>{new Date(selectedMessage.created_at).toLocaleString('ko-KR')}</span>
+                          <span>{adminTime(selectedMessage.created_at)}</span>
+                          <span>{selectedMessage.status === 'read' ? '읽음' : '읽지 않음'}</span>
                         </div>
                       </div>
                     </div>

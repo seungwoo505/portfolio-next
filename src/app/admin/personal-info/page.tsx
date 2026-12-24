@@ -1,4 +1,5 @@
 'use client';
+import { adminTime } from '@/lib/admin-time';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useAdmin } from '@/contexts/AdminContext';
 import { authApi } from '@/lib/api';
@@ -370,7 +371,7 @@ export default function PersonalInfoPage() {
         <div className="admin-form-actions">
           <p className="muted-text text-sm" role="status">
             {hasChanges ? '저장하지 않은 변경 사항이 있습니다.' : savedInfo.updated_at
-              ? '마지막 저장 ' + new Date(savedInfo.updated_at).toLocaleString('ko-KR')
+              ? '마지막 저장 ' + adminTime(savedInfo.updated_at)
               : '변경된 내용이 없습니다.'}
           </p>
           <div className="flex flex-wrap gap-2">

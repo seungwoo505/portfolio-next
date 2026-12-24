@@ -1,4 +1,5 @@
 "use client";
+import { adminTime } from '@/lib/admin-time';
 import { useState, useEffect, useCallback } from 'react';
 import toast from 'react-hot-toast';
 import { useRouter } from 'next/navigation';
@@ -281,7 +282,7 @@ export default function TagsManagement() {
                     )}
                     <div className="flex items-center justify-between">
                       <span className="text-xs text-slate-400">
-                        {new Date(tag.created_at).toLocaleDateString('ko-KR')}
+                        {adminTime(tag.created_at, 'date')}
                       </span>
                       <div className="flex items-center gap-1 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
                         <button

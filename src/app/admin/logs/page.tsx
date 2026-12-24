@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAdmin } from '@/contexts/AdminContext';
 import { 
@@ -20,7 +20,10 @@ import {
   Download
 } from 'lucide-react';
 import { authApi } from '@/lib/api';
-import { fetchAllPages } from '@/lib/paginated-api';
+import toast from 'react-hot-toast';
+import { adminTime } from '@/lib/admin-time';
+import { useAdminPage } from '../components/useAdminPage';
+import AdminPagination from '../components/AdminPagination';
 import { AdminActivityLog } from '@/types';
 import { ensureApiSuccess, getErrorMessage } from '@/utils/api-response';
 import {
@@ -29,15 +32,27 @@ import {
   AdminListSkeleton,
   AdminPageLoading,
 } from '../components/AdminState';
+
+type LogStats = {
+  total: number;
+  today: number;
+  uniqueUsers: number;
+  uniqueResources: number;
+  users: string[];
+  actions: string[];
+  resources: string[];
+};
+
 /**
  * @description 관리자 활동 로그를 조회하는 페이지입니다.
  * @returns {JSX.Element} 활동 로그 페이지 컴포넌트.
  */
 export default function ActivityLogs() {
   const { isAuthenticated, isLoading } = useAdmin();
-  const [logs, setLogs] = useState<AdminActivityLog[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [stats, setStats] = useState<LogStats>();
+  const [statsError, setStatsError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [exporting, setExporting] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [userFilter, setUserFilter] = useState<string>('all');
   const [actionFilter, setActionFilter] = useState<string>('all');
@@ -49,31 +64,46 @@ export default function ActivityLogs() {
       router.push('/admin-login');
     }
   }, [isAuthenticated, isLoading, router]);
-  /**
-   * @description 활동 로그를 불러옵니다.
-   * @returns {Promise<void>}
-   */
-  const fetchLogs = useCallback(async () => {
-    if (!isAuthenticated) return;
-    try {
-      setLoading(true);
-      setLoadError(null);
-      const response = await fetchAllPages<AdminActivityLog>(
-        ({ page, limit }) => authApi.get('/admin/logs', { page, limit }),
-        { pageSize: 1000 }
-      );
-      ensureApiSuccess(response, '활동 로그를 가져오는데 실패했습니다.');
-      setLogs(response.data || []);
-    } catch (error) {
-      setLoadError(getErrorMessage(error, '활동 로그를 가져오는데 실패했습니다.'));
-      setLogs([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [isAuthenticated]);
+  const filters = useMemo(() => ({
+    user: userFilter, action: actionFilter, resource_type: resourceFilter, date_filter: dateFilter,
+  }), [userFilter, actionFilter, resourceFilter, dateFilter]);
+  const list = useAdminPage<AdminActivityLog>(isAuthenticated, '/admin/logs', filters, searchQuery, 50);
+  const { items: logs, loading, error: loadError } = list;
+
   useEffect(() => {
-    fetchLogs();
-  }, [fetchLogs]);
+    if (!isAuthenticated) return;
+    let active = true;
+    authApi.get<LogStats>('/admin/logs/stats', { include_options: true }).then(response => {
+      if (!active) return;
+      ensureApiSuccess(response, '로그 통계를 가져오지 못했습니다.');
+      setStats(response.data);
+      setStatsError(null);
+    }).catch(error => {
+      if (active) setStatsError(getErrorMessage(error, '로그 통계를 가져오지 못했습니다.'));
+    });
+    return () => { active = false; };
+  }, [isAuthenticated, attempt]);
+
+  const exportLogs = async () => {
+    if (exporting || loading || loadError) return;
+    setExporting(true);
+    try {
+      const file = await authApi.downloadCsv('/admin/logs/export', { ...filters, search: searchQuery.trim() });
+      const url = URL.createObjectURL(file);
+      try {
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'activity-logs-' + new Date().toISOString().replace(/[:.]/g, '-') + '.csv';
+        link.click();
+      } finally {
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+    } catch (error) {
+      toast.error(getErrorMessage(error, '로그 내보내기에 실패했습니다.'));
+    } finally {
+      setExporting(false);
+    }
+  };
   /**
    * @description 액션 유형에 따른 라벨과 아이콘 정보를 반환합니다.
    * @param {string} action 액션 이름.
@@ -81,8 +111,10 @@ export default function ActivityLogs() {
    */
   const getActionInfo = (action: string) => {
     switch (action) {
+      case 'admin_login':
       case 'login':
         return { label: '로그인', icon: User, color: 'text-green-600 dark:text-green-400', bgColor: 'bg-green-100 dark:bg-green-900' };
+      case 'admin_logout':
       case 'logout':
         return { label: '로그아웃', icon: User, color: 'text-slate-600 dark:text-slate-400', bgColor: 'bg-slate-100 dark:bg-slate-700' };
       case 'create':
@@ -145,6 +177,7 @@ export default function ActivityLogs() {
    */
   const formatUserAgent = (userAgent: string) => {
     if (!userAgent) return '-';
+    if (userAgent.includes(' | ') && !userAgent.includes('/')) return userAgent;
     try {
       let os = 'Unknown';
       if (userAgent.includes('Windows')) {
@@ -174,72 +207,25 @@ export default function ActivityLogs() {
         const iosVersion = userAgent.match(/OS (\d+)_/);
         os = iosVersion ? `iPadOS ${iosVersion[1]}` : 'iPadOS';
       }
-      let browser = 'Unknown';
-      if (userAgent.includes('Chrome')) {
-        const chromeVersion = userAgent.match(/Chrome\/(\d+)/);
-        browser = chromeVersion ? `Chrome ${chromeVersion[1]}` : 'Chrome';
-      } else if (userAgent.includes('Firefox')) {
-        const firefoxVersion = userAgent.match(/Firefox\/(\d+)/);
-        browser = firefoxVersion ? `Firefox ${firefoxVersion[1]}` : 'Firefox';
-      } else if (userAgent.includes('Safari') && !userAgent.includes('Chrome')) {
-        const safariVersion = userAgent.match(/Version\/(\d+)/);
-        browser = safariVersion ? `Safari ${safariVersion[1]}` : 'Safari';
-      } else if (userAgent.includes('Edge')) {
-        const edgeVersion = userAgent.match(/Edge\/(\d+)/);
-        browser = edgeVersion ? `Edge ${edgeVersion[1]}` : 'Edge';
-      } else if (userAgent.includes('Opera')) {
-        const operaVersion = userAgent.match(/Opera\/(\d+)/);
-        browser = operaVersion ? `Opera ${operaVersion[1]}` : 'Opera';
+      const browser = [
+        ['Edge', /(?:Edg(?:A|iOS)?|Edge)\/(\d+)/],
+        ['Opera', /(?:OPR|Opera)\/(\d+)/],
+        ['Chrome', /(?:Chrome|CriOS)\/(\d+)/],
+        ['Firefox', /(?:Firefox|FxiOS)\/(\d+)/],
+        ['Safari', /Version\/(\d+).*Safari/],
+      ] as const;
+      for (const [name, pattern] of browser) {
+        const match = pattern.exec(userAgent);
+        if (match) return `${os} | ${name} ${match[1]}`;
       }
-      return `${os} | ${browser}`;
+      return `${os} | Unknown`;
     } catch {
-      if (userAgent.includes('Chrome')) return 'Chrome';
-      if (userAgent.includes('Firefox')) return 'Firefox';
-      if (userAgent.includes('Safari')) return 'Safari';
-      if (userAgent.includes('Edge')) return 'Edge';
-      if (userAgent.includes('Opera')) return 'Opera';
-      if (userAgent.length > 30) {
-        return userAgent.substring(0, 30) + '...';
-      }
-      return userAgent;
+      return '-';
     }
   };
-  const filteredLogs = logs.filter(log => {
-    const matchesSearch = 
-      (log.username && log.username.toLowerCase().includes(searchQuery.toLowerCase())) ||
-      (log.action && log.action.toLowerCase().includes(searchQuery.toLowerCase())) ||
-      (log.resource_type && log.resource_type.toLowerCase().includes(searchQuery.toLowerCase())) ||
-      (log.resource_name && log.resource_name.toLowerCase().includes(searchQuery.toLowerCase())) ||
-      (log.details && log.details.toLowerCase().includes(searchQuery.toLowerCase()));
-    const matchesUser = userFilter === 'all' || log.username === userFilter;
-    const matchesAction = actionFilter === 'all' || log.action === actionFilter;
-    const matchesResource = resourceFilter === 'all' || log.resource_type === resourceFilter;
-    let matchesDate = true;
-    if (dateFilter !== 'all') {
-      const logDate = new Date(log.created_at);
-      const today = new Date();
-      const yesterday = new Date(today.getTime() - 24 * 60 * 60 * 1000);
-      const weekAgo = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000);
-      switch (dateFilter) {
-        case 'today':
-          matchesDate = logDate.toDateString() === today.toDateString();
-          break;
-        case 'yesterday':
-          matchesDate = logDate.toDateString() === yesterday.toDateString();
-          break;
-        case 'week':
-          matchesDate = logDate >= weekAgo;
-          break;
-        case 'month':
-          matchesDate = logDate >= new Date(today.getFullYear(), today.getMonth(), 1);
-          break;
-      }
-    }
-    return matchesSearch && matchesUser && matchesAction && matchesResource && matchesDate;
-  });
-  const uniqueUsers = Array.from(new Set(logs.map(log => log.username)));
-  const uniqueActions = Array.from(new Set(logs.map(log => log.action)));
-  const uniqueResources = Array.from(new Set(logs.map(log => log.resource_type)));
+  const uniqueUsers = stats?.users ?? [];
+  const uniqueActions = stats?.actions ?? [];
+  const uniqueResources = stats?.resources ?? [];
   if (isLoading) {
     return <AdminPageLoading />;
   }
@@ -257,18 +243,20 @@ export default function ActivityLogs() {
                 관리자들의 모든 활동을 추적하고 모니터링합니다
               </p>
             </div>
-            <button className="flex items-center justify-center space-x-2 rounded-lg bg-blue-600 px-4 py-2 text-white transition-colors hover:bg-blue-700 sm:justify-start">
+            <button type="button" onClick={exportLogs} disabled={loading || exporting || !!loadError || !list.total}
+              className="flex items-center justify-center disabled:opacity-50 space-x-2 rounded-lg bg-blue-600 px-4 py-2 text-white transition-colors hover:bg-blue-700 sm:justify-start">
               <Download className="w-4 h-4" />
-              <span>로그 내보내기</span>
+              <span>{exporting ? '내보내는 중…' : '로그 내보내기'}</span>
             </button>
           </div>
         </div>
+        {statsError && <AdminErrorState compact embedded description={statsError} onRetry={() => setAttempt(value => value + 1)} />}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
           <div className="bg-white dark:bg-slate-800 rounded-lg shadow-sm border border-slate-200 dark:border-slate-700 p-6">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium text-slate-600 dark:text-slate-400">전체 활동</p>
-                <p className="text-3xl font-bold text-slate-900 dark:text-white">{logs.length}</p>
+                <p className="text-3xl font-bold text-slate-900 dark:text-white">{stats?.total ?? '–'}</p>
               </div>
               <div className="p-3 bg-blue-100 dark:bg-blue-900 rounded-lg">
                 <Activity className="w-6 h-6 text-blue-600 dark:text-blue-400" />
@@ -280,11 +268,7 @@ export default function ActivityLogs() {
               <div>
                 <p className="text-sm font-medium text-slate-600 dark:text-slate-400">오늘 활동</p>
                 <p className="text-3xl font-bold text-slate-900 dark:text-white">
-                  {logs.filter(log => {
-                    const logDate = new Date(log.created_at);
-                    const today = new Date();
-                    return logDate.toDateString() === today.toDateString();
-                  }).length}
+                  {stats?.today ?? '–'}
                 </p>
               </div>
               <div className="p-3 bg-green-100 dark:bg-green-900 rounded-lg">
@@ -296,7 +280,7 @@ export default function ActivityLogs() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium text-slate-600 dark:text-slate-400">활성 사용자</p>
-                <p className="text-3xl font-bold text-slate-900 dark:text-white">{uniqueUsers.length}</p>
+                <p className="text-3xl font-bold text-slate-900 dark:text-white">{stats?.uniqueUsers ?? '–'}</p>
               </div>
               <div className="p-3 bg-purple-100 dark:bg-purple-900 rounded-lg">
                 <User className="w-6 h-6 text-purple-600 dark:text-purple-400" />
@@ -307,7 +291,7 @@ export default function ActivityLogs() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium text-slate-600 dark:text-slate-400">리소스 타입</p>
-                <p className="text-3xl font-bold text-slate-900 dark:text-white">{uniqueResources.length}</p>
+                <p className="text-3xl font-bold text-slate-900 dark:text-white">{stats?.uniqueResources ?? '–'}</p>
               </div>
               <div className="p-3 bg-orange-100 dark:bg-orange-900 rounded-lg">
                 <FolderOpen className="w-6 h-6 text-orange-600 dark:text-orange-400" />
@@ -376,6 +360,10 @@ export default function ActivityLogs() {
           </div>
         </div>
         <div className="bg-white dark:bg-slate-800 rounded-lg shadow-sm border border-slate-200 dark:border-slate-700">
+          <div className="flex flex-wrap justify-between gap-2 p-4 text-sm text-slate-600 dark:text-slate-400">
+            <output>{loading || loadError ? '–' : list.total}건</output>
+            <span>한국 시간 기준 · CSV는 필터 결과 중 최신 10,000건까지 저장합니다.</span>
+          </div>
           {loading ? (
             <div className="p-8">
               <AdminListSkeleton rows={5} variant="table" />
@@ -385,12 +373,12 @@ export default function ActivityLogs() {
               embedded
               heading="h2"
               description={loadError}
-              onRetry={fetchLogs}
+              onRetry={list.refresh}
             />
-          ) : filteredLogs.length > 0 ? (
+          ) : logs.length > 0 ? (
             <>
               <div className="divide-y divide-slate-200 dark:divide-slate-700 lg:hidden">
-                {filteredLogs.map((log, index) => {
+                {logs.map((log, index) => {
                   const actionInfo = getActionInfo(log.action);
                   const resourceInfo = getResourceInfo(log.resource_type);
                   const ActionIcon = actionInfo.icon;
@@ -408,7 +396,7 @@ export default function ActivityLogs() {
                                 {log.username || '알 수 없음'}
                               </p>
                               <p className="text-xs text-slate-500 dark:text-slate-400">
-                                {new Date(log.created_at).toLocaleString('ko-KR')}
+                                {adminTime(log.created_at)}
                               </p>
                             </div>
                           </div>
@@ -485,7 +473,7 @@ export default function ActivityLogs() {
                   </tr>
                 </thead>
                 <tbody className="bg-white dark:bg-slate-800 divide-y divide-slate-200 dark:divide-slate-700">
-                  {filteredLogs.map((log, index) => {
+                  {logs.map((log, index) => {
                     const actionInfo = getActionInfo(log.action);
                     const resourceInfo = getResourceInfo(log.resource_type);
                     const ActionIcon = actionInfo.icon;
@@ -538,7 +526,7 @@ export default function ActivityLogs() {
                                     </td>
                                     <td className="px-6 py-4">
                                       <span className="text-sm text-slate-500 dark:text-slate-400">
-                                        {new Date(log.created_at).toLocaleString('ko-KR')}
+                                        {adminTime(log.created_at)}
                                       </span>
                                     </td>
                       </tr>
@@ -547,6 +535,7 @@ export default function ActivityLogs() {
                 </tbody>
               </table>
               </div>
+              <AdminPagination {...list} />
             </>
           ) : (
             <AdminEmptyState

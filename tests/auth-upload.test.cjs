@@ -110,3 +110,19 @@ test('일반 JSON 요청의 Content-Type과 업로드 실패 메시지는 유지
   assert.equal(failed.success, false);
   assert.equal(failed.message, '파일이 너무 큽니다.');
 });
+
+test('활동 CSV 다운로드는 검색 필터와 인증을 전달하고 갱신 토큰을 보존한다', async () => {
+  const csv = 'ID,생성일\n7,2026-12-24 00:05:00';
+  global.fetch = async (url, options) => {
+    assert.equal(new URL(url).searchParams.get('search'), '10%_!');
+    assert.equal(new Headers(options.headers).get('Authorization'), 'Bearer expired-access');
+    return new Response(csv, { headers: { 'content-type': 'text/csv; charset=utf-8', 'X-New-Token': 'fresh' } });
+  };
+  const file = await client.downloadCsv('/admin/logs/export', { search: '10%_!' });
+  assert.equal(await file.text(), csv);
+  assert.equal(client.getToken(), 'fresh');
+  global.fetch = async () => jsonResponse({ success: false, message: '접근할 수 없습니다.' }, { status: 403 });
+  await assert.rejects(client.downloadCsv('/admin/logs/export', {}), /접근할 수 없습니다/);
+  global.fetch = async () => new Response('<html>로그인</html>', { headers: { 'Content-Type': 'text/html' } });
+  await assert.rejects(client.downloadCsv('/admin/logs/export', {}), /CSV/);
+});

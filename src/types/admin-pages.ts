@@ -43,6 +43,7 @@ export interface AdminContactMessage {
   email: string;
   subject?: string;
   message: string;
+  is_read?: 0 | 1 | boolean;
   status: 'unread' | 'read';
   created_at: string;
   ip_address?: string;

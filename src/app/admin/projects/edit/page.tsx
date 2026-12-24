@@ -102,7 +102,7 @@ function EditProjectContent() {
         end_date: project.end_date ? project.end_date.split("T")[0] : "",
         is_featured: Boolean(project.featured),
         is_published: isProjectFlagEnabled(project.is_published),
-        is_ongoing: isProjectFlagEnabled(project.is_ongoing),
+        is_ongoing: project.is_ongoing == null ? project.status === 'in_progress' : isProjectFlagEnabled(project.is_ongoing),
         meta_keywords: project.meta_keywords || "",
       });
 

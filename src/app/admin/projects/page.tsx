@@ -1,4 +1,5 @@
 "use client";
+import { adminTime } from '@/lib/admin-time';
 import Link from "next/link";
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
@@ -178,11 +179,7 @@ export default function ProjectsPage() {
     if (!dateString) {
       return '미정';
     }
-    return new Date(dateString).toLocaleDateString('ko-KR', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-    });
+    return adminTime(dateString, 'short');
   };
   if (isLoading) {
     return <AdminPageLoading />;

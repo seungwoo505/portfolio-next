@@ -33,7 +33,7 @@ type ProjectListParams = {
   limit?: number;
   page?: number;
   featured?: boolean;
-  view?: 'list';
+  view?: 'list' | 'search';
   search?: string;
   tags?: string[];
   skills?: string[];

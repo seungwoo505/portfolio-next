@@ -27,6 +27,7 @@ export interface Project {
   id: string;
   title: string;
   description: string;
+  short_description?: string;
   long_description?: string;
   detailed_description?: string;
   content?: string; 
