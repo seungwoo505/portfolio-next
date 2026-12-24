@@ -29,7 +29,17 @@ export type IpReport = {
   dataset: 'live' | 'legacy';
   page: number;
   hasNext: boolean;
-  rows: ((Counts | { requests: number }) & { country: string; ip: string; lastSeen: string })[];
+  rows: ((Counts | { requests: number }) & { recordId: number; country: string; ip: string; lastSeen: string })[];
+};
+export type IpPageOrder = 'pages' | 'timeline';
+export type IpPages = {
+  dataset: IpReport['dataset'];
+  order: IpPageOrder;
+  page: number;
+  hasNext: boolean;
+  rows: (({ count: number } | { position: number }) & {
+    path: string; title: string | null; available: boolean; at: string;
+  })[];
 };
 
 export const liveLabels = { audience: '방문자', unit: '명', views: '조회수', times: '회' };
@@ -56,12 +66,18 @@ const number = new Intl.NumberFormat('ko-KR');
 const time = new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'Asia/Seoul', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
 });
+const detailTime = new Intl.DateTimeFormat('ko-KR', {
+  timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+});
+export const visitTime = (value: string) => detailTime.format(new Date(value));
 export const formatNumber = (value: number) => number.format(value);
 export const localTime = (value: string) => time.format(new Date(value));
 export const countryName = (code: string) => code === 'ZZ' ? '미확인' : regions.of(code) ?? code;
 export const sourceName = (key: string) => sources[key] ?? '기타';
 export const deviceName = (key: string) => devices[key] ?? '기타';
 export const pageName = (key: string) => sites[key] ?? key;
+export const isSitePath = (path: string) => Object.hasOwn(sites, path) || /^\/(blog|projects)\/[a-z0-9가-힣]+(?:-[a-z0-9가-힣]+)*$/.test(path);
 export const shortDate = (value: string) => value.slice(5).replace('-', '.');
 export const fullDate = (value: string) => value.replaceAll('-', '.');
 export const releaseTime = (kst: string) => fullDate(kst.slice(0, 10)) + ' ' + kst.slice(11, 19);

@@ -1,17 +1,18 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { CalendarDays, ChartNoAxesCombined, History, RefreshCw, ShieldCheck } from 'lucide-react';
 import { usePermission, useRole } from '@/contexts/AdminContext';
 import { authApi } from '@/lib/api';
 import { AdminErrorState } from '../components/AdminState';
-import { IpTable, Summary } from './Breakdowns';
-import { countryName, periods, releaseTime, type Filter, type IpReport, type Period, type Report } from './report';
+import { Summary } from './Breakdowns';
+import { IpTable, PageRecords } from './IpTable';
+import { countryName, periods, releaseTime, type Filter, type IpPageOrder, type IpPages, type IpReport, type Period, type Report } from './report';
 
 const pill = 'min-h-11 flex-1 whitespace-nowrap rounded-lg px-3 text-sm font-medium text-[var(--muted)] transition-colors hover:bg-[var(--accent-soft)] aria-pressed:bg-[var(--accent)] aria-pressed:text-[var(--surface)] sm:flex-none';
 const field = 'h-11 min-w-0 max-w-full rounded-lg border border-[var(--field-border)] bg-[var(--surface)] px-3 text-sm';
 
-function useReport<T extends Report | IpReport>(endpoint: string, filter: Filter, refresh: number, page?: number) {
+function useReport<T extends Report | IpReport | IpPages>(endpoint: string, filter: Filter & { recordId?: number; order?: IpPageOrder }, refresh: number, page?: number) {
   const [result, setResult] = useState<{ filter: Filter; refresh: number; page?: number; data: T | null }>();
   useEffect(() => {
     let current = true;
@@ -19,7 +20,8 @@ function useReport<T extends Report | IpReport>(endpoint: string, filter: Filter
     const params = { ...range, ...(dataset && { dataset }), ...(country && { country }), ...(page && { page }) };
     authApi.get<T>(endpoint, params).then(response => {
       const data = response.success && response.data;
-      const matches = data && (data.dataset ?? 'live') === (filter.dataset ?? 'live');
+      const matches = data && (data.dataset ?? 'live') === (filter.dataset ?? 'live')
+        && (!filter.order || ('order' in data && data.order === filter.order && data.page === page));
       if (current) setResult({ filter, refresh, page, data: matches ? data : null });
     }).catch(() => {
       if (current) setResult({ filter, refresh, page, data: null });
@@ -35,10 +37,40 @@ function Pending({ failed, retry }: { failed: boolean; retry: () => void }) {
     : <div role="status" className="grid min-h-56 place-items-center text-sm text-[var(--muted)]">방문 기록을 불러오고 있습니다.</div>;
 }
 
+function IpDetails({ filter, recordId }: { filter: Filter; recordId: number }) {
+  const [order, setOrder] = useState<IpPageOrder>('pages');
+  const [page, setPage] = useState(1);
+  const [refresh, setRefresh] = useState(0);
+  const header = useRef<HTMLDivElement>(null);
+  const query = useMemo(() => ({ ...filter, recordId, order }), [filter, recordId, order]);
+  const { data } = useReport<IpPages>('/admin/analytics/ips/pages', query, refresh, page);
+  useEffect(() => {
+    header.current?.scrollIntoView({ block: 'nearest' });
+  }, [recordId]);
+  return (
+    <div className="rounded-xl bg-[var(--surface-soft)] p-3 sm:p-4">
+      <div ref={header} tabIndex={-1} className="flex scroll-mt-[calc(var(--admin-header-height)+8rem)] scroll-mb-32 flex-wrap items-center justify-between gap-2 outline-none">
+        <div role="group" aria-label="페이지 내역 정렬" className="flex gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1">
+          {(['pages', 'timeline'] as const).map(value => (
+            <button key={value} className={pill} type="button" aria-pressed={order === value}
+              onClick={() => { setOrder(value); setPage(1); }}>{value === 'pages' ? '페이지별' : '시간순'}</button>
+          ))}
+        </div>
+        <span className="text-xs text-[var(--muted)]">{order === 'pages' ? '횟수 많은 순 · 마지막 시각' : '오래된 순 · 같은 초의 순서는 다를 수 있습니다.'}</span>
+      </div>
+      {data ? <PageRecords data={data} onPage={next => {
+        setPage(next);
+        header.current?.focus({ preventScroll: true });
+        header.current?.scrollIntoView({ block: 'start' });
+      }} /> : <Pending failed={data === null} retry={() => setRefresh(value => value + 1)} />}
+    </div>
+  );
+}
+
 function IpView({ filter, refresh, retry }: { filter: Filter; refresh: number; retry: () => void }) {
   const [page, setPage] = useState(1);
   const { data } = useReport<IpReport>('/admin/analytics/ips', filter, refresh, page);
-  return data ? <IpTable data={data} onPage={next => {
+  return data ? <IpTable data={data} renderDetails={recordId => <IpDetails filter={filter} recordId={recordId} />} onPage={next => {
     setPage(next);
     window.scrollTo({ top: 0, behavior: 'instant' });
   }} /> : <Pending failed={data === null} retry={retry} />;

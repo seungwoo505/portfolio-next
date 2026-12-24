@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { ArrowDown, ChevronLeft, ChevronRight, Eye, FileText, Folder, Globe2, UsersRound } from 'lucide-react';
+import { ArrowDown, Eye, FileText, Folder, Globe2, UsersRound } from 'lucide-react';
 import {
-  chartCounts, chartGroup, countryName, dailySeries, deviceName, formatNumber, fullDate, liveLabels, localTime, logLabels, pageName, sourceName,
-  type Group, type IpReport, type Report,
+  chartCounts, chartGroup, countryName, dailySeries, deviceName, formatNumber, fullDate, liveLabels, logLabels, pageName, sourceName,
+  type Group, type Report,
 } from './report';
 import { VisitChart } from './VisitChart';
 
@@ -118,35 +118,5 @@ export function Summary({ data, onDay, onCountry }: {
         </>
       )}
     </div>
-  );
-}
-
-export function IpTable({ data, onPage }: { data: IpReport; onPage: (page: number) => void }) {
-  return (
-    <section className="rounded-xl border border-[var(--border)] p-4 tabular-nums sm:p-6">
-      <h2 className="flex items-center gap-2 font-semibold"><Globe2 aria-hidden className="size-4" />{data.dataset === 'legacy' ? 'IP별 조회 요청' : 'IP별 방문 기록'}</h2>
-      <p className="mt-2 text-sm leading-6 text-[var(--muted)]">최고 관리자에게만 표시합니다. 각 조회 시점부터 30일이 지나면 IP를 삭제하고 통계는 유지합니다.</p>
-      {data.rows.length === 0 && <p className="py-12 text-center text-sm text-[var(--muted)]">선택한 조건에 보관 중인 IP가 없습니다.</p>}
-      <ul className="mt-4 divide-y divide-[var(--border)]">
-        {data.rows.map(row => (
-          <li key={row.country + row.ip} className="flex flex-wrap items-center justify-between gap-3 py-4">
-            <div className="min-w-0">
-              <p className="break-all font-mono text-sm font-semibold">{row.ip}</p>
-              <p className="mt-1 text-xs text-[var(--muted)]">{countryName(row.country)} · {data.dataset === 'legacy' ? '최근 요청' : '최근 방문'} <time dateTime={row.lastSeen}>{localTime(row.lastSeen)}</time></p>
-            </div>
-            {'requests' in row ? <p className="text-sm">조회 요청 <strong>{formatNumber(row.requests)}건</strong></p> : (
-              <p className="flex gap-4 text-sm"><span>방문자 <strong>{formatNumber(row.visitors)}명</strong></span><span>조회수 <strong>{formatNumber(row.views)}회</strong></span></p>
-            )}
-          </li>
-        ))}
-      </ul>
-      {(data.page > 1 || data.hasNext) && (
-        <nav aria-label="접속 IP 페이지" className="mt-4 flex items-center justify-center gap-5 text-sm">
-          <button type="button" className="flex min-h-11 items-center gap-1 disabled:opacity-40" onClick={() => onPage(data.page - 1)} disabled={data.page === 1}><ChevronLeft className="size-4" />이전</button>
-          {data.page}페이지
-          <button type="button" className="flex min-h-11 items-center gap-1 disabled:opacity-40" onClick={() => onPage(data.page + 1)} disabled={!data.hasNext}>다음<ChevronRight className="size-4" /></button>
-        </nav>
-      )}
-    </section>
   );
 }

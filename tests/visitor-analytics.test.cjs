@@ -18,6 +18,7 @@ const stats = {
 async function render(t, { role = 'editor', allowed = true, get } = {}) {
   const previous = { window: global.window, document: global.document, IS_REACT_ACT_ENVIRONMENT: global.IS_REACT_ACT_ENVIRONMENT };
   const dom = new JSDOM('<div id="root"></div>', { url: 'https://noonday.test/admin/analytics' });
+  dom.window.HTMLElement.prototype.scrollIntoView = () => {};
   Object.assign(global, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true });
   const calls = [];
   const { createRoot } = require('react-dom/client');
@@ -33,7 +34,7 @@ async function render(t, { role = 'editor', allowed = true, get } = {}) {
       calls.push({ url, params });
       if (get) return get(url, params);
       return { success: true, data: url.endsWith('/ips')
-        ? { page: 1, hasNext: false, rows: [{ ip: '203.0.113.9', country: 'KR', views: 3, visitors: 1, lastSeen: '2026-12-23T00:00:00Z' }] }
+        ? { page: 1, hasNext: false, rows: [{ recordId: 17, ip: '203.0.113.9', country: 'KR', views: 3, visitors: 1, lastSeen: '2026-12-23T00:00:00Z' }] }
         : stats };
     } } },
   }).default;
@@ -41,7 +42,7 @@ async function render(t, { role = 'editor', allowed = true, get } = {}) {
   return {
     calls,
     async click(text) {
-      const button = [...document.querySelectorAll('button')].find(el => el.textContent.trim() === text);
+      const button = [...document.querySelectorAll('button')].find(el => el.textContent.trim() === text || el.getAttribute('aria-label') === text);
       assert.ok(button, '버튼을 찾을 수 없습니다 ' + text);
       await act(async () => button.click());
     },
@@ -156,7 +157,7 @@ test('이전 로그에서 조회 요청·고유 IP만 표시하고 날짜와 국
 test('이전 로그의 원문 IP는 최고 관리자가 직접 열고 통계를 바꾸면 즉시 닫힌다', async t => {
   const { click, calls } = await render(t, { role: 'super_admin', get: async (url, params) => ({
     success: true, data: url.endsWith('/ips')
-      ? { dataset: 'legacy', page: 1, hasNext: false, rows: [{ ip: '192.0.2.5', country: 'KR', requests: 3, lastSeen: '2026-12-23T07:00:00Z' }] }
+      ? { dataset: 'legacy', page: 1, hasNext: false, rows: [{ recordId: 19, ip: '192.0.2.5', country: 'KR', requests: 3, lastSeen: '2026-12-23T07:00:00Z' }] }
       : params.dataset === 'legacy' ? history : stats,
   }) });
   await click('이전 로그');
@@ -176,4 +177,92 @@ test('이전 로그 요청에 배포 이후 응답이 오면 잘못된 수치를
   await click('이전 로그');
   assert.match(document.body.textContent, /불러오지 못했습니다/);
   assert.doesNotMatch(document.body.textContent, /누적 방문자|\/projects\/sample/);
+});
+
+const detailPath = '/admin/analytics/ips/pages';
+const time = '2026-12-23T07:34:21Z';
+const page = { path: '/blog/한글-글', title: '방문한 글 제목', available: true, at: time };
+function responseFor(url, params) {
+  const dataset = params.dataset || 'live';
+  const legacy = dataset === 'legacy';
+  const common = { page: params.page, hasNext: false, dataset };
+  if (url === detailPath) return { success: true, data: { ...common, order: params.order, rows: params.order === 'timeline'
+    ? [{ ...page, position: 1 }, { ...page, position: 2 }]
+    : [{ ...page, count: 2 }, { ...page, path: '/projects/removed', count: 1, available: false, title: null },
+      { ...page, path: '/about', count: 1, title: null }] } };
+  if (url.endsWith('/ips')) return { success: true, data: { ...common, rows: [17, 18].map(recordId => ({
+    recordId, ip: '192.0.2.' + recordId, country: 'KR', lastSeen: time, ...(legacy ? { requests: 4 } : { views: 4, visitors: 1 }),
+  })) } };
+  return { success: true, data: legacy ? history : stats };
+}
+
+for (const legacy of [false, true]) test(`${legacy ? '이전 로그' : '배포 이후'}의 IP를 펼쳐야 날짜·국가별 페이지와 한국 시각을 조회한다`, async t => {
+  const { click, calls } = await render(t, { role: 'super_admin', get: responseFor });
+  window.scrollTo = () => {};
+  if (legacy) await click('이전 로그');
+  await click('2026.12.23');
+  await click('KR대한민국');
+  await click('접속 IP');
+  assert.ok(!calls.some(call => call.url === detailPath));
+  await click('192.0.2.17 페이지 보기');
+  const selected = document.querySelector('button[aria-expanded="true"][aria-controls]');
+  const description = selected.getAttribute('aria-describedby').split(' ').map(id => document.getElementById(id).textContent).join(' ');
+  assert.match(description, /대한민국/);
+  assert.match(description, legacy ? /조회 요청 4건/ : /조회수 4회/);
+  const filter = { ...(legacy ? { dataset: 'legacy' } : {}), period: 'custom', from: stats.today, to: stats.today, country: 'KR' };
+  assert.deepEqual(calls.at(-1), { url: detailPath, params: { ...filter, recordId: 17, order: 'pages', page: 1 } });
+  assert.doesNotMatch(JSON.stringify(calls), /192\.0\.2/);
+  const link = document.querySelector('a[href="/blog/한글-글"]');
+  assert.match(link.textContent, /방문한 글 제목/);
+  assert.equal(link.target, '_blank');
+  assert.match(link.rel, /noreferrer/);
+  assert.match(document.querySelector('a[href="/about"]').textContent, /소개/);
+  assert.equal(document.querySelector('a[href="/projects/removed"]'), null);
+  assert.match(document.body.textContent, /16:34:21/);
+  assert.match(document.body.textContent, legacy ? /2건/ : /2회/);
+  await click('시간순');
+  assert.deepEqual(calls.at(-1).params, { ...filter, recordId: 17, order: 'timeline', page: 1 });
+  assert.equal(document.querySelectorAll('a[href="/blog/한글-글"]').length, 2);
+  await click('192.0.2.17 접기');
+  assert.doesNotMatch(document.body.textContent, /방문한 글 제목/);
+  await click('192.0.2.18 페이지 보기');
+  assert.equal(calls.at(-1).params.recordId, 18);
+  await click(legacy ? '배포 이후' : '이전 로그');
+  assert.doesNotMatch(document.body.textContent, /192\.0\.2|방문한 글 제목/);
+});
+
+test('다른 IP를 선택한 뒤 늦게 도착한 상세 응답은 표시하지 않고 빈 내역을 안내한다', async t => {
+  let finish;
+  const { click } = await render(t, { role: 'super_admin', get: async (url, params) => {
+    if (url !== detailPath) return responseFor(url, params);
+    if (params.recordId === 17) return new Promise(resolve => { finish = () => resolve(responseFor(url, params)); });
+    return { success: true, data: { dataset: 'live', order: 'pages', rows: [], page: 1, hasNext: false } };
+  } });
+  await click('접속 IP');
+  await click('192.0.2.17 페이지 보기');
+  await click('192.0.2.18 페이지 보기');
+  await act(async () => finish());
+  assert.doesNotMatch(document.body.textContent, /방문한 글 제목/);
+  assert.match(document.body.textContent, /조회할 수 있는 페이지 기록이 없습니다/);
+  assert.equal(document.querySelectorAll('button[aria-label$="접기"]').length, 1);
+});
+
+test('IP를 바꾸거나 상세 다음 페이지로 이동해도 선택한 항목의 내역으로 안내한다', async t => {
+  const { click, calls } = await render(t, { role: 'super_admin', get: (url, params) => {
+    const result = responseFor(url, params);
+    if (url === detailPath) result.data.hasNext = params.page === 1;
+    return result;
+  } });
+  const positions = [];
+  window.HTMLElement.prototype.scrollIntoView = function ({ block }) {
+    positions.push([this.closest('[id^="ip-details-"]').id, block]);
+  };
+  await click('접속 IP');
+  await click('192.0.2.17 페이지 보기');
+  await click('192.0.2.18 페이지 보기');
+  await click('다음');
+  assert.deepEqual(positions, [['ip-details-17', 'nearest'], ['ip-details-18', 'nearest'], ['ip-details-18', 'start']]);
+  assert.equal(document.activeElement.closest('[id^="ip-details-"]').id, 'ip-details-18');
+  assert.equal(calls.at(-1).params.page, 2);
+  assert.equal(calls.at(-1).params.recordId, 18);
 });

@@ -495,10 +495,18 @@ async function adminInteractions() {
       await page.getByRole('button', { name: '통계 요약' }).click();
       await page.getByRole('heading', { name: '방문 추이' }).waitFor();
       await page.getByRole('button', { name: '이전 로그' }).click();
-      await page.getByText('선택한 조건에 해당하는 조회 요청이 없습니다.').waitFor();
+      await page.getByRole('heading', { name: '조회 요청 추이' }).waitFor();
       await page.getByRole('button', { name: '접속 IP' }).click();
       await page.getByRole('heading', { name: 'IP별 조회 요청' }).waitFor();
+      await page.getByRole('button', { name: '192.0.2.17 페이지 보기' }).click();
+      const detail = page.locator('#ip-details-17');
+      await detail.getByText('2건', { exact: true }).waitFor();
+      assert.equal(await detail.locator('a[href^="/blog/"]').count(), 1);
+      await detail.getByRole('button', { name: '시간순' }).click();
+      await detail.getByText('2.', { exact: true }).waitFor();
+      assert.equal(await detail.locator('a[href^="/blog/"]').count(), 2);
       await page.getByRole('button', { name: '배포 이후' }).click();
+      assert.equal(await detail.count(), 0);
       await page.getByRole('heading', { name: '방문 추이' }).waitFor();
     }
     await noOverflow(page, pathname);

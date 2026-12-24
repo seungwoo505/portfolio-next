@@ -103,13 +103,27 @@ function createFixtureRouter() {
     if (pathname === '/admin/refresh' && method === 'POST') return body.refreshToken === refreshToken ? success({ token, refreshToken }) : failure(401, '검증 refresh token 오류');
     if (pathname.startsWith('/admin/') && authorization !== `Bearer ${token}`) return failure(401, '로컬 검증 로그인이 필요합니다.');
     if (pathname === '/public/visits' && method === 'POST') return { status: 204 };
-    if (['/admin/analytics', '/admin/analytics/ips'].includes(pathname) && method === 'GET') {
+    if (['/admin/analytics', '/admin/analytics/ips', '/admin/analytics/ips/pages'].includes(pathname) && method === 'GET') {
       const dataset = url.searchParams.get('dataset') || 'live';
-      if (pathname.endsWith('/ips')) return success({ dataset, page: 1, hasNext: false, rows: [] });
+      const lastSeen = '2026-10-19T05:02:03Z';
+      const path = '/blog/' + posts[0].slug;
+      if (pathname.endsWith('/ips/pages')) {
+        const order = url.searchParams.get('order') || 'pages';
+        const record = { path, title: posts[0].title, available: true, at: lastSeen };
+        const valid = dataset === 'legacy' && url.searchParams.get('recordId') === '17';
+        const rows = order === 'timeline'
+          ? [{ ...record, at: '2026-10-19T05:00:00Z', position: 1 }, { ...record, position: 2 }]
+          : [{ ...record, count: 2 }];
+        return success({ dataset, order, page: 1, hasNext: false, rows: valid ? rows : [] });
+      }
+      if (pathname.endsWith('/ips')) return success({ dataset, page: 1, hasNext: false, rows: dataset === 'legacy'
+        ? [{ recordId: 17, ip: '192.0.2.17', country: 'KR', requests: 2, lastSeen }] : [] });
       const window = { start: '2026-10-11T09:00:00+09:00', end: '2026-10-20T18:00:00+09:00' };
+      const previous = { requests: 2, uniqueIps: 1 };
       if (dataset === 'legacy') return success({
         dataset, window, from: '2026-10-11', to: '2026-10-20', country: '',
-        selected: { requests: 0, uniqueIps: 0 }, daily: [], countries: [], pages: [],
+        selected: previous, daily: [{ ...previous, key: '2026-10-19' }],
+        countries: [{ ...previous, key: 'KR' }], pages: [{ ...previous, key: path }],
       });
       const empty = { views: 0, visitors: 0 };
       const today = timestamp.slice(0, 10);

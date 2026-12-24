@@ -12,9 +12,15 @@ test('격리 미리보기에서 방문 기록은 로컬로 끝나고 관리자 �
     assert.equal(body.data.dataset, 'live');
     const old = await route({ path: path + '?dataset=legacy&period=all', authorization: 'Bearer isolated-fixture-token' });
     assert.equal(old.body.data.dataset, 'legacy');
-    if (path.endsWith('/ips')) assert.deepEqual(old.body.data.rows, []);
-    else assert.deepEqual(old.body.data.selected, { requests: 0, uniqueIps: 0 });
+    if (path.endsWith('/ips')) assert.equal(old.body.data.rows[0].recordId, 17);
+    else assert.deepEqual(old.body.data.selected, { requests: 2, uniqueIps: 1 });
   }
+  const path = '/admin/analytics/ips/pages?dataset=legacy&recordId=17&order=timeline';
+  assert.equal((await route({ path })).status, 401);
+  const detail = await route({ path, authorization: 'Bearer isolated-fixture-token' });
+  assert.equal(detail.body.data.rows.length, 2);
+  assert.equal(detail.body.data.rows[0].position, 1);
+  assert.ok(!JSON.stringify(detail.body.data).includes('192.0.2.'));
 });
 
 const keys = ['NODE_ENV', 'NEXT_PUBLIC_ISOLATED_PREVIEW', 'NEXT_PUBLIC_API_URL', 'INTERNAL_API_URL', 'SERVER_PUBLIC_API_FALLBACK_URL'];
