@@ -1,8 +1,9 @@
 const { serverFetch } = require('../../src/lib/server-fetch.ts');
 
-process.on('message', async ({ path, options }) => {
+process.on('message', async ({ path, options, count = 1 }) => {
   try {
-    process.send({ response: await serverFetch(path, options) });
+    const batch = await Promise.all(Array.from({ length: count }, () => serverFetch(path, options)));
+    process.send({ response: batch[0], batch });
   } catch (error) {
     process.send({ status: error.status, error: error.message });
   }

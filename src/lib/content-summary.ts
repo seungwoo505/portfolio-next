@@ -30,6 +30,29 @@ export function contentTimestamp(value?: string | null) {
   return date ? Date.parse(date) : 0;
 }
 
+type Card = {
+  id: string; title: string; created_at: string; published_at?: string | null;
+  view_count?: number; display_order?: number; is_featured?: boolean | 0 | 1 | null;
+};
+
+// 한 페이지씩 조회하는 API와 로컬 정렬에서 같은 항목이 같은 위치에 오도록 동률까지 비교한다.
+export function compareCards(sort: string) {
+  const title = sort === 'title' ? new Intl.Collator('ko') : undefined;
+  const date = (item: Card) => contentTimestamp(postDate(item));
+  return (a: Card, b: Card) => {
+    let primary: number;
+    if (title) primary = title.compare(a.title, b.title);
+    else if (sort === 'view_count') primary = (b.view_count ?? 0) - (a.view_count ?? 0);
+    else if (sort === 'display_order') primary = (a.display_order ?? 0) - (b.display_order ?? 0);
+    else if (sort === 'created_at') primary = contentTimestamp(b.created_at) - contentTimestamp(a.created_at);
+    else primary = date(b) - date(a);
+    // 구형 목록에는 대표 여부 열이 없어 동점일 때 기존 응답 순서를 유지한다.
+    if (primary || (a.is_featured === undefined && b.is_featured === undefined)) return primary;
+    return Number(b.is_featured ?? -1) - Number(a.is_featured ?? -1)
+      || date(b) - date(a) || Number(b.id) - Number(a.id);
+  };
+}
+
 const INITIALS = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
 
 // 사용자가 직접 입력한 초성만 해당 음절 범위로 확장한다.

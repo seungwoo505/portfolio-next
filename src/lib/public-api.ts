@@ -21,6 +21,7 @@ type BlogPostListParams = {
   limit?: number;
   page?: number;
   featured?: boolean;
+  projection?: 'home' | 'body';
   view?: 'list';
   search?: string;
   tags?: string[];
@@ -33,6 +34,7 @@ type ProjectListParams = {
   limit?: number;
   page?: number;
   featured?: boolean;
+  projection?: 'home' | 'body';
   view?: 'list' | 'search';
   search?: string;
   tags?: string[];
@@ -45,6 +47,7 @@ type ProjectListParams = {
 const getPosts = (params?: BlogPostListParams): Promise<ApiResponse<BlogPost[]>> => {
   const searchParams: Record<string, string | number | boolean> = {};
   if (params?.view) searchParams.view = params.view;
+  if (params?.projection) searchParams.projection = params.projection;
   if (params?.limit) searchParams.limit = params.limit;
   if (params?.page) searchParams.page = params.page;
   if (params?.featured !== undefined) searchParams.featured = params.featured;
@@ -60,6 +63,7 @@ const getPosts = (params?: BlogPostListParams): Promise<ApiResponse<BlogPost[]>>
 const getProjects = (params?: ProjectListParams): Promise<ApiResponse<Project[]>> => {
   const searchParams: Record<string, string | number | boolean> = {};
   if (params?.view) searchParams.view = params.view;
+  if (params?.projection) searchParams.projection = params.projection;
   if (params?.limit) searchParams.limit = params.limit;
   if (params?.page) searchParams.page = params.page;
   if (params?.featured !== undefined) searchParams.featured = params.featured;

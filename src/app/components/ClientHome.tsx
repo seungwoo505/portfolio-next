@@ -16,7 +16,7 @@ import type { Contribution } from '@/types';
 import type { ClientHomeProps, HomePost, HomeProject, HomeSection, HomeSkill } from "./home/homeTypes";
 
 const VIEW_COUNT_REFRESH_INTERVAL_MS = 60_000;
-const FEATURED = { limit: 2, featured: true, view: 'list' } as const;
+const FEATURED = { limit: 2, featured: true, view: 'list', projection: 'home' } as const;
 const SECTION_LABELS = { profile: '프로필을', blog: '개발 기록을', projects: '프로젝트를', skills: '기술 정보를' };
 
 export default function ClientHome({

@@ -81,6 +81,10 @@ function createFixtureRouter() {
       if (method === 'GET') return success({ pending: [...faults].map(([path, fault]) => ({ path, ...fault })), requests: Object.fromEntries(detailRequests) });
       if (method === 'DELETE') { faults.clear(); return success({ cleared: true }); }
       if (method !== 'POST') return failure(405, '허용되지 않는 검증 작업');
+      if (body.path === '/public/contact/status' && [200, 503].includes(body.status)) {
+        faults.set(body.path, { status: body.status, remaining: 1 });
+        return success({ path: body.path });
+      }
       const remaining = body.remaining ?? 1;
       if (typeof body.path !== 'string' || !/^\/public\/(projects|posts)\/[^/?#]+$/.test(body.path) || ![200, 503].includes(body.status) || !Number.isInteger(remaining) || remaining < 1 || remaining > 10) return failure(400, '상세 경로와 명시적 검증 오류만 허용합니다.');
       faults.set(body.path, { status: body.status, remaining });
@@ -157,7 +161,12 @@ function createFixtureRouter() {
     if (pathname === '/public/skills') return success({ skills, categories, skillsByCategory: categories.map((category) => ({ ...category, skills })) });
     if (pathname === '/public/skills/featured') return success(skills.filter((skill) => skill.is_featured));
     if (pathname === '/public/social-links') return success([]);
-    if (pathname === '/public/contact/status' && method === 'GET') return success({ enabled: isContactFormEnabled() });
+    if (pathname === '/public/contact/status' && method === 'GET') {
+      const fault = faults.get(pathname);
+      faults.delete(pathname);
+      if (fault?.status === 503) return failure(503, '접수 상태 확인 실패');
+      return success({ enabled: !fault && isContactFormEnabled() });
+    }
     if (pathname === '/public/contact' && method === 'POST') {
       if (!isContactFormEnabled()) return {
         status: 403,

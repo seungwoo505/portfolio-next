@@ -9,6 +9,7 @@ export interface BlogPost {
   slug: string;
   is_published: boolean;
   featured?: boolean;
+  is_featured?: boolean | 0 | 1 | null;
   featured_image?: string;
   meta_description?: string;
   meta_keywords?: string;

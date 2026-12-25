@@ -65,6 +65,17 @@ function loadWithMocks(filename, mocks) {
   const original = Module._load;
   Module._load = function (request, parent, ...rest) {
     if (Object.hasOwn(mocks, request)) return mocks[request];
+    // 모듈 캐시의 훅이 이전 테스트의 React 상태를 참조하지 않게 한다.
+    if (mocks.react && request.startsWith('@/lib/use-')) {
+      const id = require.resolve(request);
+      const saved = require.cache[id];
+      delete require.cache[id];
+      try { return original.call(this, request, parent, ...rest); }
+      finally {
+        if (saved) require.cache[id] = saved;
+        else delete require.cache[id];
+      }
+    }
     return original.call(this, request, parent, ...rest);
   };
   try {

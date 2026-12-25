@@ -38,7 +38,7 @@ function getDescription(project: Project): string {
 const getProject = cache(async (slug: string): Promise<Project | null> => {
   try {
     const response = await serverFetch<Project>(
-      `/public/projects/${encodeURIComponent(slug)}`
+      `/public/projects/${encodeURIComponent(slug)}`, { searchParams: { projection: 'detail' } }
     );
     if (!response?.success || !response.data) {
       throw new Error(response?.message || "프로젝트 정보를 불러오지 못했습니다.");

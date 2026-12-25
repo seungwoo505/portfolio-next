@@ -3,9 +3,10 @@ import Link from "next/link";
 import ContentTitle from "@/components/site/ContentTitle";
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { isProjectFlagEnabled, projectLinks, projectTechnologyNames } from '@/utils/project-state';
-import { contentDate, contentTimestamp, isViewCount, projectSearchFields, projectSummary, textMatcher, type ProjectSummary } from "@/lib/content-summary";
+import { contentDate, compareCards, isViewCount, projectSearchFields, projectSummary, textMatcher, type ProjectSummary } from "@/lib/content-summary";
 import { listSize, profileGithub, searchEnabled } from "@/lib/public-settings";
 import ScrollProgress from "@/components/ScrollProgress";
+import { projectPreview } from "@/lib/project-preview";
 import ProjectCoverImage from "@/components/ProjectCoverImage";
 import ProjectPoster from "@/components/site/ProjectPoster";
 import { projectApi, api } from "@/lib/api";
@@ -14,6 +15,7 @@ import { AnimatedList } from '@/components/site/AnimatedList';
 import ResponsiveListFilters, { EmptyList, ListResultsStatus } from '@/components/site/ResponsiveListFilters';
 import Pagination from "@/components/Pagination";
 import { scrollToPageStart } from '@/lib/page-scroll';
+import { useCardPage } from '@/lib/use-card-page';
 import { completePublicList, listPageHref, needsCompleteList, type ListQuery, type ListSeed } from '@/lib/public-content-list';
 import { listDetailLink, listenForListHistory, pushListPage, replaceListQuery, restoredListQuery, restoreDetailFocus } from '@/lib/public-list-history';
 import { PROJECT_DEFAULT_SORT, PROJECT_SORT_LABELS } from './list-sort';
@@ -49,20 +51,23 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
 
   const [allProjects, setAllProjects] = useState<ProjectSummary[]>(initialList?.items ?? []);
   const query = { page: requestedPage, search: searchQuery, sort: sortOrder, filters: selectedTechs };
+  const remote = useCardPage('/public/projects', initialList, initialQuery, query, pageSize);
   const needsFullList = needsCompleteList(query, PROJECT_DEFAULT_SORT);
   const [bodies, setBodies] = useState<Map<string, ReturnType<typeof projectSearchFields>> | null>(null);
   const [bodyError, setBodyError] = useState(false);
   const sameQuery = searchQuery.trim() === (initialQuery?.search ?? '').trim();
-  const needsBodies = Boolean(searchQuery.trim()) && !sameQuery && !bodies && allProjects.some(item => item.deferredBody);
-  const loading = (needsBodies && !bodyError && !remainingError) || loadingList || (remaining && needsFullList && !remainingError);
-  const error = listError || (needsBodies && bodyError ? '검색할 본문을 불러올 수 없습니다.' : null) || (needsFullList && remainingError ? '전체 목록을 불러올 수 없습니다.' : null);
+  const needsBodies = !remote && Boolean(searchQuery.trim()) && !sameQuery && !bodies && allProjects.some(item => item.deferredBody);
+  const loading = remote?.loading || (needsBodies && !bodyError && !remainingError) || loadingList || (remaining && needsFullList && !remainingError);
+  const error = remote?.error || listError || (needsBodies && bodyError ? '검색할 본문을 불러올 수 없습니다.' : null) || (needsFullList && remainingError ? '전체 목록을 불러올 수 없습니다.' : null);
   const getPageHref = (page: number) => listPageHref('/projects', { ...query, page }, PROJECT_DEFAULT_SORT, RESULTS_ID);
 
+  const technologies = remote?.facets?.technologies;
   const filterOptions = useMemo(() => {
-    const names = new Set([...allProjects.flatMap(projectTechnologyNames), ...selectedTechs]);
+    const names = new Set([...(technologies ?? allProjects.flatMap(projectTechnologyNames)), ...selectedTechs]);
     return [...names].sort((left, right) => left.localeCompare(right, 'ko'));
-  }, [allProjects, selectedTechs]);
+  }, [allProjects, selectedTechs, technologies]);
   const filteredProjects = useMemo(() => {
+    if (remote) return remote.items;
     let filtered = [...allProjects];
 
     // 검색어 필터링 (대소문자 구분 없음, 초성 검색 포함)
@@ -83,32 +88,17 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
       });
     }
 
-    // 정렬
-    filtered.sort((a, b) => {
-      switch (sortOrder) {
-        case 'title':
-          return a.title.localeCompare(b.title, 'ko');
-        case 'view_count':
-          return (b.view_count || 0) - (a.view_count || 0);
-        case 'display_order':
-          return (a.display_order || 0) - (b.display_order || 0);
-        case 'created_at':
-        default:
-          return contentTimestamp(b.created_at) - contentTimestamp(a.created_at);
-      }
-    });
+    return filtered.sort(compareCards(sortOrder));
+  }, [allProjects, searchQuery, selectedTechs, sortOrder, bodies, sameQuery, remote]);
 
-    return filtered;
-  }, [allProjects, searchQuery, selectedTechs, sortOrder, bodies, sameQuery]);
-
-  const resultCount = remaining && !needsFullList ? initialList?.total ?? filteredProjects.length : filteredProjects.length;
+  const resultCount = remote?.total ?? (remaining && !needsFullList ? initialList?.total ?? filteredProjects.length : filteredProjects.length);
   const totalPages = Math.max(1, Math.ceil(resultCount / pageSize));
   const currentPage = Math.min(requestedPage, totalPages);
   const paginatedProjects = useMemo(() => {
-    const startIndex = (currentPage - 1) * pageSize;
+    const startIndex = remote ? 0 : (currentPage - 1) * pageSize;
     const endIndex = startIndex + pageSize;
     return filteredProjects.slice(startIndex, endIndex);
-  }, [filteredProjects, currentPage, pageSize]);
+  }, [filteredProjects, currentPage, pageSize, remote]);
 
   const activeHref = getPageHref(loading || error ? requestedPage : currentPage);
   useEffect(() => replaceListQuery(activeHref), [activeHref]);
@@ -127,13 +117,16 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
   useEffect(() => {
     if (!needsBodies || remaining || bodyError) return;
     let active = true;
-    projectApi.getAllProjects({ view: 'search', sort: PROJECT_DEFAULT_SORT, order: 'desc' }).then(response => {
+    const request = initialList?.facets
+      ? projectApi.getProjects({ view: 'search', projection: 'body', page: 1, limit: 50, sort: PROJECT_DEFAULT_SORT, order: 'desc' })
+      : projectApi.getAllProjects({ view: 'search', sort: PROJECT_DEFAULT_SORT, order: 'desc' });
+    request.then(response => {
       if (!active) return;
       if (!response.success || !response.data) throw new Error();
       setBodies(new Map(response.data.map(project => [project.id, projectSearchFields(project)])));
     }).catch(() => { if (active) setBodyError(true); });
     return () => { active = false; };
-  }, [needsBodies, remaining, bodyError]);
+  }, [needsBodies, remaining, bodyError, initialList]);
   useEffect(() => {
     if (initialList === null) return;
     let active = true;
@@ -270,7 +263,7 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
                 return (
                   <article data-reveal data-layout-id={project.id} data-project-card={project.slug} key={project.id} className="project-card surface-card group flex min-w-0 flex-col overflow-hidden">
                     <Link data-project-link={project.slug} {...listDetailLink(href, 'cover')} aria-label={`${project.title} 상세 보기`} className="block overflow-hidden border-b border-zinc-200 dark:border-zinc-800">
-                      <ProjectCoverImage transitionKey={project.slug} src={project.featured_image?.trim() || project.image_url?.trim()} alt=""
+                      <ProjectCoverImage transitionKey={project.slug} src={projectPreview(project.thumbnail_image, project.featured_image?.trim() || project.image_url?.trim())} alt=""
                         className="project-cover aspect-[16/10] w-full" fitPortrait
                         sizes="(min-width: 1440px) 600px, (min-width: 1024px) calc(43vw - 1rem), (min-width: 768px) calc(45vw - 1rem), 88vw"
                         priority={index === 0} fallback={<ProjectPoster slug={project.slug} />} />

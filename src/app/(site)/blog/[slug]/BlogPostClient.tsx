@@ -6,6 +6,7 @@ import { useState, useEffect, useRef } from "react";
 import BlogComments from './BlogComments';
 import ArticleContents from "@/components/site/ArticleContents";
 import ContentTitle from "@/components/site/ContentTitle";
+import type { ArticleContentsItem } from "@/lib/article-contents";
 import { withoutRepeatedTitle } from "@/lib/article-title";
 import { isViewCount, postDate } from "@/lib/content-summary";
 import { blogApi } from "@/lib/api";
@@ -19,18 +20,20 @@ interface BlogPostClientProps {
   showComments?: boolean;
   initialPost?: BlogPostType | null;
   initialContentHtml?: string;
+  initialContents?: ArticleContentsItem[];
 }
 /**
  * @component BlogPostContent
  * @description 블로그 상세 데이터를 로딩하고 렌더링하는 클라이언트 컴포넌트.
  * @returns {JSX.Element} 블로그 포스트 상세 콘텐츠.
  */
-function BlogPostContent({ slug, showRelated = true, showComments, initialPost, initialContentHtml }: BlogPostClientProps) {
+function BlogPostContent({ slug, showRelated = true, showComments, initialPost, initialContentHtml, initialContents }: BlogPostClientProps) {
   const [post, setPost] = useState<BlogPostType | null>(initialPost ?? null);
   const [loading, setLoading] = useState(!initialPost);
   const [clientContentHtml, setPostContentHtml] = useState<string | null>(null);
-  const rendered = initialContentHtml ?? clientContentHtml;
-  const postContentHtml = post && rendered ? withoutRepeatedTitle(rendered, post.title) : rendered;
+  const postContentHtml = initialContentHtml ?? (
+    post && clientContentHtml ? withoutRepeatedTitle(clientContentHtml, post.title) : clientContentHtml
+  );
   const storedHtml = post?.content_html;
   const markdown = post?.content;
   const contentRef = useRef<HTMLDivElement>(null);
@@ -151,7 +154,7 @@ function BlogPostContent({ slug, showRelated = true, showComments, initialPost, 
         </header>
           {post.featured_image && <div className="relative mt-7 aspect-[16/9] overflow-hidden rounded-[20px] border border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900"><Image src={post.featured_image} unoptimized={shouldBypassImageOptimization(post.featured_image)} alt={post.title} fill loading="eager" fetchPriority="high" sizes="(min-width: 800px) 720px, (min-width: 480px) 90vw, calc(100vw - 3rem)" className="object-cover" /></div>}
         <article className="py-7 sm:py-10" aria-label="포스트 본문">
-          <ArticleContents contentRef={contentRef} contentKey={`${slug}:${postContentHtml}`} />
+          <ArticleContents initialItems={initialContents} contentRef={contentRef} contentKey={`${slug}:${postContentHtml}`} />
           {postContentHtml === null ? (
             <p className="muted-text" role="status">포스트 내용을 렌더링하는 중입니다.</p>
           ) : postContentHtml.trim() ? (

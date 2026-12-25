@@ -1,0 +1,40 @@
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const { JSDOM } = require('jsdom');
+const { renderServerArticle, renderServerRichText } = require('@/lib/server-rich-text');
+const { renderToStaticMarkup } = require('react-dom/server');
+const { createElement } = require('react');
+const ArticleContents = require('@/components/site/ArticleContents').default;
+
+test('첫 HTML에 정화된 본문의 목차와 정확히 일치하는 중복 없는 앵커를 싣는다', () => {
+  const post = {
+    title: '제목', is_published: true,
+    content_html: '<h1>제목</h1><script>나쁜 코드</script><h2>설계</h2><h3>설계</h3><h2 id="actual">결과 &amp; 회고</h2><p>' + '가'.repeat(1200) + '</p>',
+  };
+  const { html, items } = renderServerArticle(post);
+  assert.equal(/<h1|<script|나쁜 코드/.test(html), false);
+  assert.deepEqual(items.map(item => item.id), ['section-설계', 'section-설계-2', 'actual']);
+  const menu = renderToStaticMarkup(createElement(ArticleContents, {
+    contentRef: { current: null }, contentKey: 'post', initialItems: items,
+  }));
+  const document = new JSDOM(menu + '<article>' + html + '</article>').window.document;
+  const links = Array.from(document.querySelectorAll('details nav a'));
+  assert.equal(links.length, 3);
+  for (const a of links) {
+    const anchor = document.getElementById(decodeURIComponent(a.hash.slice(1)));
+    assert.equal(anchor?.textContent, a.textContent);
+    assert.equal(anchor?.tabIndex, -1);
+  }
+  assert.deepEqual(renderServerArticle(post), { html, items });
+  assert.match(renderServerArticle({ ...post, title: '수정' }).html, /<h1>/);
+  assert.deepEqual(renderServerArticle({ ...post, content_html: '<p>짧은 글</p>' }).items, []);
+});
+
+test('동일한 글에서 HTML, 마크다운, 제목이 달라지면 이전 변환 결과를 사용하지 않는다', () => {
+  const base = { is_published: 1, title: '본문', content_html: '<script>제거</script>', content: '처음' };
+  assert.match(renderServerRichText(base), /처음/);
+  assert.match(renderServerRichText({ ...base, content: '수정' }), /수정/);
+  assert.match(renderServerArticle({ ...base, content: '본문 변경' }).html, /본문 변경/);
+  assert.match(renderServerRichText({ ...base, content_html: '<p>변경 완료</p>' }), /변경 완료/);
+  assert.equal(renderServerRichText({ content: '', content_html: '' }), '');
+});

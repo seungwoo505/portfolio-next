@@ -113,8 +113,8 @@ test('실제 홈 서버 props는 표시용 필드만 전달하고 상세 본문�
   assert.deepEqual(serialized(props.personalInfo), { full_name: '', name: '표시 이름', bio: '', about: '표시 소개' });
   assert.equal(props.loading, false);
   assert.deepEqual(requests, [
-    { url: '/public/posts', options: { searchParams: { limit: 2, featured: true, view: 'list' } } },
-    { url: '/public/projects', options: { searchParams: { limit: 2, featured: true, view: 'list' } } },
+    { url: '/public/posts', options: { searchParams: { limit: 2, featured: true, view: 'list', projection: 'home' } } },
+    { url: '/public/projects', options: { searchParams: { limit: 2, featured: true, view: 'list', projection: 'home' } } },
     { url: '/public/skills/featured', options: undefined }, { url: '/public/profile', options: undefined },
     { url: '/public/contributions', options: undefined },
   ]);
@@ -285,8 +285,8 @@ test('빈 서버 데이터의 대체 API 응답도 홈 DTO로 투영하고 이�
   assert.deepEqual(serialized(output.skills), [{ id: 'react', name: 'React', category_name: '프론트엔드' }]);
   assert.equal(output.hero.displayName, '표시 이름');
   assert.equal(output.hero.displayDescription, '표시 소개');
-  assert.deepEqual(env.calls.posts, [{ limit: 2, featured: true, view: 'list' }]);
-  assert.deepEqual(env.calls.projects, [{ limit: 2, featured: true, view: 'list' }]);
+  assert.deepEqual(env.calls.posts, [{ limit: 2, featured: true, view: 'list', projection: 'home' }]);
+  assert.deepEqual(env.calls.projects, [{ limit: 2, featured: true, view: 'list', projection: 'home' }]);
   const html = renderToStaticMarkup(React.createElement(HomeFeaturedProjects, { loading: false, projects: output.projects }));
   assert.match(html, /src="\/fixture\/featured.svg"/);
   assert.match(html, /<p[^>]*>요약 유지<\/p>/);

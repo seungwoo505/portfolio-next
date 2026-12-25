@@ -1,11 +1,50 @@
+import 'server-only';
+import { createHash } from 'node:crypto';
 import createDOMPurify from 'dompurify';
 import { JSDOM } from 'jsdom';
+import { prepareArticleContents, type ArticleContentsItem } from '@/lib/article-contents';
+import { withoutRepeatedTitle } from '@/lib/article-title';
 import { renderRichText, RICH_TEXT_SANITIZER_OPTIONS } from '@/utils/markdown';
 
-// jsdom's default configuration disables scripts and resource loading.
-const purifier = createDOMPurify(new JSDOM('').window);
+const window = new JSDOM('').window;
+const purifier = createDOMPurify(window);
+type Content = Parameters<typeof renderRichText>[0] & { is_published?: boolean | number };
+type Rendered = { html: string; items: ArticleContentsItem[] };
+const rendered = new Map<string, Rendered>();
+const MAX_ENTRIES = 32;
+const MAX_BYTES = 128 * 1024;
 
-export function renderServerRichText(content: Parameters<typeof renderRichText>[0]): string {
-  if (!purifier.isSupported) return '';
-  return renderRichText(content, html => purifier.sanitize(html, RICH_TEXT_SANITIZER_OPTIONS));
+function render(content: Content, title?: string): Rendered {
+  if (!purifier.isSupported) return { html: '', items: [] };
+  const source = JSON.stringify([title ?? null, content.content_html, content.content]);
+  // 공개 여부는 요청마다 API에서 확인한다. 프로세스 안에서는 동일 본문의 변환 결과만 재사용한다.
+  const key = (content.is_published === true || content.is_published === 1) && source.length <= MAX_BYTES
+    ? createHash('sha256').update(source).digest('hex') : undefined;
+  const hit = key && rendered.get(key);
+  if (hit) {
+    rendered.delete(key);
+    rendered.set(key, hit);
+    return hit;
+  }
+  const html = renderRichText(content, value => purifier.sanitize(value, RICH_TEXT_SANITIZER_OPTIONS));
+  const result: Rendered = { html: title === undefined ? html : withoutRepeatedTitle(html, title), items: [] };
+  if (title !== undefined && result.html.length >= 1200 && /<h[23]\b/i.test(result.html)) {
+    const body = window.document.implementation.createHTMLDocument().body;
+    body.innerHTML = result.html;
+    result.items = prepareArticleContents(body).items;
+    if (result.items.length) result.html = body.innerHTML;
+  }
+  if (key && Buffer.byteLength(JSON.stringify(result)) <= MAX_BYTES) {
+    if (rendered.size >= MAX_ENTRIES) rendered.delete(rendered.keys().next().value!);
+    rendered.set(key, result);
+  }
+  return result;
+}
+
+export function renderServerRichText(content: Content): string {
+  return render(content).html;
+}
+
+export function renderServerArticle(post: Content & { title: string }): Rendered {
+  return render(post, post.title);
 }

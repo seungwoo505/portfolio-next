@@ -52,7 +52,8 @@ for (const [section, endpoint] of [['blog', '/public/posts'], ['projects', '/pub
       const data = searchParams.featured ? featured : standard.slice(0, 6);
       return { success: true, data, pagination: { total: searchParams.featured ? 1 : 7, totalPages: searchParams.featured ? 1 : 2 } };
     });
-    assert.equal(requests.length, 2);
+    assert.equal(requests[0].projection, 'cards');
+    assert.deepEqual(requests.slice(1).map(request => request.featured), [true, false]);
     assert.equal((html.match(/<article /g) || []).length, 6);
     assert.match(html, new RegExp(`href="/${section}/local-0"`));
     assert.doesNotMatch(html, /과거 대표 항목/);
@@ -128,6 +129,49 @@ async function listElement(section, searchParams, serverFetch) {
 async function renderList(...args) {
   return renderToStaticMarkup(await listElement(...args));
 }
+
+for (const section of ['blog', 'projects']) {
+  test(section + ' 25,001건의 화면도 나머지 전체와 본문을 요청하지 않고 전역 필터와 마지막 쪽을 표시한다', async () => {
+    const calls = [];
+    const element = await listElement(section, { page: '9000', filter: ['C#, .NET'], q: 'ㄱㅂ' }, async (url, { searchParams } = {}) => {
+      if (!searchParams) return { success: true, data: {} };
+      calls.push(searchParams);
+      return {
+        success: true, data: [{ id: '7', title: '마지막', slug: 'last', tags: [], skills: [] }],
+        facets: { tags: [{ id: 9, name: '기술', slug: 'sql', post_count: 180 }], technologies: ['SQL'] },
+        pagination: { total: 25001, totalPages: 4167, page: 4167, limit: 6 },
+      };
+    });
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].projection, 'cards');
+    assert.equal(calls[0].limit, 6);
+    assert.equal(calls[0].search, 'ㄱㅂ');
+    assert.equal(calls[0].filter, '["C#, .NET"]');
+    assert.deepEqual(element.props.initialList.remaining, []);
+    const html = renderToStaticMarkup(element);
+    assert.match(html, /마지막/);
+    assert.match(html, /25001개/);
+    assert.ok(html.includes(section === 'blog' ? '기술 (180)' : 'SQL'));
+    assert.match(html, /page=4166/);
+  });
+}
+
+test('50건 안의 글은 한 번만 요청하고 긴 본문의 지연 검색 표시를 보존한다', async () => {
+  const calls = [];
+  const element = await listElement('blog', {}, async (url, { searchParams } = {}) => {
+    if (!searchParams) return { success: true, data: {} };
+    calls.push(searchParams);
+    return {
+      success: true,
+      data: [{ id: '1', slug: 'test', title: '글', content_text: '가'.repeat(179) + ' ', deferredBody: true, tag_details: [] }],
+      pagination: { page: 1, limit: 50, total: 1 }, facets: { complete: true },
+    };
+  });
+  assert.equal(calls.length, 1);
+  assert.equal(element.props.initialList.items[0].deferredBody, true);
+  assert.equal(element.props.initialList.items[0].content_text, '가'.repeat(179) + ' ');
+  assert.match(renderToStaticMarkup(element), /\/blog\/test/);
+});
 
 function listFixture(items, settings = {}, profile = {}) {
   return async (endpoint, { searchParams } = {}) => {
@@ -232,7 +276,7 @@ for (const section of ['blog', 'projects']) {
         pagination: { total: searchParams.featured ? 0 : 51, totalPages: searchParams.featured ? 1 : 2 },
       };
     });
-    assert.deepEqual(pages, [1, 1]);
+    assert.deepEqual(pages, [1, 1, 1]);
     assert.match(html, /<article /);
     assert.doesNotMatch(html, /과거 검색|type="search"/);
   });
@@ -269,7 +313,7 @@ test('프로젝트 검색은 긴 본문과 기술 문자열까지 찾고 본문�
     if (url === '/public/projects') views.push(params.searchParams.view);
     return mock(url, params);
   });
-  assert.deepEqual(views, ['search', 'search']);
+  assert.deepEqual(views, ['list', 'search', 'search']);
   assert.match(renderToStaticMarkup(element), /<article /);
   assert.doesNotMatch(JSON.stringify(element.props.initialList), /100%|상세설명|구형본문/);
   const harness = createHarness();

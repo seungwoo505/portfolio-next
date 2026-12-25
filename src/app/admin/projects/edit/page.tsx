@@ -30,6 +30,7 @@ const initialFormData: AdminProjectForm = {
   excerpt: "",
   meta_description: "",
   featured_image: "",
+  thumbnail_image: "",
   project_url: "",
   github_url: "",
   tags: [],
@@ -95,6 +96,7 @@ function EditProjectContent() {
         excerpt: project.excerpt || "",
         meta_description: project.meta_description || "",
         featured_image: project.featured_image || project.image_url || "",
+        thumbnail_image: project.thumbnail_image || "",
         project_url: project.project_url || project.demo_url || "",
         github_url: project.github_url || "",
         tags: [],
@@ -221,6 +223,7 @@ function EditProjectContent() {
         meta_description:
           formData.meta_description || formData.excerpt || projectDescription,
         featured_image: formData.featured_image || null,
+        thumbnail_image: formData.thumbnail_image.trim() || null,
         project_url: formData.project_url || null,
         github_url: formData.github_url || null,
         tags: selectedTags.map((tag) => tag.name),

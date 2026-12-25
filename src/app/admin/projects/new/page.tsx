@@ -26,6 +26,7 @@ const initialFormData: AdminProjectForm = {
   excerpt: "",
   meta_description: "",
   featured_image: "",
+  thumbnail_image: "",
   project_url: "",
   github_url: "",
   tags: [],
@@ -149,6 +150,7 @@ export default function NewProject() {
         meta_description:
           formData.meta_description || formData.excerpt || projectDescription,
         featured_image: formData.featured_image || null,
+        thumbnail_image: formData.thumbnail_image.trim() || null,
         project_url: formData.project_url || null,
         github_url: formData.github_url || null,
         tags: selectedTags.map((tag) => tag.name),

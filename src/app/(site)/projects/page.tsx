@@ -17,7 +17,8 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
     searchParams: { ...params, view: hasQuery ? 'search' : 'list', sort: PROJECT_DEFAULT_SORT, order: 'desc', status: 'published' },
   });
   const [{ list, query, settings }, profile] = await Promise.all([
-    loadListPage(fetchProjects, requested, PROJECT_DEFAULT_SORT, settingsRequest),
+    loadListPage(fetchProjects, requested, PROJECT_DEFAULT_SORT, settingsRequest,
+      params => serverFetch<Project[]>('/public/projects', { searchParams: params })),
     getPublicProfile().catch(() => null),
   ]);
   const matches = query.search.trim() ? textMatcher(query.search) : undefined;

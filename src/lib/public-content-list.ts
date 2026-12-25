@@ -1,5 +1,5 @@
-import type { ApiResponse, SiteSettings } from '@/types';
-import { searchEnabled } from './public-settings';
+import type { ApiResponse, BlogTag, SiteSettings } from '@/types';
+import { listSize, searchEnabled } from './public-settings';
 
 const BATCH_SIZE = 50;
 const BATCH_CONCURRENCY = 4;
@@ -7,7 +7,12 @@ const BATCH_CONCURRENCY = 4;
 export type ListSearchParams = Record<string, string | string[] | undefined>;
 export type ListQuery = { page: number; search: string; sort: string; filters: string[] };
 type Batch = { featured: boolean; page: number; limit: number };
-export type ListSeed<T> = { items: T[]; total: number; remaining: Batch[]; featuredCount: number };
+export type CardFacets = { complete?: boolean; tags?: BlogTag[]; technologies?: string[] };
+export type ListSeed<T> = {
+  items: T[]; total: number; remaining: Batch[]; featuredCount: number;
+  facets?: CardFacets;
+};
+type FetchCards<T> = (params: Record<string, string | number>) => Promise<ApiResponse<T[]> & { facets?: CardFacets }>;
 export type FetchListBatch<T> = (params: Batch) => Promise<ApiResponse<T[]>>;
 
 export function readListQuery(params: ListSearchParams, sortLabels: Record<string, string>, defaultSort: string): ListQuery {
@@ -41,18 +46,39 @@ export function needsCompleteList(query: ListQuery, defaultSort: string): boolea
   return query.page > 1 || Boolean(query.search.trim()) || query.sort !== defaultSort || query.filters.length > 0;
 }
 
+export function cardParams(query: ListQuery, limit: number) {
+  const params: Record<string, string | number> = {
+    view: 'list', projection: 'cards', page: query.page, limit, sort: query.sort,
+    order: ['title', 'display_order'].includes(query.sort) ? 'asc' : 'desc',
+  };
+  if (query.search.trim()) params.search = query.search.trim();
+  if (query.filters.length) params.filter = JSON.stringify(query.filters);
+  return params;
+}
+
 export async function loadListPage<T extends { id: string }>(
   fetchBatch: FetchListBatch<T>,
   requested: ListQuery,
   defaultSort: string,
   settingsRequest: Promise<ApiResponse<SiteSettings>>,
+  fetchCards: FetchCards<T>,
 ) {
-  const [seed, response] = await Promise.all([
-    startPublicList(fetchBatch).catch(() => null),
-    settingsRequest.catch(() => null),
-  ]);
+  const response = await settingsRequest.catch(() => null);
   const settings = response?.success ? response.data : undefined;
   const query = searchEnabled(settings) ? requested : { ...requested, search: '' };
+  const pageSize = listSize(defaultSort === 'published_at' ? settings?.posts_per_page : settings?.projects_per_page);
+  const limit = needsCompleteList(query, defaultSort) ? pageSize : BATCH_SIZE;
+  const cards = await fetchCards(cardParams(query, limit)).catch(() => null);
+  if (!cards?.success) return { list: null, query, settings };
+  if (cards.facets && cards.pagination && Array.isArray(cards.data)) {
+    const { page, total } = cards.pagination;
+    const items = cards.facets.complete ? cards.data : cards.data.slice(0, pageSize);
+    const list: ListSeed<T> = { items, total, remaining: [], featuredCount: 0, facets: cards.facets };
+    return { list, query: { ...query, page }, settings };
+  }
+
+  // 이전 API와 함께 배포되는 동안에는 대표·일반 두 그룹을 기존 방식으로 병합한다.
+  const seed = await startPublicList(fetchBatch).catch(() => null);
   const list = seed && needsCompleteList(query, defaultSort)
     ? await completePublicList(seed, fetchBatch).catch(() => null)
     : seed;

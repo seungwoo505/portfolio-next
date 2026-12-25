@@ -10,6 +10,7 @@ import toast from 'react-hot-toast';
 import { Button } from '@/components/ui/button';
 import './contact-feedback.css';
 
+export type ContactAvailability = { enabled: boolean; emailCopy?: boolean };
 type ContactStatus = 'checking' | 'enabled' | 'disabled' | 'unavailable';
 type ContactField = 'name' | 'email' | 'subject' | 'message';
 type ContactControl = HTMLInputElement | HTMLTextAreaElement;
@@ -45,7 +46,10 @@ function getFieldError(field: ContactField, value: string, validity?: ValiditySt
  * @description SEO 메타데이터와 동적 설정, 문의 폼을 포함한 연락처 페이지입니다.
  * @returns {JSX.Element} 인터랙티브한 연락처 페이지 컴포넌트.
  */
-export default function ContactPageContent({ initialSettings }: { initialSettings?: Partial<SiteSettings> } = {}) {
+export default function ContactPageContent({ initialSettings, initialStatus }: {
+  initialSettings?: Partial<SiteSettings>;
+  initialStatus?: ContactAvailability;
+} = {}) {
   const [formData, setFormData] = useState<ContactMessage>({
     name: '',
     email: '',
@@ -68,8 +72,10 @@ export default function ContactPageContent({ initialSettings }: { initialSetting
   const [settings, setSettings] = useState<Partial<SiteSettings>>(initialSettings ?? {});
   const successNotice = contactNoticeText(settings.contact_form_success_message).trim();
   const errorNotice = contactNoticeText(settings.contact_form_error_message).trim();
-  const [contactStatus, setContactStatus] = useState<ContactStatus>('checking');
-  const [emailCopy, setEmailCopy] = useState(false);
+  const [contactStatus, setContactStatus] = useState<ContactStatus>(
+    initialStatus ? (initialStatus.enabled ? 'enabled' : 'disabled') : 'checking'
+  );
+  const [emailCopy, setEmailCopy] = useState(initialStatus?.enabled === true && initialStatus.emailCopy === true);
   const [statusAttempt, setStatusAttempt] = useState(0);
   const canRetryStatus = contactStatus === 'unavailable'
     || (contactStatus === 'disabled' && submitState === 'error');
@@ -85,7 +91,7 @@ export default function ContactPageContent({ initialSettings }: { initialSetting
       .catch(() => undefined);
 
     const fetchContactStatus = async () => {
-      const response = await api.get<{ enabled: boolean; emailCopy?: boolean }>('/public/contact/status')
+      const response = await api.get<ContactAvailability>('/public/contact/status')
         .catch(() => undefined);
       const enabled = response?.success ? response.data?.enabled : undefined;
       if (active) setEmailCopy(enabled === true && response?.data?.emailCopy === true);
@@ -100,11 +106,11 @@ export default function ContactPageContent({ initialSettings }: { initialSetting
       }
     };
 
-    void fetchContactStatus();
+    if (!initialStatus || statusAttempt > 0) void fetchContactStatus();
     return () => {
       active = false;
     };
-  }, [initialSettings, statusAttempt]);
+  }, [initialSettings, initialStatus, statusAttempt]);
 
   useEffect(() => () => clearTimeout(announcementTimer.current), []);
 
@@ -335,6 +341,10 @@ export default function ContactPageContent({ initialSettings }: { initialSetting
             </section>
           ) : <section className="surface-card p-[min(1.5rem,5vw)] sm:p-8">
             <h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">문의 내용</h2>
+            <noscript>
+              <p className="mt-4 muted-text">문의 폼 대신 아래 연락처를 이용해 주세요.</p>
+              <p className="mt-3">{contactAlternative}</p>
+            </noscript>
             <form className="contact-form mt-7 space-y-6" method="post" action="/contact" onSubmit={handleSubmit} aria-busy={isSubmitting}>
               <div className="grid gap-6 sm:grid-cols-2">
                 <div className="field-with-hint">

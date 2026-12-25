@@ -223,21 +223,33 @@ async function publicInteractions() {
       assert.deepEqual(requests, []);
     } finally { page.off('request', collectList); }
   });
-  await check('fresh contact status overrides cached public settings', async () => {
-    const settingsPattern = `${apiUrl}/public/settings**`;
-    const statusPattern = `${apiUrl}/public/contact/status**`;
-    const respond = (data) => (route) => route.request().method() === 'GET'
-      ? route.fulfill({ headers: { 'Access-Control-Allow-Origin': new URL(baseUrl).origin }, json: { success: true, data } })
-      : route.fallback();
-    await context.route(settingsPattern, respond({ enable_contact_form: true }));
-    await context.route(statusPattern, respond({ enabled: false }));
+  await check('서버에서 읽은 접수 상태가 기존 설정보다 우선하며 오류 시 브라우저가 복구한다', async () => {
+    const login = await context.request.post(apiUrl + '/admin/login', { data: credentials });
+    const { data } = await login.json();
+    const statusRequests = [];
+    const collect = request => {
+      if (request.url() === apiUrl + '/public/contact/status') statusRequests.push(request);
+    };
+    page.on('request', collect);
     try {
-      await goto(page, '/contact');
-      await page.getByRole('heading', { name: '연락처 폼이 비활성화되었습니다' }).waitFor();
-      assert.equal(await page.locator('form').count(), 0);
+      for (const status of [200, 503]) {
+        const fault = await context.request.post(apiUrl + '/__fixture/faults', {
+          headers: { authorization: 'Bearer ' + data.token },
+          data: { path: '/public/contact/status', status },
+        });
+        assert.ok(fault.ok());
+        await goto(page, '/contact');
+        if (status === 200) {
+          await page.getByRole('heading', { name: '연락처 폼이 비활성화되었습니다' }).waitFor();
+          assert.equal(await page.locator('form').count(), 0);
+          assert.equal(statusRequests.length, 0);
+        } else {
+          await page.locator('form.contact-form').waitFor();
+          assert.equal(statusRequests.length, 1);
+        }
+      }
     } finally {
-      await context.unroute(statusPattern);
-      await context.unroute(settingsPattern);
+      page.off('request', collect);
     }
   });
   await context.close();

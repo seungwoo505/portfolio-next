@@ -98,6 +98,7 @@ export interface AdminProjectForm {
   excerpt: string;
   meta_description: string;
   featured_image: string;
+  thumbnail_image: string;
   project_url: string;
   github_url: string;
   tags: string[];

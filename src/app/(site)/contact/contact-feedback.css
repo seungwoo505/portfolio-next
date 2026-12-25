@@ -10,5 +10,5 @@
 @media (prefers-reduced-motion: reduce) { .contact-submit-feedback, .contact-submit-spinner { animation: none; } }
 .contact-status-pending { display: block; }
 @media (scripting: none) {
-  .contact-status-pending { display: none; }
+  .contact-status-pending, .contact-form { display: none; }
 }

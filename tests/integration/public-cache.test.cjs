@@ -39,6 +39,7 @@ async function fixture(t) {
   const state = { title: '첫 공개', status: 200, count: 0, headers: {} };
   const api = createServer(async (req, res) => {
     const item = { title: state.title, is_published: state.published ?? true };
+    if (state.slug) item.slug = state.slug;
     const list = /^\/public\/(posts|projects)(\?|$)/.test(req.url);
     const result = { success: state.status === 200, data: list ? [item] : item };
     if (state.maintenance) result.maintenance = true;
@@ -64,9 +65,9 @@ async function fixture(t) {
       },
     });
     t.after(() => { if (proc.connected) proc.kill(); });
-    return async (path, options) => {
+    return async (path, options, count) => {
       const response = once(proc, 'message', { signal: AbortSignal.timeout(6000) });
-      proc.send({ path, options });
+      proc.send({ path, options, count });
       const [message] = await response;
       return message;
     };
@@ -240,4 +241,70 @@ test('조회수 변경 전에 시작한 느린 목록은 이전 값을 다시 �
   release.resolve();
   assert.equal((await pending).response.data[0].title, state.title);
   assert.equal((await b('/public/projects')).response.data[0].title, state.title);
+});
+
+test('두 워커의 공개 요청 16개는 워커당 한 번만 읽고 비공개 응답과 편집 중 요청은 공유하지 않는다', async t => {
+  const { state, client, a, b } = await fixture(t);
+  await Promise.all([a('/public/settings'), b('/public/settings')]);
+  const before = state.count;
+  state.onRead = () => delay(70);
+  const path = '/public/posts';
+  const opts = { searchParams: { projection: 'cards', view: 'list', limit: 50 } };
+  const batches = await Promise.all([a(path, opts, 8), b(path, opts, 8)]);
+  assert.equal(state.count - before, 2);
+  assert.equal(batches.flatMap(r => r.batch).length, 16);
+  state.onRead = () => delay(10);
+  for (const headers of [{ 'set-cookie': 'private=1' }, { vary: 'Authorization' }, { 'cache-control': 'private' }]) {
+    state.headers = headers;
+    const start = state.count;
+    await a('/public/profile', undefined, 4);
+    assert.equal(state.count - start, 4);
+  }
+  state.headers = {};
+  await client.sAdd(editing, 'draft');
+  const start = state.count;
+  await a(path, opts, 4);
+  assert.equal(state.count - start, 4);
+});
+
+test('웹 상세 조회수 갱신은 목록과 해당 주소만 바꾸고 다른 상세는 보존한다', async t => {
+  const { state, client, a, b } = await fixture(t);
+  const { createHash } = require('node:crypto');
+  for (const [resource, group] of [['posts', 'blog'], ['projects', 'projects']]) {
+    const root = '/public/' + resource;
+    const detail = { searchParams: { projection: 'detail' } };
+    const list = { searchParams: { view: 'list', projection: 'home', featured: true, limit: 2 } };
+    state.title = '기존 상세';
+    await a(root, list);
+    await a(root + '/item', detail);
+    await a(root + '/other', detail);
+    const start = state.count;
+    state.title = '새 조회수';
+    const key = revision + ':' + group + ':detail:' + createHash('sha256').update('item').digest('hex');
+    await client.multi().incr(revision + ':' + group).set(key, 'new', { EX: 120 }).exec();
+    assert.equal((await b(root + '/other', detail)).response.data.title, '기존 상세');
+    assert.equal((await b(root + '/item', detail)).response.data.title, '새 조회수');
+    assert.equal((await b(root, list)).response.data[0].title, '새 조회수');
+    assert.equal(state.count - start, 2);
+  }
+});
+
+test('주소가 다른 별칭과 변경 중 늦게 끝난 상세는 재사용하지 않는다', async t => {
+  const { state, client, a, b } = await fixture(t);
+  const opts = { searchParams: { projection: 'detail' } };
+  state.slug = 'item';
+  await a('/public/posts/ITEM', opts);
+  state.title = '수정';
+  assert.equal((await b('/public/posts/ITEM', opts)).response.data.title, '수정');
+  const started = Promise.withResolvers(), release = Promise.withResolvers();
+  state.onRead = () => { started.resolve(); return release.promise; };
+  const pending = a('/public/posts/item', opts, 6);
+  await started.promise;
+  state.onRead = null;
+  state.title = '저장 완료';
+  await client.incr(revision);
+  release.resolve();
+  const { batch } = await pending;
+  assert.ok(batch.every(item => item.data.title === '저장 완료'));
+  assert.equal((await b('/public/posts/item', opts)).response.data.title, '저장 완료');
 });

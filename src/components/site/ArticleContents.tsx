@@ -6,6 +6,7 @@ import { watchArticleOverflow } from "@/lib/article-overflow";
 import "./article-contents.css";
 
 interface ArticleContentsProps {
+  initialItems?: ArticleContentsItem[];
   contentRef: RefObject<HTMLElement | null>;
   contentKey: string;
 }
@@ -16,7 +17,7 @@ interface ContentsState {
   expanded: boolean;
 }
 
-export default function ArticleContents({ contentRef, contentKey }: ArticleContentsProps) {
+export default function ArticleContents({ contentRef, contentKey, initialItems }: ArticleContentsProps) {
   const [contents, setContents] = useState<ContentsState | null>(null);
   const readyKey = contents?.contentKey;
   const items = contents?.items;
@@ -62,13 +63,16 @@ export default function ArticleContents({ contentRef, contentKey }: ArticleConte
     target.scrollIntoView({ block: 'start', behavior: reduced ? 'instant' : 'auto' });
   }, [contentKey, contentRef, readyKey, items]);
 
-  if (!contents || contents.contentKey !== contentKey || contents.items.length === 0) return null;
+  const current = contents?.contentKey === contentKey ? contents : undefined;
+  const visibleItems = current?.items ?? initialItems;
+  if (!visibleItems?.length) return null;
 
   return (
     <details
       className="article-contents"
       data-article-contents
-      open={contents.expanded}
+      data-initial={!current || undefined}
+      open={current?.expanded ?? true}
       onToggle={event => {
         const expanded = event.currentTarget.open;
         setContents(previous => previous?.contentKey === contentKey && previous.expanded !== expanded
@@ -76,12 +80,12 @@ export default function ArticleContents({ contentRef, contentKey }: ArticleConte
       }}
     >
       <summary className="article-contents-toggle" data-article-contents-toggle>
-        <span>목차 <span className="article-contents-count">{contents.items.length}개 항목</span></span>
+        <span>목차 <span className="article-contents-count">{visibleItems.length}개 항목</span></span>
         <svg className="article-contents-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
       </summary>
       <nav aria-label="이 글의 목차" className="article-contents-navigation">
         <ol>
-          {contents.items.map(item => (
+          {visibleItems.map(item => (
             <li key={item.id} className={item.level === 3 ? 'article-contents-subsection' : undefined}>
               <a href={`#${encodeURIComponent(item.id)}`}>{item.text}</a>
             </li>

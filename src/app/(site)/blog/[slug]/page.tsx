@@ -7,7 +7,7 @@ import { contentImage, generateMetadata as createMetadata, pageAuthor, pageKeywo
 import { getPublicSite, type PublicSite } from "@/lib/public-site-data";
 import { contentDate, contentText, postDate } from "@/lib/content-summary";
 import { serverFetch, ServerFetchError } from "@/lib/server-fetch";
-import { renderServerRichText } from "@/lib/server-rich-text";
+import { renderServerArticle } from "@/lib/server-rich-text";
 import { publicText, settingEnabled, siteLabel } from "@/lib/public-settings";
 import { SITE_URL } from "@/lib/site-config";
 import type { BlogPost } from "@/types";
@@ -44,7 +44,7 @@ function getDescription(post: BlogPost): string {
 const getPost = cache(async (slug: string): Promise<BlogPost | null> => {
   try {
     const response = await serverFetch<BlogPost>(
-      `/public/posts/${encodeURIComponent(slug)}`
+      `/public/posts/${encodeURIComponent(slug)}`, { searchParams: { projection: 'detail' } }
     );
     if (!response?.success || !response.data) {
       throw new Error(response?.message || "블로그 글을 불러오지 못했습니다.");
@@ -135,6 +135,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
     notFound();
   }
 
+  const { html, items } = renderServerArticle(post);
   return (
     <>
       <script
@@ -149,7 +150,8 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
         showRelated={settingEnabled(site.settings.enable_projects)}
         showComments={site.settings.enable_comments === true && site.settings.enable_blog !== false}
         initialPost={{ ...post, content_html: undefined, content_json: undefined, content_text: undefined, content: '' }}
-        initialContentHtml={renderServerRichText(post)}
+        initialContentHtml={html}
+        initialContents={items}
       />
     </>
   );

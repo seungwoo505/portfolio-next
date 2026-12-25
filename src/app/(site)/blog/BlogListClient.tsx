@@ -2,7 +2,7 @@
 import Link from "next/link";
 import ContentTitle from "@/components/site/ContentTitle";
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import { contentText, contentTimestamp, isViewCount, postDate, textMatcher, type PostSummary } from "@/lib/content-summary";
+import { contentText, compareCards, isViewCount, postDate, textMatcher, type PostSummary } from "@/lib/content-summary";
 import { listSize, searchEnabled } from "@/lib/public-settings";
 import { blogApi } from "@/lib/api";
 import { getReadingTimeMinutes } from "@/lib/blog-reading-time";
@@ -13,6 +13,7 @@ import { AnimatedList } from '@/components/site/AnimatedList';
 import ResponsiveListFilters, { EmptyList, ListResultsStatus } from '@/components/site/ResponsiveListFilters';
 import Pagination from "@/components/Pagination";
 import { scrollToPageStart } from '@/lib/page-scroll';
+import { useCardPage } from '@/lib/use-card-page';
 import { completePublicList, listPageHref, needsCompleteList, type ListQuery, type ListSeed } from '@/lib/public-content-list';
 import { listDetailLink, listenForListHistory, pushListPage, replaceListQuery, restoredListQuery, restoreDetailFocus } from '@/lib/public-list-history';
 import { BLOG_DEFAULT_SORT, POST_SORT_LABELS } from './list-sort';
@@ -48,22 +49,28 @@ export default function BlogListClient({ initialList, initialQuery, initialTags,
 
   const [rawPosts, setRawPosts] = useState<PostSummary[]>(initialList?.items ?? []);
   const query = { page: requestedPage, search: searchQuery, sort: sortOrder, filters: selectedTags };
+  const remote = useCardPage('/public/posts', initialList, initialQuery, query, pageSize);
   const needsFullList = needsCompleteList(query, BLOG_DEFAULT_SORT);
   const [bodies, setBodies] = useState<Map<string, string> | null>(null);
   const [bodyError, setBodyError] = useState(false);
   const sameQuery = searchQuery.trim() === (initialQuery?.search ?? '').trim();
-  const needsBodies = Boolean(searchQuery.trim()) && !sameQuery && !bodies && rawPosts.some(post => post.deferredBody);
-  const loading = (needsBodies && !bodyError && !remainingError) || loadingList || (remaining && needsFullList && !remainingError);
-  const error = listError || (needsBodies && bodyError ? '검색할 본문을 불러올 수 없습니다.' : null) || (needsFullList && remainingError ? '전체 목록을 불러올 수 없습니다.' : null);
+  const needsBodies = !remote && Boolean(searchQuery.trim()) && !sameQuery && !bodies && rawPosts.some(post => post.deferredBody);
+  const loading = remote?.loading || (needsBodies && !bodyError && !remainingError) || loadingList || (remaining && needsFullList && !remainingError);
+  const error = remote?.error || listError || (needsBodies && bodyError ? '검색할 본문을 불러올 수 없습니다.' : null) || (needsFullList && remainingError ? '전체 목록을 불러올 수 없습니다.' : null);
   const getPageHref = (page: number) => listPageHref('/blog', { ...query, page }, BLOG_DEFAULT_SORT, RESULTS_ID);
-  const allPosts = useMemo<(BlogPost & Pick<PostSummary, 'deferredBody' | 'bodyMatched'>)[]>(() => rawPosts.map(post => ({
+  const visiblePosts = remote?.items ?? rawPosts;
+  const allPosts = useMemo<(BlogPost & Pick<PostSummary, 'deferredBody' | 'bodyMatched'>)[]>(() => visiblePosts.map(post => ({
     ...post,
     tags: post.tag_details ?? post.tags?.map(tag => typeof tag === 'string'
       ? tagOptions.find(option => option.name === tag) || { id: tag, name: tag, slug: tag }
       : tag),
-  })), [rawPosts, tagOptions]);
+  })), [visiblePosts, tagOptions]);
 
+  const globalTags = remote?.facets?.tags;
   const tags = useMemo(() => {
+    if (globalTags) return [...globalTags].sort((a, b) =>
+      (b.post_count ?? 0) - (a.post_count ?? 0) || a.name.localeCompare(b.name, 'ko')
+    );
     const bySlug = new Map<string, BlogTag>();
     for (const post of allPosts) {
       for (const tag of post.tags ?? []) {
@@ -74,10 +81,11 @@ export default function BlogListClient({ initialList, initialQuery, initialTags,
     return [...bySlug.values()].sort((a, b) =>
       (b.post_count ?? 0) - (a.post_count ?? 0) || a.name.localeCompare(b.name, 'ko')
     );
-  }, [allPosts]);
+  }, [allPosts, globalTags]);
 
   // 프론트엔드에서 검색, 필터, 정렬, 페이지네이션 처리
   const filteredPosts = useMemo(() => {
+    if (remote) return allPosts;
     let filtered = [...allPosts];
 
     // 검색어 필터링 (대소문자 구분 없음, 초성 검색 포함)
@@ -97,32 +105,17 @@ export default function BlogListClient({ initialList, initialQuery, initialTags,
       });
     }
 
-    // 정렬
-    filtered.sort((a, b) => {
-      switch (sortOrder) {
-        case 'title':
-          return a.title.localeCompare(b.title, 'ko');
-        case 'view_count':
-          return (b.view_count || 0) - (a.view_count || 0);
-        case 'created_at':
-          return contentTimestamp(b.created_at) - contentTimestamp(a.created_at);
-        case 'published_at':
-        default:
-          return contentTimestamp(postDate(b)) - contentTimestamp(postDate(a));
-      }
-    });
+    return filtered.sort(compareCards(sortOrder));
+  }, [allPosts, searchQuery, selectedTags, sortOrder, bodies, sameQuery, remote]);
 
-    return filtered;
-  }, [allPosts, searchQuery, selectedTags, sortOrder, bodies, sameQuery]);
-
-  const resultCount = remaining && !needsFullList ? initialList?.total ?? filteredPosts.length : filteredPosts.length;
+  const resultCount = remote?.total ?? (remaining && !needsFullList ? initialList?.total ?? filteredPosts.length : filteredPosts.length);
   const totalPages = Math.max(1, Math.ceil(resultCount / pageSize));
   const currentPage = Math.min(requestedPage, totalPages);
   const paginatedPosts = useMemo(() => {
-    const startIndex = (currentPage - 1) * pageSize;
+    const startIndex = remote ? 0 : (currentPage - 1) * pageSize;
     const endIndex = startIndex + pageSize;
     return filteredPosts.slice(startIndex, endIndex);
-  }, [filteredPosts, currentPage, pageSize]);
+  }, [filteredPosts, currentPage, pageSize, remote]);
 
   const activeHref = getPageHref(loading || error ? requestedPage : currentPage);
   useEffect(() => replaceListQuery(activeHref), [activeHref]);
@@ -134,13 +127,16 @@ export default function BlogListClient({ initialList, initialQuery, initialTags,
   useEffect(() => {
     if (!needsBodies || remaining || bodyError) return;
     let active = true;
-    blogApi.getAllPosts({ view: 'list', sort: 'published_at', order: 'desc' }).then(response => {
+    const request = initialList?.facets
+      ? blogApi.getPosts({ view: 'list', projection: 'body', page: 1, limit: 50, sort: 'published_at', order: 'desc' })
+      : blogApi.getAllPosts({ view: 'list', sort: 'published_at', order: 'desc' });
+    request.then(response => {
       if (!active) return;
       if (!response.success || !response.data) throw new Error();
       setBodies(new Map(response.data.map(post => [post.id, contentText(post)])));
     }).catch(() => { if (active) setBodyError(true); });
     return () => { active = false; };
-  }, [needsBodies, remaining, bodyError]);
+  }, [needsBodies, remaining, bodyError, initialList]);
 
   useEffect(() => {
     if (initialSettings) return;

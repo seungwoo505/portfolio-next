@@ -11,6 +11,7 @@ function deferred() {
 }
 async function setup(t, {
   settings = {},
+  initialStatus,
   status = async () => ({ success: true, data: { enabled: true } }),
   sendMessage,
 } = {}) {
@@ -34,7 +35,7 @@ async function setup(t, {
     './contact-feedback.css': {},
   }).default;
   t.after(() => harness.cleanup());
-  harness.mount(page);
+  harness.mount(page, initialStatus ? { initialSettings: settings, initialStatus } : {});
   await harness.flush();
   const tree = () => harness.tree();
   const form = () => nodes(tree(), node => node.type === 'form')[0];
@@ -50,6 +51,18 @@ async function setup(t, {
   };
   return { harness, pending, sent, notices, requests, tree, form, button, state, input, change, messages };
 }
+
+test('서버에서 확인한 접수 상태가 오래된 설정보다 우선하고 중복 요청은 생기지 않는다', async t => {
+  for (const enabled of [false, true]) {
+    const env = await setup(t, {
+      settings: { enable_contact_form: !enabled },
+      initialStatus: { enabled, emailCopy: enabled },
+    });
+    assert.equal(Boolean(env.form()), enabled);
+    assert.equal(Boolean(env.input('email-copy-hint')), enabled);
+    assert.deepEqual(env.requests, []);
+  }
+});
 
 test('접수 확인 메일을 보낼 때만 이메일 입력란에 문의 내역 발송을 안내한다', async t => {
   for (const emailCopy of [false, true]) {

@@ -253,6 +253,20 @@ export default function ProjectAdminForm({
                   />
                 </div>
                 <div className="md:col-span-2">
+                  <label htmlFor="project-thumbnail-url" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                    목록 미리보기 URL (선택)
+                  </label>
+                  <input
+                    id="project-thumbnail-url"
+                    type="url"
+                    maxLength={255}
+                    value={formData.thumbnail_image}
+                    onChange={(event) => setFormData((prev) => ({ ...prev, thumbnail_image: event.target.value }))}
+                    className="w-full px-4 py-3 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 placeholder-slate-500 dark:placeholder-slate-400"
+                    placeholder="비워 두면 대표 이미지에서 선택합니다"
+                  />
+                </div>
+                <div className="md:col-span-2">
                   <label htmlFor="project-image-url" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                     대표 이미지 URL
                   </label>

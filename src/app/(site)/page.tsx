@@ -23,7 +23,7 @@ async function getHomeData(): Promise<HomePageData | null> {
   if (settings?.maintenance_mode) return null;
   const showBlog = settings?.enable_blog !== false;
   const showProjects = settings?.enable_projects !== false;
-  const searchParams = { limit: 2, featured: true, view: 'list' };
+  const searchParams = { limit: 2, featured: true, view: 'list', projection: 'home' };
   const failedSections: HomeSection[] = [];
 
   async function loadItems<T>(key: HomeSection, path: string, enabled = true): Promise<T[]> {

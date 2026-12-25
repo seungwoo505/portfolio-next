@@ -1,3 +1,4 @@
+import { projectPreview } from './project-preview';
 import { profileGithub, publicText } from './public-settings';
 import { isProjectFlagEnabled, technologyNames } from '@/utils/project-state';
 import { contentText } from './content-summary';
@@ -30,7 +31,7 @@ export function toHomeProject(project: unknown): HomeProject {
     excerpt: value.excerpt ? String(value.excerpt) : undefined,
     slug: String(value.slug || ''),
     featured: isProjectFlagEnabled(value.is_featured ?? value.featured),
-    image_url: publicText(value.image_url) || publicText(value.featured_image) || undefined,
+    image_url: projectPreview(value.thumbnail_image, publicText(value.image_url) || publicText(value.featured_image)),
     tags: technologyNames(value.tags),
     skills: technologyNames(value.skills),
     view_count: typeof value.view_count === 'number' ? value.view_count : undefined,

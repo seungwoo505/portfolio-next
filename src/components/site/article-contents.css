@@ -38,6 +38,11 @@
 .article-contents-subsection { margin-inline-start: 1rem; }
 .article-contents :is(summary, a):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: .25rem; }
 
+@media (width < 768px) and (scripting: enabled) {
+  .article-contents[data-initial] nav { display: none; }
+  .article-contents[data-initial] .article-contents-chevron { transform: none; }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .article-contents-chevron { transition: transform 160ms ease; }
 }
