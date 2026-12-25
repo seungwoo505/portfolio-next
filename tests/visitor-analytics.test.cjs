@@ -129,6 +129,28 @@ const history = {
   pages: [{ key: '/blog/post', uniqueIps: 1, requests: 3 }, { key: '/projects/app', uniqueIps: 1, requests: 1 }],
 };
 
+test('코드가 없는 국가도 표에는 집계하고 필터에서는 미확인 ZZ와 구분한다', async t => {
+  const countries = [{ key: null, visitors: 1, views: 3 }, { key: 'ZZ', visitors: 1, views: 1 }];
+  const { click, calls } = await render(t, { get: async () => ({ success: true, data: { ...stats, countries } }) });
+  const table = document.querySelector('table[aria-label="국가별 통계"]');
+  assert.deepEqual([...table.tBodies[0].rows[0].cells].map(cell => cell.textContent), ['국가 정보 없음', '1', '3']);
+  assert.equal(table.querySelectorAll('button').length, 1);
+  assert.deepEqual([...document.querySelectorAll('select option')].map(option => option.value), ['', 'ZZ']);
+  await click('ZZ미확인');
+  assert.equal(calls.at(-1).params.country, 'ZZ');
+});
+
+test('이전 로그의 빈 경로는 별도로 표시하고 블로그와 프로젝트 건수에서 제외한다', async t => {
+  const pages = [{ key: null, requests: 3, uniqueIps: 1 }, history.pages[1]];
+  const { click } = await render(t, { get: async (_, params) => ({
+    success: true, data: params.dataset === 'legacy' ? { ...history, pages } : stats,
+  }) });
+  await click('이전 로그');
+  assert.match(document.body.textContent, /알 수 없는 페이지/);
+  assert.match(document.body.textContent, /블로그0건/);
+  assert.match(document.body.textContent, /프로젝트1건/);
+});
+
 test('이전 로그에서 조회 요청·고유 IP만 표시하고 날짜와 국가 선택을 별도로 보낸다', async t => {
   const { click, calls } = await render(t, { get: async (_, params) => ({
     success: true, data: params.dataset === 'legacy' ? history : stats,

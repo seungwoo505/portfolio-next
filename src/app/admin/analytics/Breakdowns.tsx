@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ArrowDown, Eye, FileText, Folder, Globe2, UsersRound } from 'lucide-react';
 import {
-  chartCounts, chartGroup, countryName, dailySeries, deviceName, formatNumber, fullDate, liveLabels, logLabels, pageName, sourceName,
+  chartCounts, chartGroup, countryName, dailySeries, deviceName, formatNumber, fullDate, isCountryCode, liveLabels, logLabels, pageName, sourceName,
   type Group, type Report,
 } from './report';
 import { VisitChart } from './VisitChart';
@@ -10,8 +10,8 @@ function Totals({ data }: { data: Report }) {
   const cards = data.dataset === 'legacy' ? [
     { label: '고유 IP', count: data.selected.uniqueIps, unit: '개', Icon: Globe2 },
     { label: '조회 요청', count: data.selected.requests, unit: '건', Icon: Eye },
-    { label: '블로그', count: data.pages.reduce((n, row) => n + (row.key.startsWith('/blog/') ? row.requests : 0), 0), unit: '건', Icon: FileText },
-    { label: '프로젝트', count: data.pages.reduce((n, row) => n + (row.key.startsWith('/projects/') ? row.requests : 0), 0), unit: '건', Icon: Folder },
+    { label: '블로그', count: data.pages.reduce((n, row) => n + (row.key?.startsWith('/blog/') ? row.requests : 0), 0), unit: '건', Icon: FileText },
+    { label: '프로젝트', count: data.pages.reduce((n, row) => n + (row.key?.startsWith('/projects/') ? row.requests : 0), 0), unit: '건', Icon: Folder },
   ] : [
     { label: '오늘 방문자', count: data.todayStats.visitors, unit: '명', Icon: UsersRound },
     { label: '오늘 조회수', count: data.todayStats.views, unit: '회', Icon: Eye },
@@ -39,7 +39,7 @@ type RowsProps = {
   labels?: typeof liveLabels;
   title: string;
   label: string;
-  rows: Group[];
+  rows: Group<string | null>[];
   name: (key: string) => string;
   select?: (key: string) => void;
   selected?: string;
@@ -63,20 +63,20 @@ function Rows({ title, label, labels = liveLabels, rows, name, select, selected,
             </tr>
           </thead>
           <tbody>
-            {rows.slice(0, size).map(row => (
-              <tr key={row.key} className="border-b border-[var(--border)] last:border-0">
+            {rows.slice(0, size).map(({ key, visitors, views }) => (
+              <tr key={key ?? 'missing'} className="border-b border-[var(--border)] last:border-0">
                 <td className="relative py-1 text-left">
-                  {!select && <div aria-hidden className="absolute inset-y-1.5 left-0 rounded bg-teal-600/[.09] dark:bg-teal-300/10" style={{ width: `${row.views / max * 100}%` }} />}
-                  {select ? (
-                    <button type="button" onClick={() => select(row.key)} aria-pressed={selected === row.key}
+                  {!select && <div aria-hidden className="absolute inset-y-1.5 left-0 rounded bg-teal-600/[.09] dark:bg-teal-300/10" style={{ width: `${views / max * 100}%` }} />}
+                  {select && key && (label !== '국가' || isCountryCode(key)) ? (
+                    <button type="button" onClick={() => select(key)} aria-pressed={selected === key}
                       className="flex min-h-11 w-full items-center gap-2 text-left font-medium text-[var(--accent)] hover:underline aria-pressed:font-bold">
-                      {label === '국가' && <span className="rounded border border-[var(--border)] px-1 py-0.5 font-mono text-xs text-[var(--muted)]">{row.key}</span>}
-                      {name(row.key)}
+                      {label === '국가' && <span className="rounded border border-[var(--border)] px-1 py-0.5 font-mono text-xs text-[var(--muted)]">{key}</span>}
+                      {name(key)}
                     </button>
-                  ) : <span className="relative block px-2 py-3 leading-5">{name(row.key)}</span>}
+                  ) : <span className="relative block px-2 py-3 leading-5">{name(key ?? '')}</span>}
                 </td>
-                <td className="py-3 pl-1">{formatNumber(row.visitors)}</td>
-                <td className="py-3 pl-1 font-medium">{formatNumber(row.views)}</td>
+                <td className="py-3 pl-1">{formatNumber(visitors)}</td>
+                <td className="py-3 pl-1 font-medium">{formatNumber(views)}</td>
               </tr>
             ))}
           </tbody>

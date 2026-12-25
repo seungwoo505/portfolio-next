@@ -6,7 +6,7 @@ export type Period = keyof typeof periods;
 export type Filter = { dataset?: 'legacy'; period: Period; country: string; from?: string; to?: string };
 export type Counts = { views: number; visitors: number };
 type LogCounts = { requests: number; uniqueIps: number };
-export type Group = Counts & { key: string };
+export type Group<K extends string | null = string> = Counts & { key: K };
 type Series<T> = {
   window: { start: string; end: string };
   from: string | null;
@@ -14,22 +14,22 @@ type Series<T> = {
   country: string;
   selected: T;
   daily: (T & { key: string })[];
-  countries: (T & { key: string })[];
-  pages: (T & { key: string })[];
+  countries: (T & { key: string | null })[];
+  pages: (T & { key: string | null })[];
 };
 export type Report = (Series<Counts> & {
   dataset: 'live';
   today: string;
   todayStats: Counts;
   total: Counts;
-  devices: Group[];
-  sources: Group[];
+  devices: Group<string | null>[];
+  sources: Group<string | null>[];
 }) | (Series<LogCounts> & { dataset: 'legacy' });
 export type IpReport = {
   dataset: 'live' | 'legacy';
   page: number;
   hasNext: boolean;
-  rows: ((Counts | { requests: number }) & { recordId: number; country: string; ip: string; lastSeen: string })[];
+  rows: ((Counts | { requests: number }) & { recordId: number; country: string | null; ip: string; lastSeen: string })[];
 };
 export type IpPageOrder = 'pages' | 'timeline';
 export type IpPages = {
@@ -49,7 +49,7 @@ export function chartCounts(row: Counts | LogCounts): Counts {
   return 'requests' in row ? { views: row.requests, visitors: row.uniqueIps } : row;
 }
 
-export function chartGroup(row: (Counts | LogCounts) & { key: string }): Group {
+export function chartGroup<K extends string | null>(row: (Counts | LogCounts) & { key: K }): Group<K> {
   return { key: row.key, ...chartCounts(row) };
 }
 
@@ -73,10 +73,14 @@ const detailTime = new Intl.DateTimeFormat('ko-KR', {
 export const visitTime = (value: string) => detailTime.format(new Date(value));
 export const formatNumber = (value: number) => number.format(value);
 export const localTime = (value: string) => time.format(new Date(value));
-export const countryName = (code: string) => code === 'ZZ' ? '미확인' : regions.of(code) ?? code;
+export const isCountryCode = (code: string | null): code is string => typeof code === 'string' && /^[A-Z]{2}$/.test(code);
+export function countryName(code: string | null) {
+  if (!isCountryCode(code)) return '국가 정보 없음';
+  return code === 'ZZ' ? '미확인' : regions.of(code) ?? code;
+}
 export const sourceName = (key: string) => sources[key] ?? '기타';
 export const deviceName = (key: string) => devices[key] ?? '기타';
-export const pageName = (key: string) => sites[key] ?? key;
+export const pageName = (key: string) => sites[key] ?? (key || '알 수 없는 페이지');
 export const isSitePath = (path: string) => Object.hasOwn(sites, path) || /^\/(blog|projects)\/[a-z0-9가-힣]+(?:-[a-z0-9가-힣]+)*$/.test(path);
 export const shortDate = (value: string) => value.slice(5).replace('-', '.');
 export const fullDate = (value: string) => value.replaceAll('-', '.');

@@ -7,7 +7,7 @@ import { authApi } from '@/lib/api';
 import { AdminErrorState } from '../components/AdminState';
 import { Summary } from './Breakdowns';
 import { IpTable, PageRecords } from './IpTable';
-import { countryName, periods, releaseTime, type Filter, type IpPageOrder, type IpPages, type IpReport, type Period, type Report } from './report';
+import { countryName, isCountryCode, periods, releaseTime, type Filter, type IpPageOrder, type IpPages, type IpReport, type Period, type Report } from './report';
 
 const pill = 'min-h-11 flex-1 whitespace-nowrap rounded-lg px-3 text-sm font-medium text-[var(--muted)] transition-colors hover:bg-[var(--accent-soft)] aria-pressed:bg-[var(--accent)] aria-pressed:text-[var(--surface)] sm:flex-none';
 const field = 'h-11 min-w-0 max-w-full rounded-lg border border-[var(--field-border)] bg-[var(--surface)] px-3 text-sm';
@@ -106,7 +106,7 @@ function Analytics({ canViewIps }: { canViewIps: boolean }) {
   const report = data ?? previous;
   const legacy = filter.dataset === 'legacy';
   const choices: Period[] = legacy ? ['all', 'custom'] : Object.keys(periods) as Period[];
-  const countries = new Set(report?.countries.map(row => row.key));
+  const countries = new Set(report?.countries.map(row => row.key).filter(isCountryCode));
   if (filter.country) countries.add(filter.country);
   const retry = () => setRefresh(value => value + 1);
   const showSummary = () => {
