@@ -78,5 +78,5 @@ export interface Project {
     created_at?: string; 
     updated_at?: string; 
   }> | string[];
-  images?: string[]; 
+  images?: Array<string | { id?: number; image_url: string; alt_text?: string | null }>;
 }

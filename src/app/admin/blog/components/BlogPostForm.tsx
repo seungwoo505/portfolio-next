@@ -12,6 +12,8 @@ import type { AdminBlogPostForm, AdminTagOption } from "@/types";
 import type { BlockEditorValue } from "@/utils/block-content";
 import { ensureApiSuccess, getErrorMessage } from "@/utils/api-response";
 import EditorToolbar from "../../components/EditorToolbar";
+import ImageField from "../../components/ImageField";
+import { guardUploads } from "../../components/media-upload";
 import { handleEditorFormKeyDown } from "../../components/editor-form-keyboard";
 import { preprocessContentForAI } from "./blogPostFormUtils";
 
@@ -99,6 +101,7 @@ export default function BlogPostForm({
 
   return (
     <form
+      onSubmitCapture={guardUploads}
       onSubmit={handleSubmit}
       onKeyDownCapture={handleEditorFormKeyDown}
       className="min-h-screen bg-slate-50 dark:bg-slate-900"
@@ -181,6 +184,10 @@ export default function BlogPostForm({
                 }}
               />
             </div>
+            <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-800">
+              <ImageField id="blog-image-url" label="대표 이미지" value={formData.featured_image}
+                disabled={isSubmitting} maxLength={4096} onChange={value => setFormData(prev => ({ ...prev, featured_image: value }))} />
+            </section>
           </div>
           <div className="space-y-5 xl:sticky xl:top-[calc(var(--admin-header-height)+5.5rem)] xl:self-start">
             <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-800">

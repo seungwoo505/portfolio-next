@@ -5,7 +5,7 @@ const { loadWithMocks, nodes } = require('./helpers/react-harness.cjs');
 
 function routeFor(images) {
   return loadWithMocks(path.resolve(__dirname, '../src/app/(site)/projects/[slug]/page.tsx'), {
-    '@/lib/public-site-data': { getPublicSite: async () => ({ settings: {}, profile: {} }) },
+    '@/lib/public-site-data': require('./helpers/public-site.cjs')(),
     '@/lib/server-fetch': { serverFetch: async () => ({ success: true, data: {
       id: 'local', slug: 'local', title: '로컬 프로젝트', description: '로컬 소개', tags: [],
       created_at: '2026-01-01', updated_at: '2026-01-01', start_date: '2026-01-01', ...images,

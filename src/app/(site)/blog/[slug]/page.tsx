@@ -4,7 +4,7 @@ import { cache } from "react";
 import BlogPostClient from "./BlogPostClient";
 import { getReadingTimeMinutes } from "@/lib/blog-reading-time";
 import { contentImage, generateMetadata as createMetadata, pageAuthor, pageKeywords } from "@/lib/seo";
-import { getPublicSite, type PublicSite } from "@/lib/public-site-data";
+import { getPublicPage, type PublicSite } from "@/lib/public-site-data";
 import { contentDate, contentText, postDate } from "@/lib/content-summary";
 import { serverFetch, ServerFetchError } from "@/lib/server-fetch";
 import { renderServerArticle } from "@/lib/server-rich-text";
@@ -41,7 +41,7 @@ function getDescription(post: BlogPost): string {
     || contentText(post).slice(0, 160) || post.title;
 }
 
-const getPost = cache(async (slug: string): Promise<BlogPost | null> => {
+async function getPost(slug: string): Promise<BlogPost | null> {
   try {
     const response = await serverFetch<BlogPost>(
       `/public/posts/${encodeURIComponent(slug)}`, { searchParams: { projection: 'detail' } }
@@ -54,7 +54,9 @@ const getPost = cache(async (slug: string): Promise<BlogPost | null> => {
     if (error instanceof ServerFetchError && error.status === 404) return null;
     throw error;
   }
-});
+}
+
+const getPage = cache((slug: string) => getPublicPage(() => getPost(slug)));
 
 function toJsonLd(data: unknown): string {
   return JSON.stringify(data).replace(/</g, "\\u003c");
@@ -96,9 +98,8 @@ export async function generateMetadata({
 }: BlogPostPageProps): Promise<Metadata> {
   const { slug: rawSlug } = await params;
   const slug = decodeSlug(rawSlug);
-  const site = await getPublicSite();
+  const { site, content: post } = await getPage(slug);
   if (site.settings.maintenance_mode) return createMetadata({ url: getBlogPostUrl(slug) }, site);
-  const post = await getPost(slug);
 
   if (!post) {
     return createMetadata({
@@ -127,9 +128,8 @@ export async function generateMetadata({
 export default async function BlogPostPage({ params }: BlogPostPageProps) {
   const { slug: rawSlug } = await params;
   const slug = decodeSlug(rawSlug);
-  const site = await getPublicSite();
+  const { site, content: post } = await getPage(slug);
   if (site.settings.maintenance_mode) return null;
-  const post = await getPost(slug);
 
   if (!post) {
     notFound();

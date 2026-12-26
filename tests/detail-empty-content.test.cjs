@@ -30,3 +30,27 @@ for (const kind of ['blog', 'projects']) for (const [label, html, markdown, expe
   assert.doesNotMatch(textContent(harness.tree()), /렌더링하는 중/);
   if (label === '정상 HTML 우선') assert.doesNotMatch(rendered, /Markdown 후순위/);
 });
+
+for (const kind of ['blog', 'projects']) for (const failure of ['missing', 'network']) {
+  test(`${kind} 상세에서 ${failure} 오류를 페이지 안에서 알린다`, async t => {
+    const harness = createHarness();
+    t.after(() => harness.cleanup());
+    const blog = kind === 'blog';
+    const Client = loadWithMocks(source(`app/(site)/${kind}/[slug]/${blog ? 'BlogPostClient' : 'ProjectDetailClient'}.tsx`), {
+      react: harness.react, 'next/link': 'a', 'next/image': 'img',
+      'react-hot-toast': { error() {} },
+      '@/lib/api': { [blog ? 'blogApi' : 'projectApi']: {
+        async [blog ? 'getPostBySlug' : 'getProject']() {
+          if (failure === 'network') throw Error('offline');
+          return { success: false };
+        },
+      } },
+    }).default;
+    const inner = Client({ slug: 'sample' });
+    harness.mount(inner.type, inner.props);
+    await harness.flush();
+    const [message] = nodes(harness.tree(), el => el.props?.role === 'alert');
+    assert.match(textContent(message), failure === 'network' ? /불러오는 중 오류/ : /찾을 수 없/);
+    assert.equal(nodes(harness.tree(), el => el.props?.href === '/' + kind).length, 1);
+  });
+}

@@ -1,6 +1,5 @@
 'use client';
 import React from 'react';
-import { toast } from 'react-hot-toast';
 /**
  * @interface ErrorBoundaryState
  * @description 하위 컴포넌트에서 발생한 오류 여부와 오류 객체를 기록합니다.
@@ -23,7 +22,7 @@ interface ErrorBoundaryProps {
 }
 /**
  * @class ErrorBoundary
- * @classdesc 하위 컴포넌트에서 발생한 오류를 감지해 토스트 알림과 폴백 UI를 제공하는 React 에러 바운더리입니다.
+ * @classdesc 하위 컴포넌트에서 발생한 오류를 감지해 재시도 화면을 제공하는 React 에러 바운더리입니다.
  */
 class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundaryState> {
   /**
@@ -43,16 +42,6 @@ class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundarySta
    */
   static getDerivedStateFromError(error: Error): ErrorBoundaryState {
     return { hasError: true, error };
-  }
-  /**
-   * @function componentDidCatch
-   * @description 포착된 오류 정보를 로깅하거나 사용자에게 알립니다.
-   * @param {Error} _error 포착된 오류 객체.
-   * @param {React.ErrorInfo} _errorInfo React가 제공하는 추가 오류 정보.
-   * @returns {void}
-   */
-  componentDidCatch(_error: Error, _errorInfo: React.ErrorInfo) {
-    toast.error('예상치 못한 오류가 발생했습니다. 페이지를 새로고침해주세요.');
   }
   /**
    * @function resetError
@@ -75,7 +64,7 @@ class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundarySta
       }
       return (
         <div className="min-h-screen flex items-center justify-center bg-white dark:bg-slate-900">
-          <div className="text-center p-8">
+          <div role="alert" className="text-center p-8">
             <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-4">
               오류가 발생했습니다
             </h2>

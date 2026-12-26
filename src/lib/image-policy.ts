@@ -9,9 +9,10 @@ type RemoteImagePattern = {
   protocol: 'http' | 'https';
   hostname: string;
   port: string;
-  pathname: '/**';
+  pathname: string;
 };
 
+export const siteImagePaths = ['/images/**', '/uploads/**', '/_next/static/media/**', '/*'];
 const TRUSTED_IMAGE_ORIGINS = [
   'https://raw.githubusercontent.com',
   SITE_URL,
@@ -48,7 +49,10 @@ function remotePattern(value: string, allowLoopback: boolean): RemoteImagePatter
 }
 
 export function getImageRemotePatterns(environment = currentEnvironment()): RemoteImagePattern[] {
-  const patterns = TRUSTED_IMAGE_ORIGINS.map(origin => remotePattern(origin, false)!);
+  const patterns = TRUSTED_IMAGE_ORIGINS.flatMap(origin => {
+    const pattern = remotePattern(origin, false)!;
+    return origin === SITE_URL ? siteImagePaths.map(pathname => ({ ...pattern, pathname })) : [pattern];
+  });
   const apiPattern = environment.apiUrl ? remotePattern(environment.apiUrl, environment.isolatedPreview === true) : null;
   if (apiPattern && !patterns.some(pattern => pattern.protocol === apiPattern.protocol && pattern.hostname === apiPattern.hostname && pattern.port === apiPattern.port)) {
     patterns.push(apiPattern);
@@ -63,7 +67,10 @@ export function shouldBypassImageOptimization(src: string, environment = current
   try {
     const url = local ? new URL(src, 'https://local-image.invalid') : new URL(src);
     if (!RASTER_IMAGE_PATH.test(url.pathname) || url.username || url.password) return true;
-    if (local) return /\/_next\/image($|\/)/.test(decodeURIComponent(url.pathname));
+    if (local || url.origin === SITE_URL) {
+      const path = decodeURIComponent(url.pathname);
+      return !/^\/(?:images\/|uploads\/|_next\/static\/media\/|[^/]+$)/.test(path);
+    }
     return !getImageRemotePatterns(environment).some(pattern =>
       `${pattern.protocol}:` === url.protocol && pattern.hostname === url.hostname && pattern.port === url.port
     );

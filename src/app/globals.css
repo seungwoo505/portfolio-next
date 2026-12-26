@@ -141,6 +141,11 @@
 :is(.prose, .prose-content) pre { max-width: 100%; overflow-x: auto; padding: 1.5rem; border: 1px solid #303034; border-radius: 1rem; background: #18181b; color: #e4e4e7; font-size: .85rem; line-height: 1.8; }
 :is(.prose, .prose-content) pre code { font-family: var(--font-mono); }
 :is(.prose, .prose-content) blockquote { padding: .5rem 1.5rem; border-left: 3px solid var(--accent); color: var(--muted); }
+noonday-gif { display: contents; }
+noonday-gif[data-inline] { display: inline-grid; }
+noonday-gif[data-inline] > :is(img, video) { grid-area: 1 / 1; }
+:is(.prose, .prose-content) noonday-gif { display: block; position: relative; }
+:is(.prose, .prose-content) noonday-gif video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; border-radius: .75rem; }
 :is(.prose, .prose-content) img { margin-inline: auto; height: auto; border-radius: .75rem; }
 :is(.prose, .prose-content) table { display: block; width: 100%; overflow-x: auto; border-collapse: collapse; font-size: .9rem; }
 :is(.prose, .prose-content) :is(th, td) { min-width: 7rem; border: 1px solid var(--border); padding: .75rem 1rem; text-align: left; }

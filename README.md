@@ -423,34 +423,15 @@ interface BlogPost {
 
 ## ⚡ 성능 최적화
 
-### **Next 서버 실행**
+### **관리자 이미지 등록**
 
-```typescript
-// next.config.ts
-export const nextConfig = {
-  compress: true, // 압축 활성화
-  images: {
-    unoptimized: true, // 관리자 입력 이미지 URL 호환성 유지
-  },
-};
-```
+프로젝트와 블로그의 이미지 영역, 개인 정보, 사이트 설정에서 파일 선택, 드롭, 이미지 붙여넣기, 외부 HTTPS 주소 입력을 지원합니다. 허용 형식은 JPEG, PNG, WebP, GIF이며 파일당 20MiB입니다. 본문에서 여러 파일을 선택하면 한 번에 최대 3개씩 업로드합니다. 오류가 난 파일만 재시도하거나 제외한 뒤 저장할 수 있습니다. 외부 주소는 저장할 때 가져옵니다. 저장한 뒤에는 자체 이미지 주소를 확인하고 복사할 수 있습니다.
 
-### **이미지 최적화**
+### **이미지 제공 및 배포**
 
-```typescript
-// Next.js Image 컴포넌트 사용
-import Image from "next/image";
-
-<Image
-  src="/hero-image.jpg"
-  alt="Hero Image"
-  width={1920}
-  height={1080}
-  priority
-  placeholder="blur"
-  blurDataURL="data:image/jpeg;base64,..."
-/>;
-```
+- 관리 이미지는 `/api/media/`가 매 요청마다 공개 여부와 해시를 확인합니다. 웹과 API가 같은 원본 폴더를 읽어야 합니다. 별도 환경에서는 두 프로세스에 `PORTFOLIO_MEDIA_ROOT`를 같은 절대 경로로 설정합니다. 자세한 DB 및 FFmpeg 설정은 API 저장소의 원본 이미지 보관 항목을 참조하세요.
+- 목록에서 가벼운 미리보기를 사용합니다. 상세 화면의 움직이는 GIF는 회선 상태에 따라 원본 또는 무음 반복 동영상을 요청합니다. 재생 오류가 나면 원본을 표시하고, 브라우저가 자동 재생을 차단하면 재생 버튼을 제공합니다.
+- 배포용 빌드에서는 `npm run build` 직후 `npm run prepare:images`로 두 가지 홈 테마의 정적 이미지를 준비합니다. 새 빌드의 빈 최적화 캐시에서 실행합니다. 실행 중인 서버의 캐시를 배포 파일에 포함하지 않습니다. 외부 표지를 다시 내려받을 필요가 없습니다.
 
 ### **코드 스플리팅**
 

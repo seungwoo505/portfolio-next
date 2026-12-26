@@ -171,7 +171,7 @@ test('세로형 표지는 전체가 보이고 가로형으로 교체하면 원�
   const harness = createHarness();
   t.after(() => harness.cleanup());
   const Cover = loadWithMocks(require.resolve('@/components/ProjectCoverImage'), {
-    react: harness.react, 'next/image': 'img',
+    react: harness.react, '@/components/SiteImage': 'img',
   }).default;
   const image = () => nodes(harness.tree(), node => node.type === 'img')[0];
   for (const [name, width, height, fit] of [['phone', 400, 840, 'contain'], ['web', 800, 450, 'cover']]) {
@@ -188,7 +188,7 @@ test('표지를 불러오지 못하면 대체 표지를 보여주고 새 이미�
   t.after(() => harness.cleanup());
   const Cover = loadWithMocks(require.resolve('@/components/ProjectCoverImage'), {
     react: harness.react,
-    'next/image': 'img',
+    '@/components/SiteImage': 'img',
   }).default;
   const fallback = createElement('span', { 'data-artwork': true });
   const image = () => nodes(harness.tree(), node => node.type === 'img')[0];

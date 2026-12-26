@@ -6,6 +6,8 @@ import { authApi } from '@/lib/api';
 import toast from 'react-hot-toast';
 import { PersonalInfo } from '@/types';
 import { ensureApiSuccess, getErrorMessage } from '@/utils/api-response';
+import ImageField from '../components/ImageField';
+import { guardUploads } from '../components/media-upload';
 import { AdminErrorState } from '../components/AdminState';
 /**
  * @description 포트폴리오에 표시될 개인정보를 관리하는 페이지입니다.
@@ -105,7 +107,10 @@ export default function PersonalInfoPage() {
       toast.success('개인정보를 저장했습니다.');
       const saved = { ...personalInfo, ...response.data };
       setSavedInfo(saved);
-      if (draftRevision.current === savedRevision) setPersonalInfo(saved);
+      setPersonalInfo(current => {
+        if (draftRevision.current === savedRevision) return saved;
+        return current.avatar_url === personalInfo.avatar_url ? { ...current, avatar_url: saved.avatar_url } : current;
+      });
     } catch (error) {
       toast.error(getErrorMessage(error, '개인정보 저장 중 오류가 발생했습니다.'), {
         duration: 4000,
@@ -152,7 +157,7 @@ export default function PersonalInfoPage() {
   }
   return (
     <div className="admin-section">
-      <form onSubmit={handleSubmit}>
+      <form onSubmitCapture={guardUploads} onSubmit={handleSubmit}>
         <header className="mb-6 border-b border-zinc-200 pb-5 dark:border-zinc-800">
           <h1 className="text-2xl font-semibold tracking-tight">개인정보 관리</h1>
           <p className="muted-text mt-2 text-sm leading-6">이름, 직책과 한 줄 소개는 홈과 소개에 표시됩니다. 푸터 문구와 대표 연락처, 검색·공유 문구는 사이트 설정에서 관리합니다.</p>
@@ -338,17 +343,8 @@ export default function PersonalInfoPage() {
                 </h3>
                 <div className="space-y-4">
                   <div>
-                    <label htmlFor="personal-avatar-url" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                      프로필 이미지 URL
-                    </label>
-                    <input
-                      id="personal-avatar-url"
-                      type="url"
-                      value={personalInfo.avatar_url || ''}
-                      onChange={(e) => handleInputChange('avatar_url', e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-slate-700 text-slate-900 dark:text-white"
-                      placeholder="https://example.com/profile.jpg"
-                    />
+                    <ImageField id="personal-avatar-url" label="프로필 이미지" maxLength={4096} disabled={saving}
+                      value={personalInfo.avatar_url || ''} onChange={value => handleInputChange('avatar_url', value)} />
                   </div>
                   <div>
                     <label htmlFor="personal-resume-url" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">

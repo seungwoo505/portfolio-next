@@ -11,7 +11,7 @@ function setup(t) {
   global.window = { setTimeout: () => 1, clearTimeout() {} };
   global.document = { body: { style: {} }, addEventListener() {}, removeEventListener() {} };
   t.after(() => { harness.cleanup(); Object.assign(global, previous); });
-  return { harness, mocks: { react: harness.react, 'react-hot-toast': toast, '@/contexts/AdminContext': { useAdmin: () => ({ isAuthenticated: true, isLoading: false }) } } };
+  return { harness, mocks: { react: harness.react, 'next/image': 'img', 'react-hot-toast': toast, '@/contexts/AdminContext': { useAdmin: () => ({ isAuthenticated: true, isLoading: false }) } } };
 }
 function button(harness, text) { return nodes(harness.tree(), node => node.type === 'button' && textContent(node).trim() === text)[0]; }
 function field(harness, placeholder) { return nodes(harness.tree(), node => node.type === 'input' && node.props.placeholder === placeholder)[0]; }

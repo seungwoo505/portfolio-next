@@ -4,6 +4,7 @@ import createDOMPurify from 'dompurify';
 import { JSDOM } from 'jsdom';
 import { prepareArticleContents, type ArticleContentsItem } from '@/lib/article-contents';
 import { withoutRepeatedTitle } from '@/lib/article-title';
+import { prepareBodyGifs } from './media';
 import { renderRichText, RICH_TEXT_SANITIZER_OPTIONS } from '@/utils/markdown';
 
 const window = new JSDOM('').window;
@@ -26,7 +27,9 @@ function render(content: Content, title?: string): Rendered {
     rendered.set(key, hit);
     return hit;
   }
-  const html = renderRichText(content, value => purifier.sanitize(value, RICH_TEXT_SANITIZER_OPTIONS));
+  const html = prepareBodyGifs(
+    renderRichText(content, value => purifier.sanitize(value, RICH_TEXT_SANITIZER_OPTIONS)), window.document
+  );
   const result: Rendered = { html: title === undefined ? html : withoutRepeatedTitle(html, title), items: [] };
   if (title !== undefined && result.html.length >= 1200 && /<h[23]\b/i.test(result.html)) {
     const body = window.document.implementation.createHTMLDocument().body;

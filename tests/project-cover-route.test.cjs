@@ -5,15 +5,16 @@ const { createHash } = require('node:crypto');
 const { brotliCompressSync, brotliDecompressSync } = require('node:zlib');
 const { loadWithMocks } = require('./helpers/react-harness.cjs');
 
-const source = 'https://github.com/user-attachments/assets/test';
-const slug = '공개-프로젝트';
 const gif = Buffer.from('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==', 'base64');
-const sha256 = createHash('sha256').update(gif).digest('hex');
+const packed = brotliCompressSync(gif);
+const digest = data => createHash('sha256').update(data).digest('hex');
+const sha256 = digest(gif);
 const filename = sha256 + '.gif';
-const item = { slug, featured_image: source, is_published: 1 };
+const video = Buffer.from('example-mp4-stream');
+const item = { video_sha256: digest(video), filename, size_bytes: gif.length, preview_sha256: digest(Buffer.from('preview')), br_sha256: digest(packed) };
 
-function site(t, stored = brotliCompressSync(gif)) {
-  const state = { reads: 0, lookups: 0, item };
+function site(t) {
+  const state = { change: 1n, reads: 0, lookups: 0, item, packed, gif };
   t.mock.method(global, 'fetch', async (url, options) => {
     state.lookups++;
     state.lookup = [url, options];
@@ -21,15 +22,20 @@ function site(t, stored = brotliCompressSync(gif)) {
     if (state.offline) throw new Error('offline');
     return Response.json({ success: true, data: state.item });
   });
-  const { default: serve } = loadWithMocks(path.resolve(__dirname, '../src/pages/api/project-covers/[file].ts'), {
-    '@/lib/project-previews.json': { [source]: { slug, sha256 } },
+  const { default: serve } = loadWithMocks(path.resolve(__dirname, '../src/pages/api/media/[file].ts'), {
     '@/lib/api-config': { getServerApiBaseUrl: () => 'https://api.noonday.test' },
     'node:fs/promises': {
+      async lstat(file) {
+        const value = file.endsWith('.mp4') ? state.mp4 ?? video : file.endsWith('.br') ? state.packed : state.gif;
+        return { isFile: () => true, dev: 1n, ino: 1n, size: BigInt(value.length), ctimeNs: state.change, mtimeNs: 1n };
+      },
       async readFile(file) {
         state.reads++;
         state.file = file;
-        if (!stored) throw new Error('unavailable');
-        return stored;
+        if (file.endsWith('.mp4')) return state.mp4 ?? video;
+        if (file.endsWith('.br')) return state.packed;
+        if (file.endsWith('.webp')) return Buffer.from('preview');
+        return state.gif;
       },
     },
   });
@@ -46,35 +52,6 @@ function site(t, stored = brotliCompressSync(gif)) {
     },
   });
 }
-
-test('배포용 사전 압축은 등록한 원본만 허용하고 압축 해제 후 모든 바이트를 유지한다', async () => {
-  const { compressCover } = require('../scripts/prepare-project-covers.js');
-  assert.deepEqual(brotliDecompressSync(await compressCover(gif, sha256)), gif);
-  await assert.rejects(compressCover(gif.subarray(0, -1), sha256));
-});
-
-test('빌드 중 일시적인 원본 전송 실패만 재시도하고 반복 실패나 다른 파일은 배포하지 않는다', async t => {
-  const { downloadCover } = require('../scripts/prepare-project-covers.js');
-  t.mock.method(require('node:timers/promises'), 'setTimeout', async () => {});
-  let count = 0;
-  const request = t.mock.method(global, 'fetch', async () => {
-    count++;
-    if (count === 1) return new Response(null, { status: 503 });
-    if (count === 2) throw new TypeError('connection reset');
-    return new Response(gif);
-  });
-  assert.deepEqual(brotliDecompressSync(await downloadCover(source, sha256)), gif);
-  assert.equal(request.mock.callCount(), 3);
-  request.mock.mockImplementation(async () => new Response(gif.subarray(0, -1)));
-  await assert.rejects(downloadCover(source, sha256), /일치하지 않습니다/);
-  assert.equal(request.mock.callCount(), 4);
-  request.mock.mockImplementation(async () => new Response(null, { status: 404 }));
-  await assert.rejects(downloadCover(source, sha256), /404/);
-  assert.equal(request.mock.callCount(), 5);
-  request.mock.mockImplementation(async () => { throw new TypeError('connection reset'); });
-  await assert.rejects(downloadCover(source, sha256), /connection reset/);
-  assert.equal(request.mock.callCount(), 8);
-});
 
 test('같은 GIF의 Brotli와 원본 응답, 우선순위, HEAD 및 ETag를 구분한다', async t => {
   const ctx = site(t);
@@ -93,9 +70,8 @@ test('같은 GIF의 Brotli와 원본 응답, 우선순위, HEAD 및 ETag를 구�
   assert.equal(Number(br.headers.get('content-length')), packed.length);
   assert.deepEqual(brotliDecompressSync(packed), gif);
   assert.deepEqual(Buffer.from(await raw.arrayBuffer()), gif);
-  assert.equal(ctx.reads, 1);
-  assert.equal(path.basename(ctx.file), filename + '.br');
-  assert.equal(ctx.lookup[0], 'https://api.noonday.test/public/projects/' + encodeURIComponent(slug) + '?projection=detail');
+  assert.equal(ctx.reads, 2);
+  assert.equal(ctx.lookup[0], 'https://api.noonday.test/public/media/' + filename);
   assert.equal(ctx.lookup[1].cache, 'no-store');
   const head = await ctx.get({}, filename, 'HEAD');
   assert.equal(head.headers.get('content-length'), String(gif.length));
@@ -114,15 +90,20 @@ test('같은 GIF의 Brotli와 원본 응답, 우선순위, HEAD 및 ETag를 구�
 test('캐시가 있어도 비공개 전환·교체·삭제·API 오류에는 원본과 재사용 허가를 주지 않는다', async t => {
   const ctx = site(t);
   const initial = await ctx.get();
-  for (const data of [null, { ...item, is_published: 0 }, { ...item, is_published: '0' }, { ...item, slug: '새-주소' }, { ...item, featured_image: source + '?v2' }]) {
+  for (const data of [null, { ...item, filename: 'wrong.jpg' }]) {
     ctx.item = data;
     const res = await ctx.get({ 'if-none-match': initial.headers.get('etag') });
-    assert.equal(res.status, 404);
+    assert.notEqual(res.status, 304);
     assert.equal(res.headers.get('cache-control'), 'no-store');
     assert.equal(res.headers.get('location'), null);
   }
+  ctx.item = item;
   ctx.notFound = true;
-  assert.equal((await ctx.get()).status, 404);
+  for (const name of [filename, filename + '.preview.webp', filename + '.motion.mp4']) {
+    for (const method of ['GET', 'HEAD']) {
+      assert.equal((await ctx.get({ 'if-none-match': '*' }, name, method)).status, 404);
+    }
+  }
   ctx.notFound = false;
   ctx.offline = true;
   const res = await ctx.get();
@@ -131,9 +112,9 @@ test('캐시가 있어도 비공개 전환·교체·삭제·API 오류에는 원
   assert.equal(res.headers.get('location'), null);
 });
 
-test('등록되지 않은 이름으로 파일이나 공개 API를 읽지 않는다', async t => {
+test('잘못된 경로로는 공개 API와 파일을 읽지 않는다', async t => {
   const ctx = site(t);
-  for (const file of ['missing.gif', 'other', filename + '.br', '0'.repeat(64) + '.gif']) {
+  for (const file of ['../missing.gif', 'other', filename + '.br', sha256 + '.svg']) {
     assert.equal((await ctx.get({}, file)).status, 404);
   }
   assert.equal((await ctx.get({}, filename, 'DELETE')).status, 405);
@@ -141,11 +122,90 @@ test('등록되지 않은 이름으로 파일이나 공개 API를 읽지 않는�
   assert.equal(ctx.lookups, 0);
 });
 
-test('배포 파일 누락, 손상, 다른 원본은 공개 상태를 확인한 외부 주소로만 복구한다', async t => {
-  for (const file of [null, Buffer.from('bad'), brotliCompressSync(gif.subarray(0, 10))]) {
-    const response = await site(t, file).get({ 'accept-encoding': 'br' });
-    assert.equal(response.status, 307);
-    assert.equal(response.headers.get('location'), source);
-    assert.equal(response.headers.get('cache-control'), 'no-store');
-  }
+test('전송용 압축본이 손상되면 검증된 자체 원본만 사용하고 복구 후 다시 읽는다', async t => {
+  const ctx = site(t);
+  const opts = { 'accept-encoding': 'br' };
+  ctx.packed = Buffer.from('bad');
+  const fallback = await ctx.get(opts);
+  assert.equal(fallback.headers.get('content-encoding'), null);
+  assert.deepEqual(Buffer.from(await fallback.arrayBuffer()), gif);
+  ctx.gif = Buffer.from('bad');
+  assert.equal((await ctx.get(opts)).status, 503);
+  ctx.packed = packed;
+  assert.equal((await ctx.get(opts)).headers.get('content-encoding'), 'br');
+  assert.equal((await ctx.get(opts, filename + '.preview.webp')).headers.get('content-type'), 'image/webp');
+});
+
+test('겹친 같은 파일 읽기만 합치고 요청이 끝나면 대용량 버퍼를 보관하지 않는다', async t => {
+  const ctx = site(t);
+  await Promise.all(Array.from({ length: 6 }, () => ctx.get()));
+  assert.equal(ctx.reads, 1);
+  await ctx.get();
+  assert.equal(ctx.reads, 2);
+  assert.equal(ctx.lookups, 7);
+});
+
+test('이미 검사한 파일의 HEAD와 304는 상태만 비교하고 파일이 바뀌면 다시 검증한다', async t => {
+  const ctx = site(t);
+  const res = await ctx.get();
+  const validator = { 'if-none-match': res.headers.get('etag') };
+  assert.equal((await ctx.get(validator)).status, 304);
+  const head = await ctx.get({}, filename, 'HEAD');
+  assert.equal(head.headers.get('content-length'), String(gif.length));
+  assert.equal(ctx.lookups, 3);
+  assert.equal(ctx.reads, 1);
+  ctx.gif = Buffer.alloc(gif.length);
+  ctx.change++;
+  assert.equal((await ctx.get(validator)).status, 503);
+  assert.equal((await ctx.get({}, filename, 'HEAD')).status, 503);
+  ctx.gif = gif;
+  assert.equal((await ctx.get(validator)).status, 304);
+  assert.equal(ctx.reads, 4);
+});
+
+test('동영상은 전체 무결성과 공개 여부 확인 후에만 단일 바이트 범위를 제공한다', async t => {
+  const ctx = site(t);
+  const src = filename + '.motion.mp4';
+  const result = await ctx.get({ range: 'bytes=0-3', 'accept-encoding': 'br' }, src);
+  assert.equal(result.status, 206);
+  assert.equal(result.headers.get('content-type'), 'video/mp4');
+  assert.equal(result.headers.get('content-range'), 'bytes 0-3/' + video.length);
+  assert.equal(result.headers.get('content-encoding'), null);
+  assert.equal(result.headers.get('accept-ranges'), 'bytes');
+  assert.equal(await result.text(), 'exam');
+  assert.equal(await (await ctx.get({ range: 'bytes=-6' }, src)).text(), 'stream');
+  assert.equal(await (await ctx.get({ range: 'bytes=8-' }, src)).text(), 'mp4-stream');
+  assert.equal((await ctx.get({ range: 'bytes=33-35' }, src)).status, 416);
+  assert.equal((await ctx.get({ range: 'bytes=0-0', 'if-range': '"wrong"' }, src)).status, 200);
+  assert.equal((await ctx.get({ 'if-none-match': result.headers.get('etag') }, src)).status, 304);
+  ctx.mp4 = Buffer.from('broken');
+  assert.equal((await ctx.get({ range: 'bytes=0-3' }, src)).status, 503);
+  ctx.item = { ...item, video_sha256: null };
+  assert.equal((await ctx.get({}, src)).status, 404);
+  assert.equal((await ctx.get({}, sha256 + '.png.motion.mp4')).status, 404);
+});
+
+test('기존 공유 주소도 공개 상태와 현재 대표 이미지가 일치할 때만 연결한다', async () => {
+  const file = '6ca43dc84521a7caf137270e5fc049af5b46c4394d5a87ce9deb1bf2b3c884bf.gif';
+  let current = true;
+  const { default: share } = loadWithMocks(path.resolve(__dirname, '../src/pages/api/project-covers/[file].ts'), {
+    '@/lib/api-config': { getServerApiBaseUrl: () => 'https://api.noonday.test' },
+    '@/lib/project-preview': { isCurrentProjectCover: async (_api, slug, url) => {
+      assert.equal(slug, '데이터-거래-플랫폼');
+      assert.equal(url, 'https://noonday.io/api/media/' + file);
+      return current;
+    } },
+  });
+  const res = {
+    setHeader(name, value) { this[name] = value; },
+    status(code) { this.code = code; return this; }, end() {},
+    redirect(code, target) { this.code = code; this.target = target; },
+  };
+  await share({ method: 'GET', query: { file } }, res);
+  assert.equal(res.code, 307);
+  assert.equal(res.target, '/api/media/' + file);
+  current = false;
+  await share({ method: 'HEAD', query: { file } }, res);
+  assert.equal(res.code, 404);
+  assert.equal(res['Cache-Control'], 'no-store');
 });

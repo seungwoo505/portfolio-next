@@ -104,7 +104,7 @@ export default function NewBlogPost() {
       content_text: blockValue?.text ?? prev.content_text,
       meta_description:
         prev.meta_description ||
-        generateMetaDescription(prev.excerpt, blockValue?.text || content),
+        generateMetaDescription(prev.excerpt, blockValue?.text ?? content),
     }));
   };
 

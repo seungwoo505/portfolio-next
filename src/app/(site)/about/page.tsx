@@ -1,5 +1,5 @@
 import Link from "next/link";
-import Image from 'next/image';
+import Image from '@/components/SiteImage';
 import { shouldBypassImageOptimization } from '@/lib/image-policy';
 import { isProficiency } from '@/lib/content-summary';
 import { publicAsset, publicLink, publicText } from '@/lib/public-settings';

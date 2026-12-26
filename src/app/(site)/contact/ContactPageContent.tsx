@@ -1,4 +1,5 @@
 "use client";
+import AppToaster from '@/components/AppToaster';
 import { useState, useEffect, useRef } from "react";
 import Link from 'next/link';
 import { contactDescription, contactNoticeText, publicText, settingEnabled } from '@/lib/public-settings';
@@ -315,6 +316,7 @@ export default function ContactPageContent({ initialSettings, initialStatus }: {
   return (
     <>
       <ScrollProgress />
+      <AppToaster />
       <div className="site-container site-section">
         <header className="max-w-2xl">
           <p className="section-label">연락처</p>

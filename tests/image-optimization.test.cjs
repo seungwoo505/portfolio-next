@@ -18,6 +18,12 @@ function imageProps(input, config = require('../next.config.ts').default.images)
   }).props;
 }
 
+const SiteImage = require('@/components/SiteImage').default;
+function renderedImages(tree) {
+  return nodes(tree, node => node.type === Image || node.type === SiteImage)
+    .map(node => node.type === SiteImage ? SiteImage(node.props) : node);
+}
+
 async function projectImage(t, src) {
   const harness = createHarness();
   t.after(() => harness.cleanup());
@@ -26,8 +32,26 @@ async function projectImage(t, src) {
   }).default;
   harness.mount(component, { src, alt: '대표 이미지', sizes: '(min-width: 768px) 536px, 100vw', transitionKey: 'fixture' });
   await harness.flush();
-  return { element: nodes(harness.tree(), node => node.type === Image)[0], tree: harness.tree(), harness };
+  return { element: renderedImages(harness.tree())[0], tree: harness.tree(), harness };
 }
+
+test('기본 프로젝트 표지의 절대 주소는 홈과 같은 로컬 캐시를 쓰고 다른 주소는 그대로 둔다', async t => {
+  const path = '/images/noonday-glass.webp';
+  const site = 'https://noonday.io';
+  for (const [src, expected] of [[site + path, path], [site + path + '?v=2', site + path + '?v=2'], [site + '/other.webp', site + '/other.webp']]) {
+    const { element } = await projectImage(t, src);
+    assert.equal(element.props.src, expected);
+    assert.equal(element.props.unoptimized, false);
+  }
+});
+
+test('기본 아이콘과 재생 스크립트만 짧게 재사용하고 API와 동적 이미지에는 캐시 규칙을 추가하지 않는다', async () => {
+  const headers = await require('../next.config.ts').default.headers();
+  assert.deepEqual(headers.map(entry => entry.source).sort(), ['/favicon.svg', '/gif-player.js', '/images/logo.svg']);
+  for (const entry of headers) {
+    assert.equal(entry.headers.find(h => h.key === 'Cache-Control')?.value, 'public, max-age=3600');
+  }
+});
 
 test('신뢰 원격 프로젝트 커버는 기존 크롭과 전환 마커를 유지하며 반응형 이미지 후보를 제공한다', async t => {
   const src = 'https://raw.githubusercontent.com/owner/repo/main/cover.jpg';
@@ -54,7 +78,7 @@ test('등록되지 않은 원격 프로젝트 이미지는 Next host 오류 없�
   image.dispatchEvent(new Event('error'));
   cleanup();
   await harness.flush();
-  assert.equal(nodes(harness.tree(), node => node.type === Image).length, 0);
+  assert.equal(renderedImages(harness.tree()).length, 0);
 });
 
 test('로컬 프로젝트 JPEG도 반응형 최적화 API를 사용한다', async t => {
@@ -192,7 +216,7 @@ for (const [name, file, input] of [
   const component = loadWithMocks(path.resolve(__dirname, '../src/components', file), { react: harness.react }).default;
   harness.mount(component, { ...input, src: 'https://unknown.example/cover.jpg', alt: '이미지' });
   await harness.flush();
-  const element = nodes(harness.tree(), node => node.type === Image)[0];
+  const element = renderedImages(harness.tree())[0];
   const props = imageProps(element.props);
   assert.equal(props.src, 'https://unknown.example/cover.jpg');
   assert.equal(props.srcSet, undefined);
@@ -241,7 +265,7 @@ for (const section of ['about', 'blog-detail', 'admin-blog']) {
       harness.mount(inner.type, inner.props);
     } else harness.mount(component);
     await harness.flush();
-    const images = nodes(harness.tree(), node => node.type === Image);
+    const images = renderedImages(harness.tree());
     assert.equal(images.length, section === 'admin-blog' ? 2 : 1);
     for (const image of images) {
       const props = imageProps(image.props);

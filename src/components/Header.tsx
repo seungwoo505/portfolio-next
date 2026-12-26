@@ -1,5 +1,5 @@
 "use client";
-import Image from "next/image";
+import Image from "@/components/SiteImage";
 import { publicAsset, publicText } from "@/lib/public-settings";
 import Link from "next/link";
 import { useLayoutEffect, useEffect, useRef, useState } from "react";
@@ -115,6 +115,18 @@ export default function Header({ settings = {} }: { settings?: SiteSettings } = 
     return () => { document.removeEventListener('keydown', onKeyDown); desktop.removeEventListener('change', onDesktop); };
   }, []);
 
+  const pending = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const cancel = () => clearTimeout(pending.current);
+  const prepare = (href: string) => {
+    cancel();
+    const network = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    if (href === pathname || network?.saveData || ['2g', 'slow-2g', '3g'].includes(network?.effectiveType ?? '')) return;
+    pending.current = setTimeout(() => {
+      if (href === '/projects') void import('@/app/(site)/projects/ProjectsListClient').catch(() => {});
+      if (href === '/blog') void import('@/app/(site)/blog/BlogListClient').catch(() => {});
+    }, 120);
+  };
+  useEffect(() => cancel, [pathname]);
   const currentLocation = (href: string) => pathname === href ? 'page' : href !== '/' && pathname.startsWith(`${href}/`) ? 'location' : undefined;
 
   return (
@@ -130,7 +142,8 @@ export default function Header({ settings = {} }: { settings?: SiteSettings } = 
           <nav ref={desktopNavigation} aria-label="주요 메뉴" className="brand-navigation hidden shrink-0 items-center md:flex">
             <span ref={activeIndicator} data-nav-indicator aria-hidden="true" className="brand-navigation-indicator" />
             {items.filter(item => item.href !== '/').map(item => (
-              <Link key={item.href} href={item.href} prefetch={false} aria-current={currentLocation(item.href)}>
+              <Link key={item.href} href={item.href} prefetch={false} aria-current={currentLocation(item.href)}
+                onMouseEnter={() => prepare(item.href)} onMouseLeave={cancel} onFocus={() => prepare(item.href)} onBlur={cancel} onClick={cancel}>
                 {item.label}{item.href === '/contact' && <ArrowUpRight size={16} aria-hidden="true" />}
               </Link>
             ))}

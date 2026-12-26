@@ -1,3 +1,4 @@
+import AppToaster from '@/components/AppToaster';
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { adminRoutes } from './admin-routes';
@@ -16,5 +17,10 @@ export const metadata: Metadata = {
 };
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
-  return <AdminShell>{children}</AdminShell>;
+  return (
+    <>
+      <AdminShell>{children}</AdminShell>
+      <AppToaster />
+    </>
+  );
 }

@@ -1,4 +1,6 @@
 "use client";
+import { AdminThumbnail } from "../components/ImageField";
+import { managedImage } from "@/lib/media";
 import { adminTime } from '@/lib/admin-time';
 import Link from "next/link";
 import Image from "next/image";
@@ -314,7 +316,9 @@ export default function BlogManagement() {
                 {filteredPosts.map((post) => (
                   <div key={post.id} className="bg-white dark:bg-slate-800 rounded-lg shadow-sm border border-slate-200 dark:border-slate-700 p-4">
                     <div className="flex items-start space-x-3">
-                      {post.featured_image && (
+                      {post.featured_image && (managedImage(post.featured_image) ? (
+                        <AdminThumbnail src={post.featured_image} alt={post.title} className="w-15 h-15 rounded-lg object-cover flex-shrink-0" />
+                      ) : (
                         <Image
                           src={post.featured_image}
                           unoptimized={shouldBypassImageOptimization(post.featured_image)}
@@ -323,7 +327,7 @@ export default function BlogManagement() {
                           height={60}
                           className="w-15 h-15 rounded-lg object-cover flex-shrink-0"
                         />
-                      )}
+                      ))}
                       <div className="flex-1 min-w-0">
                         <h2 className="text-sm font-medium text-slate-900 dark:text-white line-clamp-2">
                           {post.title}
@@ -426,7 +430,9 @@ export default function BlogManagement() {
                     <tr key={post.id} className="hover:bg-slate-50 dark:hover:bg-slate-700">
                       <td className="px-6 py-4">
                         <div className="flex items-center">
-                          {post.featured_image && (
+                          {post.featured_image && (managedImage(post.featured_image) ? (
+                            <AdminThumbnail src={post.featured_image} alt={post.title} className="w-12 h-12 rounded-lg object-cover mr-4" />
+                          ) : (
                             <Image
                               src={post.featured_image}
                               unoptimized={shouldBypassImageOptimization(post.featured_image)}
@@ -435,7 +441,7 @@ export default function BlogManagement() {
                               height={48}
                               className="w-12 h-12 rounded-lg object-cover mr-4"
                             />
-                          )}
+                          ))}
                           <div>
                             <div className="text-sm font-medium text-slate-900 dark:text-white">
                               {post.title}

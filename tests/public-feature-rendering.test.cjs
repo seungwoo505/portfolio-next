@@ -7,10 +7,50 @@ const { loadWithMocks } = require('./helpers/react-harness.cjs');
 const source = name => path.resolve(__dirname, '../src', name);
 
 for (const route of ['blog', 'projects']) {
+  test(route + ' 점검 여부를 확정한 뒤 프로필과 본문을 함께 시작하고 메타데이터와 공유한다', async () => {
+    const settings = Promise.withResolvers();
+    const profile = Promise.withResolvers();
+    const paths = [];
+    const detail = '/public/' + (route === 'blog' ? 'posts' : 'projects') + '/sample';
+    const serverFetch = async path => {
+      paths.push(path);
+      if (path === '/public/settings') return settings.promise;
+      if (path === '/public/profile') return profile.promise;
+      return { success: true, data: { id: 1, slug: 'sample', title: '제목', content: '본문' } };
+    };
+    // 테스트 한 건을 서버 렌더링 한 요청으로 취급한다.
+    const cache = load => {
+      const calls = new Map();
+      return key => {
+        if (!calls.has(key)) calls.set(key, load(key));
+        return calls.get(key);
+      };
+    };
+    const mocks = { react: { ...require('react'), cache }, '@/lib/server-fetch': { serverFetch } };
+    const page = loadWithMocks(source(`app/(site)/${route}/[slug]/page.tsx`), {
+      ...mocks,
+      '@/lib/public-site-data': loadWithMocks(source('lib/public-site-data.ts'), mocks),
+      [route === 'blog' ? './BlogPostClient' : './ProjectDetailClient']: () => null,
+    });
+    const input = { params: Promise.resolve({ slug: 'sample' }) };
+    const result = Promise.all([page.default(input), page.generateMetadata(input)]);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(paths, ['/public/settings']);
+    settings.resolve({ success: true, data: { maintenance_mode: false } });
+    await new Promise(resolve => setImmediate(resolve));
+    const started = paths.slice().sort();
+    profile.reject(new Error('프로필만 일시 장애'));
+    const [body, metadata] = await result;
+    assert.deepEqual(started, ['/public/settings', '/public/profile', detail].sort());
+    assert.equal(paths.length, 3);
+    assert.ok(body);
+    assert.match(metadata.title, /제목/);
+  });
+
   test('점검 중에는 ' + route + ' 상세와 메타데이터용 본문을 조회하지 않는다', async () => {
     let requests = 0;
     const page = loadWithMocks(source(`app/(site)/${route}/[slug]/page.tsx`), {
-      '@/lib/public-site-data': { getPublicSite: async () => ({ profile: {}, settings: { maintenance_mode: true } }) },
+      '@/lib/public-site-data': require('./helpers/public-site.cjs')({ maintenance_mode: true }),
       '@/lib/server-fetch': { serverFetch: async () => { requests++; throw new Error('본문 조회'); } },
       [route === 'blog' ? './BlogPostClient' : './ProjectDetailClient']: () => null,
     });

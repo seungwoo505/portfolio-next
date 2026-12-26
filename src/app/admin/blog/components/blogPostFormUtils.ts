@@ -71,35 +71,7 @@ export async function fetchBlogTagOptions(): Promise<AdminTagOption[]> {
   }
 }
 
-export async function uploadBlogImage(file: File): Promise<string> {
-  try {
-    if (file.size > 5 * 1024 * 1024) {
-      throw new Error("파일 크기는 5MB 이하여야 합니다.");
-    }
-
-    const allowedTypes = [
-      "image/jpeg",
-      "image/jpg",
-      "image/png",
-      "image/gif",
-      "image/webp",
-    ];
-
-    if (!allowedTypes.includes(file.type)) {
-      throw new Error("지원되지 않는 이미지 형식입니다.");
-    }
-
-    const response = await authApi.uploadImage(file);
-    const successResponse = ensureApiSuccess(response, "이미지 업로드에 실패했습니다.");
-    if (successResponse.data?.url) {
-      return successResponse.data.url;
-    }
-
-    throw new Error("서버에서 올바른 응답을 받지 못했습니다.");
-  } catch (error) {
-    throw new Error(getErrorMessage(error, "이미지 업로드에 실패했습니다."));
-  }
-}
+export { uploadAdminImage as uploadBlogImage } from '../../components/media-upload';
 
 export async function generateBlogAISummary(content: string): Promise<string> {
   if (!content.trim()) {

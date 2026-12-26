@@ -97,6 +97,11 @@ function EditProjectContent() {
         meta_description: project.meta_description || "",
         featured_image: project.featured_image || project.image_url || "",
         thumbnail_image: project.thumbnail_image || "",
+        gallery: project.images?.map((photo, index) => ({
+          key: "saved-" + index,
+          image_url: typeof photo === "string" ? photo : photo.image_url,
+          alt_text: typeof photo === "string" ? "" : photo.alt_text || "",
+        })),
         project_url: project.project_url || project.demo_url || "",
         github_url: project.github_url || "",
         tags: [],
@@ -187,7 +192,7 @@ function EditProjectContent() {
     const projectDescription =
       formData.description.trim() ||
       formData.excerpt.trim() ||
-      (formData.content_text || formData.content).trim().slice(0, 220);
+      (formData.content_text || (formData.content_json && formData.content ? formData.title : formData.content)).trim().slice(0, 220);
 
     if (!projectDescription) {
       toast.error("한 줄 소개를 입력해주세요.");
@@ -224,6 +229,7 @@ function EditProjectContent() {
           formData.meta_description || formData.excerpt || projectDescription,
         featured_image: formData.featured_image || null,
         thumbnail_image: formData.thumbnail_image.trim() || null,
+        images: formData.gallery?.filter(item => item.image_url.trim()).map(({ image_url, alt_text }) => ({ image_url, alt_text })),
         project_url: formData.project_url || null,
         github_url: formData.github_url || null,
         tags: selectedTags.map((tag) => tag.name),

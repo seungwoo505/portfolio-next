@@ -3,11 +3,11 @@
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import toast from "react-hot-toast";
-import { ImagePlus, Plus, Search, Sparkles, Tag, X } from "lucide-react";
-import ProjectCoverImage from "@/components/ProjectCoverImage";
+import { Plus, Search, Sparkles, Tag, X } from "lucide-react";
+import ImageField from "../../components/ImageField";
+import { guardUploads } from "../../components/media-upload";
 import { authApi } from "@/lib/api";
 import type {
-  ChangeEvent,
   Dispatch,
   FormEvent,
   SetStateAction,
@@ -91,25 +91,11 @@ export default function ProjectAdminForm({
     }
   };
 
-  const handleFeaturedImageUpload = async (
-    event: ChangeEvent<HTMLInputElement>
-  ) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) {
-      return;
-    }
-
-    try {
-      const url = await onImageUpload(file);
-      setFormData((prev) => ({
-        ...prev,
-        featured_image: url,
-      }));
-      toast.success("대표 이미지가 업로드되었습니다.");
-    } catch (error) {
-      toast.error(getErrorMessage(error, "대표 이미지 업로드에 실패했습니다."));
-    }
+  const updateGallery = (id: string, field: 'image_url' | 'alt_text', value: string) => {
+    setFormData(prev => ({
+      ...prev,
+      gallery: prev.gallery?.map(item => item.key === id ? { ...item, [field]: value } : item),
+    }));
   };
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -119,6 +105,7 @@ export default function ProjectAdminForm({
 
   return (
     <form
+      onSubmitCapture={guardUploads}
       onSubmit={handleSubmit}
       onKeyDownCapture={handleEditorFormKeyDown}
       className="min-h-screen bg-slate-50 dark:bg-slate-900"
@@ -253,61 +240,37 @@ export default function ProjectAdminForm({
                   />
                 </div>
                 <div className="md:col-span-2">
-                  <label htmlFor="project-thumbnail-url" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                    목록 미리보기 URL (선택)
-                  </label>
-                  <input
-                    id="project-thumbnail-url"
-                    type="url"
-                    maxLength={255}
-                    value={formData.thumbnail_image}
-                    onChange={(event) => setFormData((prev) => ({ ...prev, thumbnail_image: event.target.value }))}
-                    className="w-full px-4 py-3 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 placeholder-slate-500 dark:placeholder-slate-400"
-                    placeholder="비워 두면 대표 이미지에서 선택합니다"
-                  />
+                  <ImageField id="project-image-url" label="대표 이미지" value={formData.featured_image}
+                    disabled={isSubmitting} maxLength={4096} onChange={value => setFormData(prev => ({ ...prev, featured_image: value }))} />
                 </div>
                 <div className="md:col-span-2">
-                  <label htmlFor="project-image-url" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                    대표 이미지 URL
-                  </label>
-                  <input
-                    id="project-image-url"
-                    type="url"
-                    value={formData.featured_image}
-                    onChange={(event) =>
-                      setFormData((prev) => ({
-                        ...prev,
-                        featured_image: event.target.value,
-                      }))
-                    }
-                    className="w-full px-4 py-3 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 placeholder-slate-500 dark:placeholder-slate-400"
-                    placeholder="https://example.com/image.jpg"
-                  />
-                  <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center">
-                    <label htmlFor="project-image-upload" className="inline-flex w-fit cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-blue-600 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700 dark:has-[:focus-visible]:outline-blue-400">
-                      <ImagePlus className="h-4 w-4" />
-                      이미지 업로드
-                      <input
-                        id="project-image-upload"
-                        type="file"
-                        accept="image/jpeg,image/jpg,image/png,image/gif,image/webp"
-                        onChange={handleFeaturedImageUpload}
-                        className="sr-only"
-                      />
-                    </label>
-                  </div>
-                  {formData.featured_image ? (
-                    <div className="mt-4 overflow-hidden rounded-lg border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-900">
-                      <ProjectCoverImage
-                        src={formData.featured_image}
-                        alt="대표 이미지 미리보기"
-                        sizes="(min-width: 1024px) 640px, 100vw"
-                        fallbackLabel="대표 이미지를 불러올 수 없습니다."
-                        className="h-40 w-full"
-                      />
-                    </div>
-                  ) : null}
+                  <ImageField id="project-thumbnail-url" label="목록 미리보기 (선택)" value={formData.thumbnail_image}
+                    disabled={isSubmitting} maxLength={4096} onChange={value => setFormData(prev => ({ ...prev, thumbnail_image: value }))} />
                 </div>
+                <section aria-label="프로젝트 갤러리" className="space-y-4 md:col-span-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="font-semibold">프로젝트 갤러리</h3>
+                    <button type="button" className="action-secondary" disabled={isSubmitting || (formData.gallery?.length ?? 0) >= 30}
+                      onClick={() => {
+                        const item = { key: crypto.randomUUID(), image_url: "", alt_text: "" };
+                        setFormData(prev => ({ ...prev, gallery: [...prev.gallery ?? [], item] }));
+                      }}>갤러리 이미지 추가</button>
+                  </div>
+                  {formData.gallery?.map((photo, index) => (
+                    <div key={photo.key} className="space-y-2 rounded-lg border border-slate-200 p-3 dark:border-slate-600">
+                      <ImageField id={"gallery-" + index + "-url"} label={"갤러리 이미지 " + (index + 1)}
+                        value={photo.image_url} disabled={isSubmitting} maxLength={4096}
+                        onChange={value => updateGallery(photo.key, "image_url", value)} />
+                      <div className="flex gap-2">
+                        <input type="text" aria-label={"갤러리 설명 " + (index + 1)} placeholder="이미지 설명 (선택)"
+                          className="field-input min-w-0 flex-1" maxLength={255} value={photo.alt_text}
+                          onChange={event => updateGallery(photo.key, "alt_text", event.target.value)} />
+                        <button className="action-secondary" type="button" disabled={isSubmitting}
+                          onClick={() => setFormData(prev => ({ ...prev, gallery: prev.gallery?.filter(item => item.key !== photo.key) }))}>제거</button>
+                      </div>
+                    </div>
+                  ))}
+                </section>
               </div>
             </div>
           </div>

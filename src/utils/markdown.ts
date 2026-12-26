@@ -1,5 +1,6 @@
 import { marked } from 'marked';
 import DOMPurify, { type Config } from 'dompurify';
+import { prepareBodyGifs } from '@/lib/media';
 import { SITE_URL } from '@/lib/site-config';
 import { normalizeImageUrl } from './image-url';
 
@@ -76,5 +77,6 @@ export function markdownToHtmlInline(text: string): string {
 
 export function renderRichText(content: { content_html?: string | null; content?: string | null }, sanitize = sanitizeHtml): string {
   const html = content.content_html?.trim() ? sanitize(content.content_html) : '';
-  return html.trim() ? html : markdownToHtml(content.content || '', sanitize);
+  const rendered = html.trim() ? html : markdownToHtml(content.content || '', sanitize);
+  return sanitize === sanitizeHtml && typeof document !== 'undefined' ? prepareBodyGifs(rendered, document) : rendered;
 }

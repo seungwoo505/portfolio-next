@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import Image from "next/image";
+import Image, { GifPlayer } from "@/components/SiteImage";
 import { shouldBypassImageOptimization } from "@/lib/image-policy";
 import { useState, useEffect, useRef } from "react";
 import BlogComments from './BlogComments';
@@ -12,7 +12,6 @@ import { isViewCount, postDate } from "@/lib/content-summary";
 import { blogApi } from "@/lib/api";
 import { getReadingTimeMinutes } from "@/lib/blog-reading-time";
 import { BlogPost as BlogPostType } from "@/types";
-import toast from 'react-hot-toast';
 
 interface BlogPostClientProps {
   slug: string;
@@ -30,6 +29,7 @@ interface BlogPostClientProps {
 function BlogPostContent({ slug, showRelated = true, showComments, initialPost, initialContentHtml, initialContents }: BlogPostClientProps) {
   const [post, setPost] = useState<BlogPostType | null>(initialPost ?? null);
   const [loading, setLoading] = useState(!initialPost);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [clientContentHtml, setPostContentHtml] = useState<string | null>(null);
   const postContentHtml = initialContentHtml ?? (
     post && clientContentHtml ? withoutRepeatedTitle(clientContentHtml, post.title) : clientContentHtml
@@ -40,7 +40,7 @@ function BlogPostContent({ slug, showRelated = true, showComments, initialPost, 
 
   useEffect(() => {
     if (!slug) {
-      toast.error('포스트를 찾을 수 없습니다.');
+      setPost(null);
       setLoading(false);
       return;
     }
@@ -74,17 +74,15 @@ function BlogPostContent({ slug, showRelated = true, showComments, initialPost, 
     const fetchPost = async () => {
       try {
         setLoading(true);
+        setLoadFailed(false);
+        setPost(null);
         const response = await blogApi.getPostBySlug(slug);
-        if (response.success && response.data) {
-          if (!cancelled) {
-            setPost(response.data);
-          }
-          await incrementViewCount();
-        } else {
-          toast.error('포스트를 찾을 수 없습니다.');
+        if (!cancelled && response.success && response.data) {
+          setPost(response.data);
+          void incrementViewCount();
         }
       } catch {
-        toast.error('포스트를 불러오는 중 오류가 발생했습니다.');
+        if (!cancelled) setLoadFailed(true);
       } finally {
         if (!cancelled) {
           setLoading(false);
@@ -117,7 +115,7 @@ function BlogPostContent({ slug, showRelated = true, showComments, initialPost, 
     return <div className="site-container site-section" role="status"><div className="mx-auto max-w-[720px] space-y-5 motion-safe:animate-pulse"><div className="h-4 w-28 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-12 w-3/4 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-5 w-full rounded bg-zinc-100 dark:bg-zinc-800" /><p className="muted-text">포스트를 불러오는 중...</p></div></div>;
   }
   if (!post) {
-    return <div className="site-container site-section"><div className="surface-card mx-auto max-w-[720px] p-8 sm:p-12"><p className="section-label">개발 기록</p><h1 className="mt-4 text-3xl font-semibold tracking-tight">포스트를 찾을 수 없습니다.</h1><p className="muted-text mt-4">주소를 확인하거나 블로그 목록에서 다시 찾아보세요.</p><Link href="/blog" prefetch={false} className="action-secondary mt-8">모든 포스트 보기</Link></div></div>;
+    return <div className="site-container site-section"><div className="surface-card mx-auto max-w-[720px] p-8 sm:p-12"><p className="section-label">개발 기록</p><h1 role="alert" className="mt-4 text-3xl font-semibold tracking-tight">{loadFailed ? '포스트를 불러오는 중 오류가 발생했습니다.' : '포스트를 찾을 수 없습니다.'}</h1><p className="muted-text mt-4">주소를 확인하거나 블로그 목록에서 다시 찾아보세요.</p><Link href="/blog" prefetch={false} className="action-secondary mt-8">모든 포스트 보기</Link></div></div>;
   }
 
   const publishedAt = postDate(post);
@@ -155,6 +153,7 @@ function BlogPostContent({ slug, showRelated = true, showComments, initialPost, 
           {post.featured_image && <div className="relative mt-7 aspect-[16/9] overflow-hidden rounded-[20px] border border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900"><Image src={post.featured_image} unoptimized={shouldBypassImageOptimization(post.featured_image)} alt={post.title} fill loading="eager" fetchPriority="high" sizes="(min-width: 800px) 720px, (min-width: 480px) 90vw, calc(100vw - 3rem)" className="object-cover" /></div>}
         <article className="py-7 sm:py-10" aria-label="포스트 본문">
           <ArticleContents initialItems={initialContents} contentRef={contentRef} contentKey={`${slug}:${postContentHtml}`} />
+          {postContentHtml?.includes('<noonday-gif') && <GifPlayer />}
           {postContentHtml === null ? (
             <p className="muted-text" role="status">포스트 내용을 렌더링하는 중입니다.</p>
           ) : postContentHtml.trim() ? (

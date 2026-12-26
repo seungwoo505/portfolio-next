@@ -8,6 +8,8 @@ import { contactNoticeKeys, contactNoticeText, fontLabels, publicAsset, themeLab
 import TwoFactorPanel from './TwoFactorPanel';
 import type { AdminSettingEntry, AdminSettingsMap } from '@/types';
 import { ensureApiSuccess, getErrorMessage } from '@/utils/api-response';
+import ImageField from '../components/ImageField';
+import { guardUploads, uploadsReady } from '../components/media-upload';
 import { AdminErrorState } from '../components/AdminState';
 
 const settingsTabs = [
@@ -182,6 +184,7 @@ export default function SettingsPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
   const [activeTab, setActiveTab] = useState<SettingsTab>('general');
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [tabDirection, setTabDirection] = useState('');
@@ -269,9 +272,19 @@ export default function SettingsPage() {
         const { value, type, is_public, description } = settings[key];
         return [key, { value, type, is_public: privateOnly.has(key) ? false : is_public ?? undefined, description }];
       }));
-      const response = await authApi.put('/admin/settings', { settings: changes });
+      const response = await authApi.put<{ images?: Record<string, string> }>('/admin/settings', { settings: changes });
       ensureApiSuccess(response, '설정 저장에 실패했습니다.');
-      setSavedSettings(settings);
+      const images = Object.entries(response.data?.images ?? {});
+      const stored = { ...settings };
+      for (const [key, url] of images) stored[key] = { ...settings[key], value: url };
+      setSavedSettings(stored);
+      if (images.length) setSettings(previous => {
+        const next = { ...previous };
+        for (const [key, url] of images) {
+          if (previous[key]?.value === settings[key]?.value) next[key] = { ...previous[key], value: url };
+        }
+        return next;
+      });
       setInactiveSettings(previous => Object.fromEntries(
         Object.entries(previous).filter(([key]) => !changedKeys.includes(key))
       ));
@@ -289,6 +302,10 @@ export default function SettingsPage() {
     const invalid = changedKeys.includes(key) && settingError(key, setting.value);
     const description = [help[key] && id + '-help', invalid && id + '-error'].filter(Boolean).join(' ') || undefined;
     const props = { id, 'aria-describedby': description, 'aria-invalid': Boolean(invalid) };
+    if (['site_logo', 'favicon', 'og_image'].includes(key)) {
+      return <ImageField {...props} placeholder={placeholders[key]} hideLabel label={defaults[key].description || key} disabled={saving}
+        value={String(setting.value || '')} onChange={url => handleSettingChange(key, url)} />;
+    }
     if (contactNoticeKeys.has(key)) {
       return <textarea {...props} rows={3} className="field-input resize-y"
         value={contactNoticeText(setting.value)}
@@ -385,6 +402,7 @@ export default function SettingsPage() {
       default: return;
     }
     event.preventDefault();
+    if (!uploadsReady(form.current)) return;
     setActiveTab(settingsTabs[nextIndex].id);
     tabRefs.current[nextIndex]?.focus();
   };
@@ -424,6 +442,7 @@ export default function SettingsPage() {
               aria-selected={activeTab === id}
               tabIndex={activeTab === id ? 0 : -1}
               onClick={event => {
+                if (!uploadsReady(form.current)) return;
                 setActiveTab(id);
                 event?.currentTarget.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
               }}
@@ -437,7 +456,7 @@ export default function SettingsPage() {
           ))}
         </div>
       </div>
-      <form noValidate onSubmit={event => { event.preventDefault(); void handleSave(); }}>
+      <form ref={form} noValidate onSubmitCapture={guardUploads} onSubmit={event => { event.preventDefault(); void handleSave(); }}>
         {settingsTabs.map(({ id }) => (
           <div key={id} role="tabpanel" id={`settings-panel-${id}`} aria-labelledby={`settings-tab-${id}`}
             hidden={activeTab !== id}>

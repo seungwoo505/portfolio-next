@@ -1,4 +1,5 @@
 "use client";
+import AppToaster from '@/components/AppToaster';
 import Link from "next/link";
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -133,6 +134,7 @@ function AdminLoginContent() {
         </section>
         <div className="mt-6 flex flex-wrap items-center justify-between gap-4"><Link href="/" className="text-sm text-zinc-600 transition-colors hover:text-teal-700 dark:text-zinc-400 dark:hover:text-teal-400">← 메인 사이트로 돌아가기</Link><span className="text-xs muted-text">승인된 관리자 전용</span></div>
       </div>
+      <AppToaster />
     </main>
   );
 }

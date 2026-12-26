@@ -114,7 +114,7 @@ for (const succeeds of [true, false]) {
     await harness.flush();
     const input = index => nodes(harness.tree(), node => node.type === 'input' && node.props.type === 'text')[index];
     input(0).props.onChange({ target: { value: '저장할 제목' } });
-    input(2).props.onChange({ target: { value: '/images/logo.png' } });
+    nodes(harness.tree(), node => node.props.id === 'setting-site_logo')[0].props.onChange('/images/logo.png');
     await harness.flush();
     nodes(harness.tree(), node => node.type === 'form')[0].props.onSubmit({ preventDefault() {} });
     await harness.flush();
@@ -213,7 +213,11 @@ async function settingsEditor(t, initial = {}) {
     requests, tree: harness.tree,
     field: key => find('setting-' + key).props,
     tab: async name => { find('settings-tab-' + name).props.onClick(); await harness.flush(); },
-    change: async (key, value) => { find('setting-' + key).props.onChange({ target: { value } }); await harness.flush(); },
+    change: async (key, value) => {
+      const field = find('setting-' + key);
+      field.props.onChange(typeof field.type === 'function' ? value : { target: { value } });
+      await harness.flush();
+    },
     save: async () => { nodes(harness.tree(), n => n.type === 'form')[0].props.onSubmit({ preventDefault() {} }); await harness.flush(); },
     flush: harness.flush,
   };

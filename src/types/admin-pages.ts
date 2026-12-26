@@ -99,6 +99,7 @@ export interface AdminProjectForm {
   meta_description: string;
   featured_image: string;
   thumbnail_image: string;
+  gallery?: Array<{ key: string; image_url: string; alt_text: string }>;
   project_url: string;
   github_url: string;
   tags: string[];

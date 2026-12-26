@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState, useEffect, useRef } from "react";
+import { GifPlayer } from "@/components/SiteImage";
 import ProjectCoverImage from "@/components/ProjectCoverImage";
 import ProjectPoster from "@/components/site/ProjectPoster";
 import ArticleContents from "@/components/site/ArticleContents";
@@ -9,7 +10,6 @@ import { projectApi } from "@/lib/api";
 import { Project } from "@/types";
 import { contentDate, isViewCount } from "@/lib/content-summary";
 import { isProjectFlagEnabled, projectLinks, projectTechnologyNames } from "@/utils/project-state";
-import toast from 'react-hot-toast';
 
 interface ProjectDetailClientProps {
   slug: string;
@@ -26,6 +26,7 @@ interface ProjectDetailClientProps {
 function ProjectDetailContent({ slug, showRelated = true, initialProject, initialContentHtml, hasInitialContent }: ProjectDetailClientProps) {
   const [project, setProject] = useState<Project | null>(initialProject ?? null);
   const [loading, setLoading] = useState(!initialProject);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [clientContentHtml, setProjectContentHtml] = useState<string | null>(null);
   const projectContentHtml = initialContentHtml ?? clientContentHtml;
   const storedHtml = project?.content_html;
@@ -34,7 +35,7 @@ function ProjectDetailContent({ slug, showRelated = true, initialProject, initia
 
   useEffect(() => {
     if (!slug) {
-      toast.error('프로젝트를 찾을 수 없습니다.');
+      setProject(null);
       setLoading(false);
       return;
     }
@@ -68,17 +69,15 @@ function ProjectDetailContent({ slug, showRelated = true, initialProject, initia
     const fetchProject = async () => {
       try {
         setLoading(true);
+        setLoadFailed(false);
+        setProject(null);
         const response = await projectApi.getProject(slug);
-        if (response.success && response.data) {
-          if (!cancelled) {
-            setProject(response.data);
-          }
-          await incrementViewCount();
-        } else {
-          toast.error('프로젝트를 찾을 수 없습니다.');
+        if (!cancelled && response.success && response.data) {
+          setProject(response.data);
+          void incrementViewCount();
         }
       } catch {
-        toast.error('프로젝트를 불러오는 중 오류가 발생했습니다.');
+        if (!cancelled) setLoadFailed(true);
       } finally {
         if (!cancelled) {
           setLoading(false);
@@ -111,7 +110,7 @@ function ProjectDetailContent({ slug, showRelated = true, initialProject, initia
     return <div className="site-container site-section" role="status"><div className="max-w-[720px] space-y-5 motion-safe:animate-pulse"><div className="h-4 w-28 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-12 w-3/4 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-5 w-full rounded bg-zinc-100 dark:bg-zinc-800" /><p className="muted-text">프로젝트를 불러오는 중...</p></div></div>;
   }
   if (!project) {
-    return <div className="site-container site-section"><div className="surface-card max-w-[720px] p-8 sm:p-12"><p className="section-label">프로젝트</p><h1 className="mt-4 text-3xl font-semibold tracking-tight">프로젝트를 찾을 수 없습니다.</h1><p className="muted-text mt-4">주소를 확인하거나 프로젝트 목록에서 다시 찾아보세요.</p><Link href="/projects" prefetch={false} className="action-secondary mt-8">모든 프로젝트 보기</Link></div></div>;
+    return <div className="site-container site-section"><div className="surface-card max-w-[720px] p-8 sm:p-12"><p className="section-label">프로젝트</p><h1 role="alert" className="mt-4 text-3xl font-semibold tracking-tight">{loadFailed ? '프로젝트를 불러오는 중 오류가 발생했습니다.' : '프로젝트를 찾을 수 없습니다.'}</h1><p className="muted-text mt-4">주소를 확인하거나 프로젝트 목록에서 다시 찾아보세요.</p><Link href="/projects" prefetch={false} className="action-secondary mt-8">모든 프로젝트 보기</Link></div></div>;
   }
 
   const technologies = projectTechnologyNames(project);
@@ -179,6 +178,7 @@ function ProjectDetailContent({ slug, showRelated = true, initialProject, initia
           <article className="border-t border-zinc-200 pt-7 sm:pt-9 dark:border-zinc-800">
             <h2 className="sr-only">프로젝트 상세</h2>
             <ArticleContents contentRef={contentRef} contentKey={`${slug}:${projectContentHtml}`} />
+            {projectContentHtml?.includes('<noonday-gif') && <GifPlayer />}
             {projectContentHtml === null ? (
               <p className="muted-text" role="status">프로젝트 내용을 렌더링하는 중입니다.</p>
             ) : projectContentHtml.trim() ? (
@@ -187,6 +187,17 @@ function ProjectDetailContent({ slug, showRelated = true, initialProject, initia
               <p className="muted-text">본문을 표시할 수 없습니다.</p>
             )}
           </article>
+        )}
+        {Boolean(project.images?.length) && (
+          <section aria-label="프로젝트 갤러리" className="space-y-6">
+            {project.images?.map((photo, index) => {
+              const url = typeof photo === "string" ? photo : photo.image_url;
+              const alt = typeof photo === "string" ? "" : photo.alt_text;
+              return <ProjectCoverImage key={index} src={url} fitPortrait alt={alt || project.title + " " + (index + 1)}
+                sizes="(min-width: 900px) 760px, 89vw" imageClassName="object-contain"
+                className="aspect-[16/10] rounded-lg" />;
+            })}
+          </section>
         )}
       </div>
       <footer className="mt-16 flex flex-wrap items-center justify-between gap-5 border-t border-zinc-200 pt-8 dark:border-zinc-800"><Link href="/projects" prefetch={false} className="action-secondary">← 모든 프로젝트 보기</Link>{showRelated && <Link href="/blog" prefetch={false} className="text-link min-h-11">개발 기록 읽기 →</Link>}</footer>

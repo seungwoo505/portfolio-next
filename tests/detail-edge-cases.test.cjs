@@ -92,7 +92,7 @@ for (const [fields, minutes] of [
     react: { cache: callback => callback },
     'next/navigation': { notFound() { throw new Error('unexpected missing post'); } },
     './BlogPostClient': () => null,
-    '@/lib/public-site-data': { getPublicSite: async () => ({ settings: {}, profile: {} }) },
+    '@/lib/public-site-data': require('./helpers/public-site.cjs')(),
     '@/lib/server-fetch': { serverFetch: async () => ({ success: true, data: post }) },
   }).default;
   const html = await serverPage({ params: Promise.resolve({ slug: post.slug }) });

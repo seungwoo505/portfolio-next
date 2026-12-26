@@ -1,10 +1,11 @@
 "use client";
 
-import Image, { getImageProps } from "next/image";
-import { getClientApiBaseUrl } from "@/lib/api-config";
-import { isCurrentProjectCover, projectCover, projectGif } from "@/lib/project-preview";
+import Image from "@/components/SiteImage";
+import { mediaPath } from "@/lib/media";
+import { projectCover } from "@/lib/project-preview";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { normalizeImageUrl } from "@/utils/image-url";
+import { SITE_URL } from "@/lib/site-config";
 import { shouldBypassImageOptimization } from "@/lib/image-policy";
 
 interface ProjectCoverImageProps {
@@ -34,51 +35,34 @@ export default function ProjectCoverImage({
   transitionKey,
   transitionRole = 'list',
 }: ProjectCoverImageProps) {
-  const normalizedSrc = useMemo(() => normalizeImageUrl(src), [src]);
+  const normalizedSrc = useMemo(() => {
+    const image = normalizeImageUrl(src);
+    return image === SITE_URL + '/images/noonday-glass.webp' ? '/images/noonday-glass.webp' : image;
+  }, [src]);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const [portraitSrc, setPortraitSrc] = useState<string | null>(null);
   const cover = projectCover(normalizedSrc);
   const thumbnail = cover?.preview === normalizedSrc;
   const preview = thumbnail || transitionRole === 'detail' ? cover?.preview : undefined;
-  // 카드와 상세 배경에 같은 2배율 후보를 사용해 화면 이동 시 미리보기를 다시 받지 않는다.
-  const previewUrl = useMemo(() => preview && getImageProps({
-    src: preview, alt: "", width: 320, height: 180,
-  }).props.src, [preview]);
-  const mirror = transitionRole === 'detail' ? projectGif(normalizedSrc, transitionKey) : undefined;
-  const imageSrc = mirror && failedSrc !== mirror ? mirror : normalizedSrc;
   const portrait = fitPortrait && (cover?.portrait ?? portraitSrc === normalizedSrc);
   const shouldShowImage = normalizedSrc && failedSrc !== normalizedSrc;
   const fallbackText = fallbackLabel ?? alt;
   const alternate = (transitionKey || alt).length % 2 === 0;
 
   useEffect(() => {
-    setFailedSrc(failed => failed === normalizedSrc || failed === mirror ? failed : null);
-  }, [normalizedSrc, mirror]);
+    setFailedSrc(failed => failed === normalizedSrc ? failed : null);
+  }, [normalizedSrc]);
 
   // Next Image에 onError를 넘기면 초기 이벤트를 재현하기 위해 src까지 다시 요청한다.
   const observeImage = useCallback((image: HTMLImageElement | null) => {
     if (!image) return;
-    let active = true;
-    const fail = async () => {
-      if (imageSrc !== normalizedSrc && transitionKey) {
-        image.style.visibility = "hidden";
-        // 비공개 전환이나 표지 교체로 사라진 파일을 예전 외부 주소에서 다시 열지 않는다.
-        const current = await isCurrentProjectCover(getClientApiBaseUrl(), transitionKey, normalizedSrc).catch(() => false);
-        if (!active) return;
-        if (current) {
-          setFailedSrc(imageSrc);
-          return;
-        }
-      }
-      setFailedSrc(normalizedSrc);
-    };
+    const fail = () => setFailedSrc(normalizedSrc);
     if (image.complete && !image.naturalWidth) void fail();
     else image.addEventListener("error", fail, { once: true });
     return () => {
-      active = false;
       image.removeEventListener("error", fail);
     };
-  }, [imageSrc, normalizedSrc, transitionKey]);
+  }, [normalizedSrc]);
 
   return (
     <div
@@ -89,17 +73,17 @@ export default function ProjectCoverImage({
     >
       {shouldShowImage ? (
         <Image
-          key={imageSrc}
+          key={normalizedSrc}
           ref={observeImage}
-          src={thumbnail && previewUrl ? previewUrl : imageSrc}
+          src={normalizedSrc}
           alt={alt}
           fill
           sizes={sizes}
           loading={priority ? 'eager' : 'lazy'}
           fetchPriority={priority ? 'high' : undefined}
-          unoptimized={thumbnail || shouldBypassImageOptimization(imageSrc)}
-          style={!thumbnail && previewUrl ? {
-            backgroundImage: `url("${previewUrl}")`,
+          unoptimized={shouldBypassImageOptimization(normalizedSrc)}
+          style={!thumbnail && preview ? {
+            backgroundImage: `url("${mediaPath(preview)}")`,
             backgroundSize: portrait ? "contain" : "cover",
             backgroundPosition: "center",
             backgroundRepeat: "no-repeat",

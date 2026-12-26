@@ -1,4 +1,6 @@
 "use client";
+import { AdminThumbnail } from "../components/ImageField";
+import { managedImage } from "@/lib/media";
 import { adminTime } from '@/lib/admin-time';
 import Link from "next/link";
 import { useState, useEffect, useCallback } from 'react';
@@ -307,7 +309,9 @@ export default function ProjectsPage() {
                   return (
                     <article key={project.id} className="p-4">
                       <div className="flex items-center gap-3">
-                        {project.featured_image && (
+                        {project.featured_image && (managedImage(project.featured_image) ? (
+                          <AdminThumbnail src={project.featured_image} alt={project.title} className="h-14 w-14 shrink-0 rounded-lg" />
+                        ) : (
                           <ProjectCoverImage
                             src={project.featured_image}
                             alt={project.title}
@@ -315,7 +319,7 @@ export default function ProjectsPage() {
                             fallbackLabel={project.title.charAt(0).toUpperCase()}
                             className="h-14 w-14 shrink-0 rounded-lg"
                           />
-                        )}
+                        ))}
                         <h2 className="min-w-0 text-base font-semibold text-slate-900 [overflow-wrap:anywhere] dark:text-white">
                           {project.title}
                         </h2>
@@ -469,7 +473,9 @@ export default function ProjectsPage() {
                     <tr key={project.id} className="hover:bg-slate-50 dark:hover:bg-slate-700">
                       <td className="px-6 py-4">
                         <div className="flex items-center">
-                          {project.featured_image && (
+                          {project.featured_image && (managedImage(project.featured_image) ? (
+                            <AdminThumbnail src={project.featured_image} alt={project.title} className="mr-4 h-12 w-12 shrink-0 rounded-lg" />
+                          ) : (
                             <ProjectCoverImage
                               src={project.featured_image}
                               alt={project.title}
@@ -477,7 +483,7 @@ export default function ProjectsPage() {
                               fallbackLabel={project.title.charAt(0).toUpperCase()}
                               className="mr-4 h-12 w-12 shrink-0 rounded-lg"
                             />
-                          )}
+                          ))}
                           <div>
                             <div className="text-sm font-medium text-slate-900 dark:text-white">
                               {project.title}

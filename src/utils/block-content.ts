@@ -118,3 +118,29 @@ export function extractPlainTextFromBlocks(blocks: BlockContent): string {
 
   return parts.join(" ").replace(/\s+/g, " ").trim();
 }
+
+type Serializer = {
+  blocksToHTMLLossy: (blocks: BlockContent) => string;
+  blocksToMarkdownLossy: (blocks: BlockContent) => string;
+};
+
+// BlockNote가 직렬화 중에도 DOM의 img.src를 설정한다. 이때는 네트워크 요청이 없는 임시 주소만 사용한다.
+export function serializeEditorContent(editor: Serializer, blocks: BlockContent) {
+  const urls: string[] = [];
+  const pixel = "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=#" + crypto.randomUUID();
+  const mask = (items: BlockContent): BlockContent => items.map(block => {
+    const item = block.children?.length ? { ...block, children: mask(block.children) } : block;
+    if (item.type !== "image" || !item.props?.url) return item;
+    const url = pixel + "-image-" + urls.push(item.props.url) + "-end";
+    return { ...item, props: { ...item.props, url } };
+  });
+  const masked = mask(blocks);
+  const token = new RegExp(pixel + "-image-(\\d+)-end", "g");
+  const html = editor.blocksToHTMLLossy(masked).replace(token, (_, n) =>
+    urls[n - 1].replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
+  );
+  const markdown = editor.blocksToMarkdownLossy(masked).replace(token, (_, n) =>
+    urls[n - 1].replace(/[\\()]/g, "\\$&").replace(/\s/g, encodeURIComponent)
+  );
+  return { html, markdown };
+}

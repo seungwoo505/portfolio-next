@@ -119,7 +119,7 @@ export default function NewProject() {
     const projectDescription =
       formData.description.trim() ||
       formData.excerpt.trim() ||
-      (formData.content_text || formData.content).trim().slice(0, 220);
+      (formData.content_text || (formData.content_json && formData.content ? formData.title : formData.content)).trim().slice(0, 220);
 
     if (!projectDescription) {
       toast.error("한 줄 소개를 입력해주세요.");
@@ -151,6 +151,7 @@ export default function NewProject() {
           formData.meta_description || formData.excerpt || projectDescription,
         featured_image: formData.featured_image || null,
         thumbnail_image: formData.thumbnail_image.trim() || null,
+        images: formData.gallery?.filter(item => item.image_url.trim()).map(({ image_url, alt_text }) => ({ image_url, alt_text })),
         project_url: formData.project_url || null,
         github_url: formData.github_url || null,
         tags: selectedTags.map((tag) => tag.name),

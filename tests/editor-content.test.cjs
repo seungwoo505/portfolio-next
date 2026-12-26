@@ -192,3 +192,21 @@ test('새 빈 문서의 초기화는 전파하지 않고 입력 및 전체 삭�
   assert.equal(changes[1].text, '');
   assert.deepEqual(changes[1].blocks, [{ type: 'paragraph', content: '' }]);
 });
+
+test('가져오기 전 외부·비공개 이미지를 직렬화할 때 브라우저가 원본 주소를 요청하지 않는다', () => {
+  const { serializeEditorContent } = require('../src/utils/block-content');
+  const url = 'https://images.example/x?q=1&t=2';
+  const blocks = [{ type: 'paragraph', children: [{ type: 'image', props: { url } }] }];
+  const format = (items) => {
+    const temp = items[0].children[0].props.url;
+    assert.match(temp, /^data:image\//);
+    return temp;
+  };
+  const result = serializeEditorContent({
+    blocksToHTMLLossy: items => '<img src="' + format(items) + '" data-url="' + format(items) + '">',
+    blocksToMarkdownLossy: items => '![](' + format(items) + ')',
+  }, blocks);
+  assert.equal(result.markdown, '![](' + url + ')');
+  assert.equal(result.html, '<img src="https://images.example/x?q=1&amp;t=2" data-url="https://images.example/x?q=1&amp;t=2">');
+  assert.equal(blocks[0].children[0].props.url, url);
+});

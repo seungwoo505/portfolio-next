@@ -6,9 +6,12 @@ import { useEffect, useRef, useState } from "react";
 import { ko } from "@blocknote/core/locales";
 import { useCreateBlockNote } from "@blocknote/react";
 import { BlockNoteView } from "@blocknote/mantine";
+import EditorImageTools from "./EditorImageTools";
+import { adminImageUrl, type UploadImage } from "./media-upload";
 import type { BlockEditorValue } from "@/utils/block-content";
 import {
   extractPlainTextFromBlocks,
+  serializeEditorContent,
   getInitialBlockContent,
   type BlockContent,
 } from "@/utils/block-content";
@@ -21,7 +24,7 @@ interface BlockContentEditorProps {
   legacyMarkdown: string;
   isDarkMode: boolean;
   onChange: (value: BlockEditorValue) => void;
-  onImageUpload: (file: File) => Promise<string>;
+  onImageUpload: UploadImage;
 }
 
 export default function BlockContentEditor({
@@ -35,6 +38,7 @@ export default function BlockContentEditor({
   onImageUpload,
 }: BlockContentEditorProps) {
   const initialContentRef = useRef<BlockContent | null>(null);
+  const [tools, setTools] = useState<HTMLDivElement | null>(null);
   const sourceRef = useRef({ value, legacyMarkdown });
   const readyRef = useRef(false);
   const lastDocumentRef = useRef("");
@@ -50,7 +54,8 @@ export default function BlockContentEditor({
         ...ko,
         placeholders: { ...ko.placeholders, default: "글을 쓰거나 / 키로 메뉴를 여세요." },
       },
-      uploadFile: onImageUpload,
+      uploadFile: file => onImageUpload(file),
+      resolveFileUrl: adminImageUrl,
       domAttributes: {
         editor: {
           role: "textbox",
@@ -103,8 +108,7 @@ export default function BlockContentEditor({
     lastDocumentRef.current = serialized;
     onChange({
       blocks,
-      markdown: editor.blocksToMarkdownLossy(blocks),
-      html: editor.blocksToHTMLLossy(blocks),
+      ...serializeEditorContent(editor, blocks),
       text: extractPlainTextFromBlocks(blocks),
     });
   };
@@ -116,12 +120,16 @@ export default function BlockContentEditor({
           기존 본문을 불러오지 못했습니다. 원문은 유지됩니다. 새로고침 후 다시 시도해주세요.
         </p>
       )}
+      <div ref={setTools} />
       <BlockNoteView
+        filePanel={false}
         editor={editor}
         theme={isDarkMode ? "dark" : "light"}
         editable={initialization === "ready"}
         onChange={emitChange}
-      />
+      >
+        <EditorImageTools container={tools} upload={onImageUpload} ready={initialization === "ready"} />
+      </BlockNoteView>
       {validationError && (
         <p id={errorId} className="px-4 pb-3 text-sm text-red-600 dark:text-red-400">
           {validationError.message}

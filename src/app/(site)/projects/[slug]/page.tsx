@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import ProjectDetailClient from "./ProjectDetailClient";
 import { contentImage, generateMetadata as createMetadata, pageAuthor, pageKeywords } from "@/lib/seo";
-import { getPublicSite, type PublicSite } from "@/lib/public-site-data";
+import { getPublicPage, type PublicSite } from "@/lib/public-site-data";
 import { contentDate, contentText } from "@/lib/content-summary";
 import { serverFetch, ServerFetchError } from "@/lib/server-fetch";
 import { renderServerRichText } from "@/lib/server-rich-text";
@@ -35,7 +35,7 @@ function getDescription(project: Project): string {
     || contentText(project).slice(0, 160) || project.title;
 }
 
-const getProject = cache(async (slug: string): Promise<Project | null> => {
+async function getProject(slug: string): Promise<Project | null> {
   try {
     const response = await serverFetch<Project>(
       `/public/projects/${encodeURIComponent(slug)}`, { searchParams: { projection: 'detail' } }
@@ -48,7 +48,9 @@ const getProject = cache(async (slug: string): Promise<Project | null> => {
     if (error instanceof ServerFetchError && error.status === 404) return null;
     throw error;
   }
-});
+}
+
+const getPage = cache((slug: string) => getPublicPage(() => getProject(slug)));
 
 function toJsonLd(data: unknown): string {
   return JSON.stringify(data).replace(/</g, "\\u003c");
@@ -90,9 +92,8 @@ export async function generateMetadata({
 }: ProjectDetailPageProps): Promise<Metadata> {
   const { slug: rawSlug } = await params;
   const slug = decodeSlug(rawSlug);
-  const site = await getPublicSite();
+  const { site, content: project } = await getPage(slug);
   if (site.settings.maintenance_mode) return createMetadata({ url: getProjectUrl(slug) }, site);
-  const project = await getProject(slug);
 
   if (!project) {
     return createMetadata({
@@ -119,9 +120,8 @@ export default async function ProjectDetailPage({
 }: ProjectDetailPageProps) {
   const { slug: rawSlug } = await params;
   const slug = decodeSlug(rawSlug);
-  const site = await getPublicSite();
+  const { site, content: project } = await getPage(slug);
   if (site.settings.maintenance_mode) return null;
-  const project = await getProject(slug);
 
   if (!project) {
     notFound();
@@ -141,7 +141,7 @@ export default async function ProjectDetailPage({
         showRelated={settingEnabled(site.settings.enable_blog)}
         initialProject={{
           ...project, content_html: undefined, content_json: undefined, content: undefined,
-          content_text: project.content_text?.slice(0, 180), images: undefined, long_description: undefined,
+          content_text: project.content_text?.slice(0, 180), long_description: undefined,
         }}
         initialContentHtml={renderServerRichText(project)}
         hasInitialContent={Boolean(project.content_html?.trim() || project.content?.trim())}

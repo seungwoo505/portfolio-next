@@ -9,6 +9,32 @@ import {
   type QueryParamValue,
 } from "@/lib/api-client";
 
+type UploadProgress = (percent: number) => void;
+
+// 진행률이 필요한 파일 전송만 XHR을 쓰고, 응답과 토큰 처리는 일반 요청과 공유한다.
+function sendFile(url: string, config: RequestInit, progress: UploadProgress) {
+  return new Promise<Response>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', url);
+    xhr.timeout = 300_000;
+    new Headers(config.headers).forEach((value, name) => xhr.setRequestHeader(name, value));
+    xhr.upload.onprogress = event => {
+      if (event.lengthComputable && event.total) progress(Math.min(99, Math.floor(event.loaded * 100 / event.total)));
+    };
+    xhr.onerror = xhr.onabort = () => reject(new Error('이미지 전송이 중단되었습니다.'));
+    xhr.ontimeout = () => reject(new Error('이미지 전송 시간이 초과되었습니다.'));
+    xhr.onload = () => {
+      const headers = new Headers();
+      for (const key of ['content-type', 'x-new-token', 'x-new-refresh-token', 'retry-after']) {
+        const value = xhr.getResponseHeader(key);
+        if (value) headers.set(key, value);
+      }
+      resolve(new Response(xhr.responseText || null, { status: xhr.status, headers }));
+    };
+    xhr.send(config.body as FormData);
+  });
+}
+
 type ApiResponseErrorBody = ApiResponse<unknown> & {
   retryAfter?: number;
 };
@@ -144,10 +170,11 @@ export class AuthenticatedApiClient {
     }
   }
 
-  private async send<T>(url: string, options: RequestInit, snapshot: AuthTokenSnapshot) {
+  private async send<T>(url: string, options: RequestInit, snapshot: AuthTokenSnapshot, progress?: UploadProgress) {
     const finish = this.trackResponse(snapshot);
     try {
-      const response = await fetch(url, this.buildRequestConfig(options, snapshot));
+      const config = this.buildRequestConfig(options, snapshot);
+      const response = await (progress ? sendFile(url, config, progress) : fetch(url, config));
       this.applyResponseTokens(response, snapshot);
       const data = response.ok && response.headers.get("content-type")?.startsWith("text/csv")
         ? { success: true, data: await response.blob() as T }
@@ -184,7 +211,8 @@ export class AuthenticatedApiClient {
 
   private async request<T>(
     endpoint: string,
-    options: RequestInit = {}
+    options: RequestInit = {},
+    progress?: UploadProgress
   ): Promise<ApiResponse<T>> {
     let url = `${this.baseURL}${endpoint}`;
 
@@ -196,7 +224,7 @@ export class AuthenticatedApiClient {
     const tokenSnapshot = this.getTokenSnapshot();
 
     try {
-      let { response, data } = await this.send<T>(url, options, tokenSnapshot);
+      let { response, data } = await this.send<T>(url, options, tokenSnapshot, progress);
       let responseSnapshot = tokenSnapshot;
 
       if (
@@ -205,7 +233,7 @@ export class AuthenticatedApiClient {
         this.sessionVersion === tokenSnapshot.sessionVersion
       ) {
         const retrySnapshot = this.getTokenSnapshot();
-        ({ response, data } = await this.send<T>(url, options, retrySnapshot));
+        ({ response, data } = await this.send<T>(url, options, retrySnapshot, progress));
         responseSnapshot = retrySnapshot;
       }
 
@@ -379,7 +407,7 @@ export class AuthenticatedApiClient {
     });
   }
 
-  async uploadImage(file: File): Promise<ApiResponse<{ url: string }>> {
+  async uploadImage(file: File, progress?: UploadProgress): Promise<ApiResponse<{ url: string }>> {
     const formData = new FormData();
     formData.append("image", file);
 
@@ -387,7 +415,7 @@ export class AuthenticatedApiClient {
       return await this.request<{ url: string }>("/admin/upload/image", {
         method: "POST",
         body: formData,
-      });
+      }, progress);
     } catch (error) {
       return {
         success: false,

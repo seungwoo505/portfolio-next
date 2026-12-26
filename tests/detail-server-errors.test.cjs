@@ -32,7 +32,7 @@ function setupFetch(t, replies) {
 
 function loadRoute(kind, server) {
   return loadWithMocks(source(`app/(site)/${kind}/[slug]/page.tsx`), {
-    '@/lib/public-site-data': { getPublicSite: async () => ({ settings: {}, profile: {} }) },
+    '@/lib/public-site-data': require('./helpers/public-site.cjs')(),
     '@/lib/server-fetch': server,
     'next/navigation': { notFound() { throw notFoundError; } },
     [kind === 'projects' ? './ProjectDetailClient' : './BlogPostClient']: () => null,

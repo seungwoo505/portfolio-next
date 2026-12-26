@@ -31,7 +31,7 @@ for (const section of ['blog', 'projects']) {
     const detail = { id: '1', slug, title: '기존 상세', tags: [], skills: [], content: '기존 본문', created_at: '2026-01-01T00:00:00Z' };
     const canonicalFile = path.resolve(__dirname, `../src/app/(site)/${section}/[slug]/page.tsx`);
     const canonical = loadWithMocks(canonicalFile, {
-      '@/lib/public-site-data': { getPublicSite: async () => ({ settings: {}, profile: {} }) },
+      '@/lib/public-site-data': require('./helpers/public-site.cjs')(),
       '@/lib/server-fetch': { serverFetch: async () => ({ success: true, data: detail }) },
     });
     const legacy = loadWithMocks(path.resolve(__dirname, `../src/app/(site)/${section}/${slug}/page.tsx`), {
@@ -79,7 +79,7 @@ async function renderDetail(section, content, settings = {}) {
     created_at: '2026-01-01T00:00:00Z', excerpt: '상세 요약', ...content,
   };
   const route = loadWithMocks(path.resolve(__dirname, `../src/app/(site)/${section}/[slug]/page.tsx`), {
-    '@/lib/public-site-data': { getPublicSite: async () => ({ settings, profile: {} }) },
+    '@/lib/public-site-data': require('./helpers/public-site.cjs')(settings),
     '@/lib/server-fetch': { serverFetch: async () => ({ success: true, data: detail }) },
   });
   return renderToStaticMarkup(await route.default({ params: Promise.resolve({ slug: detail.slug }) }));
