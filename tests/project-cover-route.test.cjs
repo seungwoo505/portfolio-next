@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
+const { Writable } = require('node:stream');
 const { brotliCompressSync, brotliDecompressSync } = require('node:zlib');
 const { loadWithMocks } = require('./helpers/react-harness.cjs');
 
@@ -40,6 +41,7 @@ function site(t) {
     },
   });
   return Object.assign(state, {
+    serve,
     async get(headers = {}, file = filename, method = 'GET') {
       const request = { headers, query: { file }, method };
       const response = new (require('node:http').ServerResponse)(request);
@@ -161,6 +163,44 @@ test('이미 검사한 파일의 HEAD와 304는 상태만 비교하고 파일이
   ctx.gif = gif;
   assert.equal((await ctx.get(validator)).status, 304);
   assert.equal(ctx.reads, 4);
+});
+
+test('큰 GIF는 나눠 보내고 연결이 끊기면 쓰기를 멈춘다', async t => {
+  const ctx = site(t);
+  ctx.gif = Buffer.concat([gif, Buffer.alloc(4 * 1024 * 1024, 0x42)]);
+  const hash = digest(ctx.gif);
+  const file = hash + '.gif';
+  ctx.item = { ...item, filename: file, size_bytes: ctx.gif.length, br_sha256: null };
+  const etag = '"' + hash + '"';
+  async function download(abort) {
+    const chunks = [];
+    const headers = new Map();
+    const sink = new Writable({
+      highWaterMark: 1024,
+      write(bytes, _encoding, done) {
+        chunks.push(bytes);
+        if (abort) this.destroy();
+        setImmediate(done);
+      },
+    });
+    sink.setHeader = (key, value) => {
+      assert.equal(chunks.length, 0);
+      headers.set(key, value);
+    };
+    await ctx.serve({ headers: {}, query: { file }, method: 'GET' }, sink);
+    assert.equal(headers.get('Content-Length'), ctx.gif.length);
+    assert.equal(headers.get('ETag'), etag);
+    assert.notEqual(sink.statusCode, 503);
+    return chunks;
+  }
+  const chunks = await download(false);
+  assert.ok(chunks.length > 1 && chunks.every(part => part.length <= 128 * 1024));
+  assert.equal(digest(Buffer.concat(chunks)), hash);
+  assert.equal((await download(true)).length, 1);
+  assert.equal((await ctx.get({ 'if-none-match': etag }, file)).status, 304);
+  assert.equal((await ctx.get({}, file, 'HEAD')).headers.get('content-length'), String(ctx.gif.length));
+  ctx.notFound = true;
+  assert.equal((await ctx.get({ 'if-none-match': etag }, file)).status, 404);
 });
 
 test('동영상은 전체 무결성과 공개 여부 확인 후에만 단일 바이트 범위를 제공한다', async t => {

@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import { lstat, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { pipeline } from 'node:stream/promises';
+import { setTimeout as delay } from 'node:timers/promises';
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getServerApiBaseUrl } from '@/lib/api-config';
 import { mediaName } from '@/lib/media';
@@ -47,6 +49,18 @@ function byteRange(header: string, length: number) {
   const start = pair[1] ? Number(pair[1]) : Math.max(0, length - Number(pair[2]));
   const end = pair[1] && pair[2] ? Math.min(Number(pair[2]), length - 1) : length - 1;
   return start <= end ? { start, end } : null;
+}
+
+// 큰 GIF는 처음 1MiB를 더 천천히 보내 초기 집중 전송과 뒤쪽 재전송을 줄인다.
+async function* gifChunks(body: Buffer) {
+  const size = 128 * 1024;
+  for (let offset = 0; offset < body.length; offset += size) {
+    const interval = offset < 1024 * 1024 ? 12 : 4;
+    const next = performance.now() + interval;
+    yield body.subarray(offset, offset + size);
+    const remaining = Math.ceil(next - performance.now());
+    if (offset + size < body.length && remaining > 0) await delay(remaining);
+  }
 }
 
 export const config = { api: { bodyParser: false, responseLimit: '50mb' } };
@@ -133,8 +147,14 @@ export default async function serveMedia(request: NextApiRequest, response: Next
       }
     }
     response.setHeader('Content-Length', body.byteLength);
+    if (extension === 'gif' && !video && !preview && body.byteLength >= 4 * 1024 * 1024) {
+      await pipeline(gifChunks(body), response);
+      return;
+    }
     response.end(body);
   } catch {
+    if (response.destroyed) return;
+    if (response.headersSent) return response.destroy();
     return unavailable(503);
   }
 }
