@@ -62,7 +62,7 @@ for (const flags of [
 });
 
 test('진행중이 아닌 상세는 과거 in_progress status의 진행중 배지를 표시하지 않는다', async t => {
-  const { harness, mocks } = setup(t, { '@/lib/api': { projectApi: { incrementViewCount: async () => {} } } });
+  const { harness, mocks } = setup(t, { '@/lib/public-api': { projectApi: { incrementViewCount: async () => {} } } });
   const page = loadWithMocks(source('app/(site)/projects/[slug]/ProjectDetailClient.tsx'), mocks).default;
   const inner = page({ slug: 'fixture', initialProject: project({ status: 'in_progress', is_ongoing: false }) });
   harness.mount(inner.type, inner.props);
@@ -72,7 +72,7 @@ test('진행중이 아닌 상세는 과거 in_progress status의 진행중 배�
 });
 
 test('프로젝트 상세는 completed 기본 status보다 진행중 boolean을 우선 표시한다', async t => {
-  const { harness, mocks } = setup(t, { '@/lib/api': { projectApi: { incrementViewCount: async () => {} } } });
+  const { harness, mocks } = setup(t, { '@/lib/public-api': { projectApi: { incrementViewCount: async () => {} } } });
   const page = loadWithMocks(source('app/(site)/projects/[slug]/ProjectDetailClient.tsx'), mocks).default;
   const inner = page({ slug: 'fixture', initialProject: project({}) });
   harness.mount(inner.type, inner.props);
@@ -84,7 +84,7 @@ test('프로젝트 상세는 completed 기본 status보다 진행중 boolean을 
 
 for (const skills of [['React'], [{ id: 'react', name: 'React' }]]) {
   test(`프로젝트 카드는 ${typeof skills[0]} 기술 목록의 이름을 표시한다`, async t => {
-    const { harness, mocks } = setup(t, { '@/lib/api': {
+    const { harness, mocks } = setup(t, { '@/lib/public-api': {
       projectApi: { getAllProjects: async () => ({ success: true, data: [project({ skills })] }) },
       api: { get: async () => ({ success: true, data: [] }) },
     } });

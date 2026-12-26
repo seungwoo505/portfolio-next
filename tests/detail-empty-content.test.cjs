@@ -18,7 +18,7 @@ for (const kind of ['blog', 'projects']) for (const [label, html, markdown, expe
   loadWithMocks(markdownPath, { dompurify: { sanitize: value => value.replace(/<!--[\s\S]*?-->/g, '').replace(/<script>[\s\S]*?<\/script>/g, '') } });
   const Client = loadWithMocks(source(`app/(site)/${kind}/[slug]/${kind === 'blog' ? 'BlogPostClient' : 'ProjectDetailClient'}.tsx`), {
     react: harness.react, 'next/link': 'a', 'next/image': 'img', '@/components/ProjectCoverImage': () => null,
-    'react-hot-toast': { error() {} }, '@/lib/api': { [kind === 'blog' ? 'blogApi' : 'projectApi']: { incrementViewCount: async () => ({ success: true }) } },
+    'react-hot-toast': { error() {} }, '@/lib/public-api': { [kind === 'blog' ? 'blogApi' : 'projectApi']: { incrementViewCount: async () => ({ success: true }) } },
   }).default;
   t.after(() => { harness.cleanup(); if (previous) require.cache[markdownPath] = previous; else delete require.cache[markdownPath]; });
   const item = { id: '1', slug: 'local', title: '로컬 상세', content_html: html, content: markdown, tags: [], skills: [], created_at: '2026-01-01' };
@@ -39,7 +39,7 @@ for (const kind of ['blog', 'projects']) for (const failure of ['missing', 'netw
     const Client = loadWithMocks(source(`app/(site)/${kind}/[slug]/${blog ? 'BlogPostClient' : 'ProjectDetailClient'}.tsx`), {
       react: harness.react, 'next/link': 'a', 'next/image': 'img',
       'react-hot-toast': { error() {} },
-      '@/lib/api': { [blog ? 'blogApi' : 'projectApi']: {
+      '@/lib/public-api': { [blog ? 'blogApi' : 'projectApi']: {
         async [blog ? 'getPostBySlug' : 'getProject']() {
           if (failure === 'network') throw Error('offline');
           return { success: false };

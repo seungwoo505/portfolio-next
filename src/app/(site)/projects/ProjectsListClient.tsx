@@ -10,7 +10,7 @@ import ScrollProgress from "@/components/ScrollProgress";
 import { projectPreview } from "@/lib/project-preview";
 import ProjectCoverImage from "@/components/ProjectCoverImage";
 import ProjectPoster from "@/components/site/ProjectPoster";
-import { projectApi, api } from "@/lib/api";
+import { projectApi, api } from "@/lib/public-api";
 import type { SiteSettings } from "@/types";
 import { AnimatedList } from '@/components/site/AnimatedList';
 import ResponsiveListFilters, { EmptyList, ListResultsStatus } from '@/components/site/ResponsiveListFilters';

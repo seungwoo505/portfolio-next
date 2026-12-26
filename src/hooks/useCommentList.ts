@@ -4,16 +4,20 @@ import type { ApiResponse } from '@/types';
 import { ensureApiSuccess, getErrorMessage } from '@/utils/api-response';
 
 export type BlogComment = { id: number; author: string; body: string; created_at: string };
+export type CommentPage<T> = { data: T[]; next: number | null };
 
 export function commentTime(value: string) {
   const date = contentDate(value);
   return date ? new Date(date).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul' }) : '';
 }
 
-export function useCommentList<T extends BlogComment>(fetchPage: (before?: number) => Promise<ApiResponse<T[]>>) {
-  const [rows, setRows] = useState<T[]>([]);
-  const [next, setNext] = useState<number | null>();
-  const [busy, setBusy] = useState(true);
+export function useCommentList<T extends BlogComment>(
+  fetchPage: (before?: number) => Promise<ApiResponse<T[]>>,
+  initial?: CommentPage<T>,
+) {
+  const [rows, setRows] = useState<T[]>(initial?.data ?? []);
+  const [next, setNext] = useState<number | null>(initial?.next ?? null);
+  const [busy, setBusy] = useState(!initial);
   const [error, setError] = useState('');
   const version = useRef(0);
 
@@ -38,9 +42,16 @@ export function useCommentList<T extends BlogComment>(fetchPage: (before?: numbe
 
   const invalidate = useCallback(() => { ++version.current; }, []);
   useEffect(() => {
-    void load();
+    if (initial) {
+      setRows(initial.data);
+      setNext(initial.next);
+      setBusy(false);
+      setError('');
+    } else {
+      void load();
+    }
     return invalidate;
-  }, [load, invalidate]);
+  }, [load, invalidate, initial]);
 
   return { rows, busy, error, next, load, remove: (id: number) => setRows(current => current.filter(row => row.id !== id)) };
 }

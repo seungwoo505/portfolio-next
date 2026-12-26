@@ -8,7 +8,7 @@ async function setup(t) {
   const Page = loadWithMocks(path.resolve(__dirname, '../src/app/(site)/projects/ProjectsListClient.tsx'), {
     react: harness.react, 'next/link': 'a', 'react-hot-toast': Object.assign(() => {}, { error() {} }),
     '@/components/ScrollProgress': () => null, '@/components/ProjectCoverImage': () => null,
-    '@/lib/api': { projectApi: { getAllProjects: () => { requests.push('projects'); return list.promise; } }, api: { get: endpoint => { requests.push(endpoint); return endpoint === '/settings' ? settings.promise : Promise.resolve({ success: true, data: [] }); } } },
+    '@/lib/public-api': { projectApi: { getAllProjects: () => { requests.push('projects'); return list.promise; } }, api: { get: endpoint => { requests.push(endpoint); return endpoint === '/settings' ? settings.promise : Promise.resolve({ success: true, data: [] }); } } },
   }).default;
   t.after(() => harness.cleanup());
   harness.mount(Page); await harness.flush();

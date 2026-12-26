@@ -255,7 +255,7 @@ async function client(t, data, refreshData, initialProps) {
     './home/HomeHeroSection': Hero,
     './home/HomeLatestContent': { HomeFeaturedProjects: Projects, HomeLatestArticles: Articles },
     './home/HomeSkillsSection': Skills,
-    '@/lib/api': {
+    '@/lib/public-api': {
       blogApi: { getPosts: async params => { calls.posts.push(params); return { success: true, data: calls.posts.length > 1 && refreshData ? refreshData.blogPosts : data.blogPosts }; } },
       projectApi: { getProjects: async params => { calls.projects.push(params); return { success: true, data: calls.projects.length > 1 && refreshData ? refreshData.projects : data.projects }; } },
       personalApi: { getFeaturedSkills: async () => ({ success: true, data: data.skills }), getPersonalInfo: async () => ({ success: true, data: data.personalInfo }) },

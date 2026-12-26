@@ -6,7 +6,7 @@ import ProjectCoverImage from "@/components/ProjectCoverImage";
 import ProjectPoster from "@/components/site/ProjectPoster";
 import ArticleContents from "@/components/site/ArticleContents";
 import ContentTitle from "@/components/site/ContentTitle";
-import { projectApi } from "@/lib/api";
+import { projectApi } from "@/lib/public-api";
 import { Project } from "@/types";
 import { contentDate, isViewCount } from "@/lib/content-summary";
 import { isProjectFlagEnabled, projectLinks, projectTechnologyNames } from "@/utils/project-state";

@@ -10,7 +10,8 @@
       entry.transferSize && entry.encodedBodySize >= 20000 && entry.responseStart > 0);
     if (sheet) {
       const ms = sheet.responseEnd - sheet.responseStart;
-      const slow = ms > 0 && sheet.encodedBodySize * 8 / ms < 5600 && sheet.duration > 95;
+      // 동시에 내려받은 스크립트가 있어도 일반 회선을 저속으로 오인하지 않도록 여유를 둔다.
+      const slow = ms > 0 && sheet.encodedBodySize * 8 / ms < 4200 && sheet.duration > 95;
       try { localStorage.setItem('media-rate', JSON.stringify([Date.now(), slow])); } catch {}
       return slow;
     }

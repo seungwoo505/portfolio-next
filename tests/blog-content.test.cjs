@@ -21,7 +21,7 @@ async function renderPost(t, content) {
     'next/link': passthrough,
     'next/image': passthrough,
     'react-hot-toast': { error() {} },
-    '@/lib/api': { blogApi: { incrementViewCount: async () => ({ success: true }) } },
+    '@/lib/public-api': { blogApi: { incrementViewCount: async () => ({ success: true }) } },
   }).default;
   const post = {
     id: 'local-post', slug: 'local-post', title: '로컬 본문 검증',

@@ -60,11 +60,24 @@ async function noOverflow(page, name) {
 
 async function publicScreens() {
   const paths = ['/', '/projects', '/projects/fixture-project-1', '/blog', '/blog/fixture-post-1', '/about', '/contact', '/settings'];
+  const checkedScripts = new Set();
   for (const mobile of [false, true]) for (const theme of ['light', 'dark']) {
     const context = await createContext({ mobile, theme });
     const page = await context.newPage();
+    const scripts = [];
+    page.on('response', response => {
+      const url = response.url();
+      if (response.request().resourceType() === 'script' && !checkedScripts.has(url)) {
+        checkedScripts.add(url);
+        scripts.push(response);
+      }
+    });
     for (const pathname of paths) await check(`${mobile ? 'mobile' : 'desktop'} ${theme} ${pathname}`, async () => {
       await goto(page, pathname);
+      for (const response of scripts.splice(0)) {
+        const script = await response.text();
+        assert.ok(!/\/admin\/(?:upload\/image|projects|skills)/.test(script), '공개 화면에 관리자 API 코드가 포함됐습니다.');
+      }
       await page.waitForFunction((value) => document.documentElement.classList.contains('dark') === (value === 'dark'), theme);
       await noOverflow(page, pathname);
       if (pathname === '/') {
@@ -76,6 +89,7 @@ async function publicScreens() {
     });
     await context.close();
   }
+  assert.ok(checkedScripts.size > 0, '공개 화면 스크립트를 확인하지 못했습니다.');
 }
 async function checkBlogDates() {
   for (const timezoneId of ['Asia/Seoul', 'UTC', 'America/Los_Angeles']) await check(`블로그 발행일과 서버 HTML 일치 · ${timezoneId}`, async () => {

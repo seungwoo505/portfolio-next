@@ -10,7 +10,7 @@ function deferred() { let resolve, reject; const promise = new Promise((yes, no)
 
 function home() {
   return loadWithMocks(source('app/components/ClientHome.tsx'), {
-    '@/lib/api': {}, 'lucide-react': { ArrowUpRight: nullView, GitMerge: nullView, GitPullRequest: nullView, GitPullRequestClosed: nullView }, 'next/link': ({ children, href, className }) => React.createElement('a', { href, className }, children),
+    '@/lib/public-api': {}, 'lucide-react': { ArrowUpRight: nullView, GitMerge: nullView, GitPullRequest: nullView, GitPullRequestClosed: nullView }, 'next/link': ({ children, href, className }) => React.createElement('a', { href, className }, children),
     '@/components/ScrollProgress': nullView,
     '@/components/site/Container': { Container: ({ children }) => React.createElement('section', null, children) },
     './home/HomeHeroSection': () => React.createElement('h1', null, '서버에서 준비한 첫 화면'),
@@ -48,7 +48,7 @@ async function blog(t) {
   const Page = loadWithMocks(source('app/(site)/blog/BlogListClient.tsx'), {
     react: harness.react, 'next/link': 'a', 'react-hot-toast': () => {},
     '@/components/ScrollProgress': nullView, '@/components/site/AnimatedList': { AnimatedList: 'div' }, '@/components/Pagination': nullView,
-    '@/lib/api': { api: { get: async () => ({ success: true, data: {} }) }, blogApi: { getAllPosts: () => posts.promise, getTags: () => tags.promise } },
+    '@/lib/public-api': { api: { get: async () => ({ success: true, data: {} }) }, blogApi: { getAllPosts: () => posts.promise, getTags: () => tags.promise } },
   }).default;
   harness.mount(Page); await harness.flush(); t.after(() => harness.cleanup());
   return { harness, posts, tags, cards: () => nodes(harness.tree(), node => node.type === 'article'), busy: () => nodes(harness.tree(), node => node.props?.['aria-label'] === '블로그 목록')[0].props['aria-busy'] };

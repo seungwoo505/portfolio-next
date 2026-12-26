@@ -30,7 +30,7 @@ for (const section of ['projects', 'blog']) {
       '@/components/Pagination': Pagination,
       '@/components/ScrollProgress': passthrough,
       '@/components/ProjectCoverImage': passthrough,
-      '@/lib/api': {
+      '@/lib/public-api': {
         projectApi: { getAllProjects: async () => ({ success: true, data: items }) },
         blogApi: { getAllPosts: async () => ({ success: true, data: items }), getTags: async () => ({ success: true, data: [] }) },
         api: { get: async endpoint => ({ success: true, data: endpoint === '/settings' ? {} : [] }) },
@@ -74,7 +74,7 @@ for (const [settings, visible] of [
   const page = loadWithMocks(path.resolve(__dirname, '../src/app/(site)/blog/BlogListClient.tsx'), {
     react: harness.react, 'react-hot-toast': { error() {} }, 'next/link': passthrough,
     '@/components/Pagination': passthrough, '@/components/ScrollProgress': passthrough,
-    '@/lib/api': {
+    '@/lib/public-api': {
       blogApi: { getAllPosts: async () => ({ success: true, data: [] }), getTags: async () => ({ success: true, data: [] }) },
       api: { get: async () => ({ success: true, data: settings }) },
     },

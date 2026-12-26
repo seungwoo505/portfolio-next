@@ -85,7 +85,7 @@ for (const [section, endpoint] of [['blog', '/public/posts'], ['projects', '/pub
     };
     const List = loadWithMocks(path.resolve(__dirname, `../src/app/(site)/${section}/${client}.tsx`), {
       react: harness.react, 'next/link': 'a', '@/components/ProjectCoverImage': () => null,
-      '@/lib/api': { blogApi: listApi, projectApi: listApi },
+      '@/lib/public-api': { blogApi: listApi, projectApi: listApi },
     }).default;
     t.after(() => harness.cleanup());
     harness.mount(List, {
@@ -230,7 +230,7 @@ test('긴 본문은 초기 목록에 포함하지 않고 맨 끝의 단어까지
   let calls = 0;
   const List = loadWithMocks(path.resolve(__dirname, '../src/app/(site)/blog/BlogListClient.tsx'), {
     react: harness.react, 'next/link': 'a',
-    '@/lib/api': { blogApi: { getAllPosts: async () => { calls++; return { success: true, data: [raw] }; } } },
+    '@/lib/public-api': { blogApi: { getAllPosts: async () => { calls++; return { success: true, data: [raw] }; } } },
   }).default;
   harness.mount(List, element.props);
   await harness.flush();
@@ -321,7 +321,7 @@ test('프로젝트 검색은 긴 본문과 기술 문자열까지 찾고 본문�
   let calls = 0;
   const List = loadWithMocks(path.resolve(__dirname, '../src/app/(site)/projects/ProjectsListClient.tsx'), {
     react: harness.react, 'next/link': 'a',
-    '@/lib/api': { projectApi: { getAllProjects: async params => {
+    '@/lib/public-api': { projectApi: { getAllProjects: async params => {
       calls++;
       assert.equal(params.view, 'search');
       return { success: true, data: [raw] };

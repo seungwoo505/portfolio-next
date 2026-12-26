@@ -13,6 +13,8 @@ import type {
 import { api } from "@/lib/api-client";
 import { fetchAllPages } from "@/lib/paginated-api";
 
+export { api };
+
 const PUBLIC_LIST_PAGE_SIZE = 50;
 
 type ViewCountResult = { counted: boolean; view_count: number | null };

@@ -36,6 +36,17 @@ test('실측 CSS 수신 속도를 우선하며 회선 정보가 없을 때도 �
   }
 });
 
+test('연결 대기가 길어도 전송 자체가 빠르면 이전의 저속 판정을 지우고 원본을 표시한다', t => {
+  const { image, video, window } = play(t, {
+    cached: true,
+    connection: { effectiveType: '4g', downlink: 1.5 },
+    sheet: { encodedBodySize: 29860, responseStart: 378.3, responseEnd: 422.8, duration: 124 },
+  });
+  assert.equal(image.src, src);
+  assert.equal(video.hasAttribute('src'), false);
+  assert.equal(JSON.parse(window.localStorage.getItem('media-rate'))[1], false);
+});
+
 test('5Mbps 수준과 데이터 절약 모드는 무음 반복 영상만 요청하고 선택을 잠시 재사용한다', t => {
   for (const options of [{ sheet: { responseStart: 55, responseEnd: 120, duration: 120 } }, { connection: { saveData: true } }, { connection: { effectiveType: '3g' } }, { cached: true }]) {
     const { image, video, window } = play(t, options);

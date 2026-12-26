@@ -33,7 +33,7 @@ async function detail(t, kind, overrides = {}, viewResponse = { success: true })
   const client = loadWithMocks(source(`app/(site)/${kind}/[slug]/${kind === 'blog' ? 'BlogPostClient' : 'ProjectDetailClient'}.tsx`), {
     react: harness.react, 'next/link': 'a', 'next/image': 'img',
     '@/components/ProjectCoverImage': () => null, 'react-hot-toast': { error() {} },
-    '@/lib/api': kind === 'blog' ? { blogApi: api } : { projectApi: api },
+    '@/lib/public-api': kind === 'blog' ? { blogApi: api } : { projectApi: api },
   }).default;
   t.after(() => { harness.cleanup(); if (previous) require.cache[markdownPath] = previous; else delete require.cache[markdownPath]; });
   const item = { id: '1', slug: 'local', title: '로컬 상세', content: '', content_html: '', created_at: '2026-01-01', tags: [], skills: [], view_count: 30, ...overrides };

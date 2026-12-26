@@ -17,7 +17,7 @@ test('대규모 목록은 요청한 페이지와 가장 최근 검색만 반영�
   const requests = [];
   const { useCardPage } = loadWithMocks(require.resolve('@/lib/use-card-page'), {
     react: harness.react,
-    '@/lib/api': { api: { get(endpoint, params) {
+    '@/lib/public-api': { api: { get(endpoint, params) {
       const pending = Promise.withResolvers();
       requests.push({ endpoint, params, ...pending });
       return pending.promise;

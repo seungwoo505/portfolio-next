@@ -245,13 +245,15 @@ for (const section of ['about', 'blog-detail', 'admin-blog']) {
         getPublicProfile: async () => ({ success: true, data: { full_name: '프로필', avatar_url: src } }),
       },
       '@/lib/server-fetch': { serverFetch: async () => ({ success: true, data: [] }) },
-      '@/lib/api': {
+      '@/lib/public-api': {
         api: { get: async () => ({ success: true, data: [] }) },
         personalApi: {
           getPersonalInfo: async () => ({ success: true, data: { full_name: '프로필', avatar_url: src } }),
           getExperiencesTimeline: async () => ({ success: true, data: [] }),
         },
         blogApi: { incrementViewCount: async () => ({ success: true }) },
+      },
+      '@/lib/api': {
         authApi: { get: async () => ({ success: true, data: [post] }) },
       },
     };

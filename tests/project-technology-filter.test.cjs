@@ -14,7 +14,7 @@ for (const data of [
     react: harness.react, 'next/link': 'a',
     'react-hot-toast': Object.assign(() => {}, { error() {} }),
     '@/components/ScrollProgress': noop, '@/components/ProjectCoverImage': noop, '@/components/Pagination': noop,
-    '@/lib/api': {
+    '@/lib/public-api': {
       projectApi: { getAllProjects: async () => ({ success: true, data: [{ id: '1', slug: 'local', title: '로컬 프로젝트', description: '검증', created_at: '2026-01-01', ...data }] }) },
       api: { get: async (url, params) => ({ success: true, data: url === '/tags' && params.type === 'project' ? [{ id: 'react', slug: 'react', name: 'React' }] : [] }) },
     },

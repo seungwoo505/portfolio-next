@@ -23,7 +23,7 @@ for (const [route, itemLabel] of [['projects', '프로젝트'], ['blog', '포스
       react: page.react, 'next/link': 'a', 'react-hot-toast': (...args) => toasts.push(args),
       '@/components/ScrollProgress': noop, '@/components/ProjectCoverImage': noop,
       '@/components/Pagination': noop, '@/components/site/ResponsiveListFilters': filters,
-      '@/lib/api': {
+      '@/lib/public-api': {
         projectApi: { getAllProjects: () => list.promise },
         blogApi: { getAllPosts: () => list.promise, getTags: async () => ({ success: true, data: [tag] }) },
         api: { get: async (endpoint, params) => ({ success: true, data: endpoint === '/settings' ? {} : params.type === 'project' ? [tag] : [] }) },

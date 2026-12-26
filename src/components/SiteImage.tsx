@@ -3,7 +3,7 @@ import Image from 'next/image';
 import { managedImage, mediaPath } from '@/lib/media';
 
 export function GifPlayer() {
-  return <script async src="/gif-player.js" fetchPriority="high" />;
+  return <script async src="/gif-player.js?v=2" fetchPriority="high" />;
 }
 
 export default function SiteImage(props: ComponentPropsWithRef<typeof Image>) {

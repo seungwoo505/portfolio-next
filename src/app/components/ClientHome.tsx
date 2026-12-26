@@ -4,7 +4,7 @@ import { ArrowUpRight } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ScrollProgress from "@/components/ScrollProgress";
 import { Container } from "@/components/site/Container";
-import { blogApi, personalApi, projectApi } from "@/lib/api";
+import { blogApi, personalApi, projectApi } from "@/lib/public-api";
 import { toHomePersonalInfo, toHomePost, toHomeProject, toHomeSkill } from "@/lib/home-payload";
 import HomeHeroSection from "./home/HomeHeroSection";
 import HomeContributionsSection from "./home/HomeContributionsSection";

@@ -20,7 +20,7 @@ async function setup(t, {
   const sent = [], notices = [], requests = [];
   const page = loadWithMocks(path.resolve(__dirname, '../src/app/(site)/contact/ContactPageContent.tsx'), {
     react: harness.react,
-    '@/lib/api': {
+    '@/lib/public-api': {
       api: { get: async endpoint => {
         requests.push(endpoint);
         if (endpoint === '/settings') return { success: true, data: settings };

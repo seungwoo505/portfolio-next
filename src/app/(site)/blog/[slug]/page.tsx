@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { cache } from "react";
+import { cache, Suspense } from "react";
 import BlogPostClient from "./BlogPostClient";
+import BlogComments from "./BlogComments";
+import type { BlogComment } from "@/hooks/useCommentList";
 import { getReadingTimeMinutes } from "@/lib/blog-reading-time";
 import { contentImage, generateMetadata as createMetadata, pageAuthor, pageKeywords } from "@/lib/seo";
 import { getPublicPage, type PublicSite } from "@/lib/public-site-data";
@@ -57,6 +59,17 @@ async function getPost(slug: string): Promise<BlogPost | null> {
 }
 
 const getPage = cache((slug: string) => getPublicPage(() => getPost(slug)));
+
+async function RecentComments({ slug }: { slug: string }) {
+  const result = await serverFetch<BlogComment[]>(`/public/posts/${encodeURIComponent(slug)}/comments`, {
+    revalidateSeconds: 0,
+    init: { signal: AbortSignal.timeout(800) },
+  }).catch(() => null);
+  const initial = result?.success && Array.isArray(result.data)
+    ? { data: result.data, next: result.next ?? null }
+    : undefined;
+  return <BlogComments key={slug} slug={slug} initial={initial} />;
+}
 
 function toJsonLd(data: unknown): string {
   return JSON.stringify(data).replace(/</g, "\\u003c");
@@ -148,7 +161,11 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
         key={slug}
         slug={slug}
         showRelated={settingEnabled(site.settings.enable_projects)}
-        showComments={site.settings.enable_comments === true && site.settings.enable_blog !== false}
+        comments={site.settings.enable_comments === true && site.settings.enable_blog !== false && (
+          <Suspense fallback={<p className="muted-text text-sm" role="status">댓글을 불러오고 있습니다.</p>}>
+            <RecentComments slug={slug} />
+          </Suspense>
+        )}
         initialPost={{ ...post, content_html: undefined, content_json: undefined, content_text: undefined, content: '' }}
         initialContentHtml={html}
         initialContents={items}

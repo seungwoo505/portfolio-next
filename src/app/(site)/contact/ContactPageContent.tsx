@@ -3,7 +3,7 @@ import AppToaster from '@/components/AppToaster';
 import { useState, useEffect, useRef } from "react";
 import Link from 'next/link';
 import { contactDescription, contactNoticeText, publicText, settingEnabled } from '@/lib/public-settings';
-import { api, contactApi } from "@/lib/api";
+import { api, contactApi } from "@/lib/public-api";
 import { ApiRequestError, getApiResponseMessage } from "@/lib/api-client";
 import { ContactMessage, SiteSettings } from "@/types";
 import ScrollProgress from "@/components/ScrollProgress";

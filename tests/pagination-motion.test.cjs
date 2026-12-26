@@ -32,7 +32,7 @@ for (const section of ['projects', 'blog']) for (const preference of ['os', 'app
     const page = loadWithMocks(path.resolve(__dirname, `../src/app/(site)/${section}/${client}.tsx`), {
       react: harness.react, 'next/link': noop, 'react-hot-toast': Object.assign(noop, { error() {} }),
       '@/components/Pagination': Pagination, '@/components/ScrollProgress': noop, '@/components/ProjectCoverImage': noop,
-      '@/lib/api': {
+      '@/lib/public-api': {
         projectApi: { getAllProjects: async () => ({ success: true, data: items }) },
         blogApi: { getAllPosts: async () => ({ success: true, data: items }), getTags: async () => ({ success: true, data: [] }) },
         api: { get: async endpoint => ({ success: true, data: endpoint === '/settings' ? {} : [] }) },

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from 'react';
-import { api } from '@/lib/api';
+import { api } from '@/lib/public-api';
 import { cardParams, type CardFacets, type ListQuery, type ListSeed } from './public-content-list';
 
 type Page<T> = { items: T[]; total: number; facets: CardFacets };

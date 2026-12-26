@@ -1,14 +1,14 @@
 'use client';
 
 import { useCallback, useRef, useState, type FormEvent } from 'react';
-import { api } from '@/lib/api';
-import { commentTime, useCommentList, type BlogComment } from '@/hooks/useCommentList';
+import { api } from '@/lib/public-api';
+import { commentTime, useCommentList, type BlogComment, type CommentPage } from '@/hooks/useCommentList';
 import { ensureApiSuccess, getErrorMessage } from '@/utils/api-response';
 
-export default function BlogComments({ slug }: { slug: string }) {
+export default function BlogComments({ slug, initial }: { slug: string; initial?: CommentPage<BlogComment> }) {
   const endpoint = '/public/posts/' + encodeURIComponent(slug) + '/comments';
   const fetchPage = useCallback((before?: number) => api.get<BlogComment[]>(endpoint, before ? { before } : undefined), [endpoint]);
-  const { rows, busy, error, next, load } = useCommentList(fetchPage);
+  const { rows, busy, error, next, load } = useCommentList(fetchPage, initial);
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState('');
   const [failure, setFailure] = useState('');

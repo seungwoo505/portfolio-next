@@ -262,7 +262,7 @@ async function renderDetail(t, kind, content) {
     'next/image': passthrough,
     '@/components/ProjectCoverImage': passthrough,
     'react-hot-toast': { error() {} },
-    '@/lib/api': {
+    '@/lib/public-api': {
       blogApi: { incrementViewCount: async () => ({ success: true }) },
       projectApi: { incrementViewCount: async () => ({ success: true }) },
     },
