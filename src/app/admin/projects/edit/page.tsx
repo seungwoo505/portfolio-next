@@ -45,7 +45,7 @@ const initialFormData: AdminProjectForm = {
 function EditProjectContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const projectSlug = searchParams.get("slug");
+  const projectSlug = searchParams?.get("slug");
   const [formData, setFormData] = useState<AdminProjectForm>(initialFormData);
   const [availableTags, setAvailableTags] = useState<AdminTagOption[]>([]);
   const [selectedTags, setSelectedTags] = useState<AdminTagOption[]>([]);

@@ -34,7 +34,7 @@ function EditUserContent() {
   const isSuperAdmin = useRole('super_admin');
   const router = useRouter();
   const searchParams = useSearchParams();
-  const userId = searchParams.get('id');
+  const userId = searchParams?.get('id');
   const [user, setUser] = useState<AdminUser | null>(null);
   const [formData, setFormData] = useState<AdminEditUserForm>({
     username: '',

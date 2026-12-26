@@ -24,7 +24,7 @@ export function HomeFeaturedProjects({ loading, projects }: { loading: boolean; 
             prefetch={false} className="work-link">
             <span className="work-index" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
             <div className="work-name">
-              {project.image_url && <ProjectCoverImage transitionKey={project.slug} src={project.image_url} alt=""
+              {project.image_url && <ProjectCoverImage fitPortrait transitionKey={project.slug} src={project.image_url} alt=""
                 className="project-cover work-thumbnail" sizes="64px" fallback={<ProjectPoster slug={project.slug} />} />}
               <div className="work-copy">
                 <h3>{project.title}</h3>

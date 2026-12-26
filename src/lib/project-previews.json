@@ -1,5 +1,18 @@
 {
-  "https://github.com/user-attachments/assets/a88a3dba-b22b-4ad0-a9f3-60f0f53ee781": "/images/project-previews/recipe-3eaf470653.webp",
-  "https://github.com/user-attachments/assets/51650964-d1d8-47aa-ad34-6dc2b639a614": "/images/project-previews/mobile-plans-0fcea60268.webp",
-  "https://github.com/user-attachments/assets/9ef81647-4677-4267-9436-361011f8dc25": "/images/project-previews/snac-daa9e34d3f.webp"
+  "https://github.com/user-attachments/assets/a88a3dba-b22b-4ad0-a9f3-60f0f53ee781": {
+    "preview": "/images/project-previews/recipe-3eaf470653.webp",
+    "slug": "반려동물-레시피-공유-플랫폼",
+    "sha256": "6a2aa753e0f7e7a0d52b5e85a3006e4d7986de35b0f881f36eb9b770de4bd89a",
+    "portrait": true
+  },
+  "https://github.com/user-attachments/assets/51650964-d1d8-47aa-ad34-6dc2b639a614": {
+    "preview": "/images/project-previews/mobile-plans-0fcea60268.webp",
+    "portrait": true
+  },
+  "https://github.com/user-attachments/assets/9ef81647-4677-4267-9436-361011f8dc25": {
+    "preview": "/images/project-previews/snac-daa9e34d3f.webp",
+    "slug": "데이터-거래-플랫폼",
+    "sha256": "6ca43dc84521a7caf137270e5fc049af5b46c4394d5a87ce9deb1bf2b3c884bf",
+    "portrait": false
+  }
 }

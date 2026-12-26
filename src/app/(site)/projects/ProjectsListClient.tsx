@@ -1,12 +1,13 @@
 "use client";
 import Link from "next/link";
+import { preconnect } from "react-dom";
 import ContentTitle from "@/components/site/ContentTitle";
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { isProjectFlagEnabled, projectLinks, projectTechnologyNames } from '@/utils/project-state';
 import { contentDate, compareCards, isViewCount, projectSearchFields, projectSummary, textMatcher, type ProjectSummary } from "@/lib/content-summary";
 import { listSize, profileGithub, searchEnabled } from "@/lib/public-settings";
 import ScrollProgress from "@/components/ScrollProgress";
-import { projectPreview } from "@/lib/project-preview";
+import { projectImageOrigins, projectPreview } from "@/lib/project-preview";
 import ProjectCoverImage from "@/components/ProjectCoverImage";
 import ProjectPoster from "@/components/site/ProjectPoster";
 import { projectApi, api } from "@/lib/api";
@@ -260,10 +261,18 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
                 const date = contentDate(project.created_at);
                 const featured = isProjectFlagEnabled(project.is_featured ?? project.featured);
                 const href = `/projects/${encodeURIComponent(project.slug)}`;
+                const original = project.featured_image?.trim() || project.image_url?.trim() || '';
+                const prepareImage = () => {
+                  const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
+                  for (const origin of projectImageOrigins(original, project.slug, connection?.saveData)) preconnect(origin);
+                };
                 return (
-                  <article data-reveal data-layout-id={project.id} data-project-card={project.slug} key={project.id} className="project-card surface-card group flex min-w-0 flex-col overflow-hidden">
+                  <article data-reveal data-layout-id={project.id} data-project-card={project.slug} key={project.id}
+                    onPointerEnter={event => { if (event.pointerType === 'mouse') prepareImage(); }}
+                    onFocus={event => { if (event.target.matches('a[data-project-link]:focus-visible')) prepareImage(); }}
+                    className="project-card surface-card group flex min-w-0 flex-col overflow-hidden">
                     <Link data-project-link={project.slug} {...listDetailLink(href, 'cover')} aria-label={`${project.title} 상세 보기`} className="block overflow-hidden border-b border-zinc-200 dark:border-zinc-800">
-                      <ProjectCoverImage transitionKey={project.slug} src={projectPreview(project.thumbnail_image, project.featured_image?.trim() || project.image_url?.trim())} alt=""
+                      <ProjectCoverImage transitionKey={project.slug} src={projectPreview(project.thumbnail_image, original)} alt=""
                         className="project-cover aspect-[16/10] w-full" fitPortrait
                         sizes="(min-width: 1440px) 600px, (min-width: 1024px) calc(43vw - 1rem), (min-width: 768px) calc(45vw - 1rem), 88vw"
                         priority={index === 0} fallback={<ProjectPoster slug={project.slug} />} />

@@ -22,6 +22,7 @@ type PendingImage = {
   overlay: HTMLDivElement;
   image: HTMLImageElement;
   imageSize: Size;
+  preview?: string;
   imageAnimation?: Animation;
   targetAnimation?: Animation;
   source: DOMRect;
@@ -34,12 +35,13 @@ type PendingImage = {
   preparing: boolean;
 };
 
-function coverScale(frame: Size, image: Size) {
-  return Math.max(frame.width / image.width, frame.height / image.height);
+function imageScale(frame: Size, image: Size, fit: string) {
+  const scale = fit === 'contain' ? Math.min : Math.max;
+  return scale(frame.width / image.width, frame.height / image.height);
 }
 
-function photoTransform(source: Size, frame: Size, image: Size) {
-  const scale = coverScale(frame, image);
+function photoTransform(source: Size, frame: Size, image: Size, fit: string) {
+  const scale = imageScale(frame, image, fit);
   return `scale(${scale * source.width / frame.width}, ${scale * source.height / frame.height})`;
 }
 
@@ -90,7 +92,8 @@ export function startProjectImageTransitions(root: HTMLElement): () => void {
     if (path !== current.sourcePath && !destinationMatches) { reset(); return; }
     if (current.preparing) return;
     const target = findImage(current.key, current.role);
-    if (!target || !imageAt(target)) return;
+    if (!target) return;
+    if (current.preview !== target.dataset.projectPreview) { reset(); return; }
     current.preparing = true;
     // Let the native router finish its layout and scroll restoration first.
     current.frames.push(window.requestAnimationFrame(() => {
@@ -98,19 +101,19 @@ export function startProjectImageTransitions(root: HTMLElement): () => void {
         if (pending !== current || stopped) return;
         if (reduced() || !target.isConnected || !visible(target) || performance.now() - current.startedAt > 750) { reset(); return; }
         const rect = target.getBoundingClientRect();
-        const targetImage = imageAt(target);
-        if (!targetImage) { reset(); return; }
+        // 같은 카드가 이미 표시된 경우에만 그 미리보기로 원본 수신 중 전환한다.
+        const targetImage = current.preview ? target.querySelector('img') : imageAt(target);
+        if (!targetImage || current.preview !== target.dataset.projectPreview) { reset(); return; }
         const scaleX = rect.width / current.source.width;
         const scaleY = rect.height / current.source.height;
         const middleFrame = { width: (current.source.width + rect.width) / 2, height: (current.source.height + rect.height) / 2 };
-        const destinationScale = window.getComputedStyle(targetImage).scale;
-        // Compensate for the frame's axis scaling, keeping the photo centered and covered.
+        const { scale: destinationScale, objectFit } = window.getComputedStyle(targetImage);
         current.imageAnimation = current.image.animate([
           { scale: current.image.style.scale, transform: 'scale(1, 1)' },
-          { transform: photoTransform(current.source, middleFrame, current.imageSize), offset: 0.5 },
+          { transform: photoTransform(current.source, middleFrame, current.imageSize, objectFit), offset: 0.5 },
           {
             scale: destinationScale && destinationScale !== 'none' ? destinationScale : '1',
-            transform: photoTransform(current.source, rect, current.imageSize),
+            transform: photoTransform(current.source, rect, current.imageSize, objectFit),
           },
         ], TRANSITION_TIMING);
         const previousOpacity = target.style.opacity;
@@ -156,7 +159,7 @@ export function startProjectImageTransitions(root: HTMLElement): () => void {
     const imageStyle = window.getComputedStyle(image);
     // Let the outer frame crop the full photo so a wider destination can reveal its edges.
     const naturalSize = { width: image.naturalWidth, height: image.naturalHeight };
-    const scale = coverScale(sourceRect, naturalSize);
+    const scale = imageScale(sourceRect, naturalSize, imageStyle.objectFit);
     const imageSize = { width: naturalSize.width * scale, height: naturalSize.height * scale };
     Object.assign(clone.style, {
       position: 'absolute', top: '50%', left: '50%', translate: '-50% -50%', maxWidth: 'none',
@@ -165,7 +168,7 @@ export function startProjectImageTransitions(root: HTMLElement): () => void {
     });
     overlay.append(clone);
     doc.body.append(overlay);
-    const next: PendingImage = { key, role, overlay, image: clone, imageSize, source: sourceRect, sourcePath: window.location.pathname, startedAt: performance.now(), timer: 0, frames: [], restore() {}, preparing: false };
+    const next: PendingImage = { key, role, overlay, image: clone, imageSize, preview: source.dataset.projectPreview, source: sourceRect, sourcePath: window.location.pathname, startedAt: performance.now(), timer: 0, frames: [], restore() {}, preparing: false };
     pending = next;
     next.timer = window.setTimeout(() => { if (pending === next) reset(); }, 1200);
     prepareTarget();

@@ -49,7 +49,10 @@ test('등록되지 않은 원격 프로젝트 이미지는 Next host 오류 없�
   assert.doesNotThrow(() => { props = imageProps(element.props); });
   assert.equal(props.src, src);
   assert.equal(props.srcSet, undefined);
-  element.props.onError();
+  const image = new EventTarget();
+  const cleanup = element.props.ref(image);
+  image.dispatchEvent(new Event('error'));
+  cleanup();
   await harness.flush();
   assert.equal(nodes(harness.tree(), node => node.type === Image).length, 0);
 });

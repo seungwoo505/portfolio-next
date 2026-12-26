@@ -31,7 +31,7 @@ export default function Header({ settings = {} }: { settings?: SiteSettings } = 
   const desktopNavigation = useRef<HTMLElement>(null);
   const activeIndicator = useRef<HTMLSpanElement>(null);
   const lastIndicator = useRef<{ transform: string; width: string } | null>(null);
-  const pathname = usePathname();
+  const pathname = usePathname() ?? '';
   useLayoutEffect(() => {
     const root = document.documentElement;
     if (settings.show_animations !== false || root.classList.contains('reduced-motion')) return;

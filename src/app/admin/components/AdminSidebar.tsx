@@ -45,7 +45,7 @@ interface AdminSidebarProps {
 }
 
 export default function AdminSidebar({ isOpen = true, onClose }: AdminSidebarProps) {
-  const pathname = usePathname();
+  const pathname = usePathname() ?? '';
   const canViewAnalytics = usePermission('dashboard.read');
   const [isDesktop, setIsDesktop] = useState<boolean | null>(null);
   const closeButton = useRef<HTMLButtonElement>(null);

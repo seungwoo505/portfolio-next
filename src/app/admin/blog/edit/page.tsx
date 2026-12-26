@@ -38,7 +38,7 @@ const initialFormData: AdminBlogPostForm = {
 function EditBlogPostContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const postSlug = searchParams.get("slug");
+  const postSlug = searchParams?.get("slug");
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [formData, setFormData] = useState<AdminBlogPostForm>(initialFormData);
   const [availableTags, setAvailableTags] = useState<AdminTagOption[]>([]);

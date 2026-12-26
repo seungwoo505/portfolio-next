@@ -193,3 +193,45 @@ test('확대된 카드 이미지는 현재 크롭에서 시작해 상세 크롭�
   assert.equal(target.style.opacity, '');
   assert.equal(env.overlays.length, 0);
 });
+
+test('세로 미리보기가 일치하면 상세 원본 수신 중에도 잘림 없이 전환하고 즉시 정리한다', t => {
+  const env = environment(t);
+  const list = env.image('a');
+  const detail = env.image('a', 'detail');
+  list.dataset.projectPreview = detail.dataset.projectPreview = '/thumb.webp';
+  Object.assign(list.querySelector('img'), { naturalWidth: 200, naturalHeight: 500, currentSrc: 'http://127.0.0.1:4318/thumb.webp' });
+  Object.assign(detail.querySelector('img'), { complete: false, naturalWidth: 0, naturalHeight: 0 });
+  const style = env.view.getComputedStyle;
+  env.view.getComputedStyle = element => ({ ...style(element), objectFit: 'contain' });
+  env.setImages([list]);
+  env.click(env.link('a'));
+  const overlay = env.overlays[0];
+  const clone = overlay.children[0];
+  assert.equal(clone.style.height, '250px');
+  assert.equal(clone.style.width, '100px');
+  detail.getBoundingClientRect = () => ({ left: 80, top: 120, width: 800, height: 450, bottom: 570, right: 880 });
+  env.setImages([detail]); env.navigate('/projects/a'); env.mutate(); env.flushFrames();
+  assert.ok(overlay.animation);
+  assert.equal(clone.animation.keyframes.at(-1).transform, 'scale(0.9, 1)');
+  overlay.animation.emit('finish');
+  assert.equal(env.overlays.length, 0);
+  assert.equal(detail.style.opacity, '');
+  assert.equal(env.timers.size, 0);
+});
+
+test('상세 표지와 맞지 않는 카드나 실패한 원본의 복제본은 상세 정보를 가리지 않는다', t => {
+  const env = environment(t);
+  for (const preview of [undefined, '/new.webp']) {
+    env.navigate('/projects');
+    const list = env.image('a');
+    list.dataset.projectPreview = '/old.webp';
+    env.setImages([list]);
+    env.click(env.link('a'));
+    const target = env.image('a', 'detail');
+    target.dataset.projectPreview = preview;
+    target.querySelector('img').complete = false;
+    env.setImages([target]); env.navigate('/projects/a'); env.mutate(); env.flushFrames();
+    assert.equal(env.overlays.length, 0);
+    assert.equal(env.timers.size, 0);
+  }
+});

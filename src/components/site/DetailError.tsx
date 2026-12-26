@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { retryDetail } from "@/lib/retry-detail";
 
 export default function DetailError({ reset }: { reset: () => void }) {
-  const pathname = usePathname();
+  const pathname = usePathname() ?? '';
   const router = useRouter();
   const retrying = useRef(false);
   const [pending, setPending] = useState(false);

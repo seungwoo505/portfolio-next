@@ -21,7 +21,7 @@ interface AdminHeaderProps {
  */
 export default function AdminHeader({ onMenuToggle, sidebarOpen = false }: AdminHeaderProps) {
   const router = useRouter();
-  const pathname = usePathname();
+  const pathname = usePathname() ?? '';
   const { user, logout } = useAdmin();
   /**
    * @description Handles logout for admin header.tsx.

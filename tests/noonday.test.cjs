@@ -194,7 +194,10 @@ test('표지를 불러오지 못하면 대체 표지를 보여주고 새 이미�
   const image = () => nodes(harness.tree(), node => node.type === 'img')[0];
   harness.mount(Cover, { src: '/covers/one.jpg', alt: '작업', fallback });
   await harness.flush();
-  image().props.onError();
+  const target = new EventTarget();
+  const cleanup = image().props.ref(target);
+  target.dispatchEvent(new Event('error'));
+  cleanup();
   await harness.flush();
   assert.equal(image(), undefined);
   assert.equal(nodes(harness.tree(), node => node.props?.['data-artwork']).length, 1);

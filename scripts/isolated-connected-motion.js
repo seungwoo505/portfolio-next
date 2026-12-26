@@ -236,6 +236,10 @@ async function assertSupersededRouteCleanup(page) {
       await goto(page);
       const nav = page.getByRole('navigation', { name: '주요 메뉴', exact: true });
       const indicator = nav.locator('[data-nav-indicator]');
+      assert.equal(await page.locator('header a[href="/"][aria-current="page"]').first().isVisible(), true);
+      assert.equal(await indicator.isVisible(), false);
+      await nav.locator('a[href="/projects"]').click();
+      await page.waitForURL(`${baseUrl}/projects`);
       await indicator.waitFor();
       const original = await indicator.boundingBox();
       await nav.locator('a[href="/about"]').click();
@@ -253,8 +257,7 @@ async function assertSupersededRouteCleanup(page) {
       await goto(page);
       const line = page.locator('[data-hero-line]').first();
       await line.waitFor({ state: 'attached' });
-      // A stroked vertical SVG path legitimately has zero geometric width.
-      await page.locator('.hero-process-connection').waitFor({ state: 'visible' });
+      await page.locator('svg:has([data-hero-line])').first().waitFor({ state: 'visible' });
       await page.waitForTimeout(750);
       const read = () => page.evaluate(() => { const state = window.__connectedMotion; return [...state.animations.filter(call => call.kind === 'hero'), ...state.cssAnimations]; });
       const before = await read();
@@ -358,9 +361,10 @@ async function assertSupersededRouteCleanup(page) {
       await projects(page);
       await resetTrace(page);
       const image = page.locator('[data-project-image-role="list"]').first();
-      const popupPromise = context.waitForEvent('page');
-      await image.click({ modifiers: ['Control'] });
-      const popup = await popupPromise;
+      const [popup] = await Promise.all([
+        context.waitForEvent('page', { timeout: 10000 }),
+        image.click({ modifiers: ['ControlOrMeta'] }),
+      ]);
       try {
         await popup.waitForURL(url => url.origin === new URL(baseUrl).origin && url.pathname.startsWith('/projects/'), { waitUntil: 'domcontentloaded' });
         assert.equal(new URL(page.url()).pathname, '/projects');
