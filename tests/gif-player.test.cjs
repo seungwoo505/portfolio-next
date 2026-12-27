@@ -412,6 +412,7 @@ test('전송이 계속되면 제한 시간을 갱신하고 마지막 수신 뒤 
 test('같은 표지의 재방문에서는 304를 기다리지 않고 새 표지나 만료된 기록은 다시 확인한다', t => {
   for (const slow of [false, true]) {
     const first = play(t, {
+      setup: cover,
       entries: [resource('base.css', 22800, slow ? 88 : 44, slow ? 52 : 2),
         resource(src + '.preview.webp', 5218, slow ? 91 : 48, slow ? 24 : 2)],
     });
@@ -448,7 +449,7 @@ test('같은 표지의 재방문에서는 304를 기다리지 않고 새 표지�
   }
 });
 
-test('회선 기록 이후 도착한 미리보기도 목록의 다음 탭에서만 재사용한다', t => {
+test('목록에서 본 미리보기만으로 상세를 재방문한 것으로 판단하지 않는다', t => {
   const entries = [resource('base.css', 22891, 80, 70)];
   let update;
   const list = play(t, { entries, setup({ root, window }) {
@@ -463,7 +464,8 @@ test('회선 기록 이후 도착한 미리보기도 목록의 다음 탭에서�
   entries.push(resource(src + '.preview.webp', 5218, 90, 30));
   update();
   const after = list.window.localStorage.getItem('media-rate');
-  assert.notEqual(first, after);
+  assert.equal(JSON.parse(first)[1], true);
+  assert.equal(JSON.parse(after)[1], true);
   assert.equal(list.window.document.querySelector('link[rel=preload]'), null);
   const detail = play(t, {
     entries: [resource('base.css', 22891, 1, 0, { transferSize: 0 })],
@@ -473,7 +475,85 @@ test('회선 기록 이후 도착한 미리보기도 목록의 다음 탭에서�
     },
   });
   detail.window.document.body.append(detail.root);
+  assert.equal(detail.video.hasAttribute('src'), false);
+  detail.image.dispatchEvent(new detail.window.Event('load'));
   assert.equal(detail.video.src, src + '.motion.mp4');
+});
+
+test('이전 버전의 목록에서 보관한 표지 목록으로 새 상세의 첫 전송 확인을 건너뛰지 않는다', t => {
+  const entries = [resource('base.css', 22000, 1, 0, { transferSize: 0 })];
+  const { root, window, image, video } = play(t, {
+    entries,
+    setup(args) {
+      cover(args);
+      args.window.localStorage.setItem('media-rate', JSON.stringify([Date.now(), false, ['e'.repeat(16)]]));
+    },
+  });
+  window.document.body.append(root);
+  assert.equal(image.src, src + '.preview.webp');
+  entries.push(resource(src + '.preview.webp', 5218, 91, 23));
+  image.dispatchEvent(new window.Event('load'));
+  assert.equal(video.src, src + '.motion.mp4');
+});
+
+test('목록 뒤 304 표지로 연 새 탭에서는 방금 받은 문서와 CSS로 회선 전환을 확인한다', t => {
+  for (const [wait, body, cssWait, cssBody, slow] of [
+    [54, 33, 42, 17, true], [55, 6, 42, 0.3, false],
+    [10, 85, 3, 59, true], [10, 62, 3, 59, false],
+    [10, 116, 3, 110, false],
+  ]) {
+    const doc = resource('https://noonday.io/', 19500, wait, body, { requestStart: 1 });
+    const entries = [resource('base.css', 22000, 1, 0, { transferSize: 0 }),
+      resource('detail.css', 521, cssWait, cssBody),
+      resource(src + '.preview.webp', 5218, 50, 1, { transferSize: 300 })];
+    const { root, window, image, video } = play(t, {
+      entries, cached: !slow,
+      setup(args) {
+        cover(args);
+        args.env.performance.getEntriesByType = type => type === 'navigation' ? [doc] : entries;
+      },
+    });
+    window.document.body.append(root);
+    assert.equal(video.hasAttribute('src'), slow, '문서 수신 시간 ' + body);
+    assert.equal(image.src, slow ? src + '.preview.webp' : src);
+  }
+});
+
+test('같은 문서의 빠른 전송은 CSS가 캐시된 새 탭에서도 작은 원본을 한 번만 준비한다', t => {
+  for (const [bytes, saveData, count] of [[1306284, false, 1], [7642260, false, 0], [1306284, true, 0]]) {
+    const doc = resource('https://noonday.io/', 19500, 54, 6, { requestStart: 1 });
+    const entries = [resource('base.css', 22000, 1, 0, { transferSize: 0 })];
+    const { root, window, video, image } = play(t, {
+      entries, cached: true, connection: { saveData },
+      setup(args) {
+        cover(args, src, bytes);
+        args.env.performance.getEntriesByType = type => type === 'navigation' ? [doc] : entries;
+      },
+    });
+    assert.equal(window.document.querySelectorAll('link[rel=preload]').length, count);
+    entries.push(resource(src + '.preview.webp', 5200, 55, 1, { transferSize: 300 }));
+    window.document.body.append(root);
+    assert.equal(video.hasAttribute('src'), saveData);
+    assert.equal(image.src, saveData ? src + '.preview.webp' : src);
+  }
+});
+
+test('다른 주소, 본문 없는 응답, 미완료 문서와 속도가 불분명한 캐시 방문은 새 판정에 쓰지 않는다', t => {
+  for (const change of [{ name: 'https://noonday.io/projects' }, { transferSize: 300 },
+    { responseEnd: 0 }, { encodedBodySize: 0 }, { cssCached: true }]) {
+    const doc = resource('https://noonday.io/', 19500, 54, change.cssCached ? 33 : 5, { requestStart: 1, ...change });
+    const entries = [resource('base.css', 22000, 1, 0, { transferSize: 0 }),
+      resource('detail.css', 521, 42, 0.2, change.cssCached ? { transferSize: 0 } : {}),
+      resource(src + '.preview.webp', 5218, 49, 1, { transferSize: 300 })];
+    const { root, window, video } = play(t, {
+      entries, cached: true, setup(args) {
+        cover(args);
+        args.env.performance.getEntriesByType = type => type === 'navigation' ? [doc] : entries;
+      },
+    });
+    window.document.body.append(root);
+    assert.equal(video.src, src + '.motion.mp4');
+  }
 });
 
 test('동시에 받은 작은 CSS 두 개와 재생기 크기 차이로 느린 전송을 확인하면 본문 전에 영상 한 건만 요청한다', async t => {

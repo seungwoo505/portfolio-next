@@ -13,8 +13,8 @@
 
   function recent(src) {
     try {
-      const [at, slow, covers] = JSON.parse(localStorage.getItem('media-rate') || '[]');
-      if (src && !(Array.isArray(covers) && covers.includes(coverId(src)))) return;
+      const [at, slow, cover] = JSON.parse(localStorage.getItem('media-rate') || '[]');
+      if (src && cover !== coverId(src)) return;
       const age = Date.now() - at;
       if (age >= 0 && age < lifetime && typeof slow === 'boolean') return slow;
     } catch {}
@@ -31,16 +31,30 @@
     const previews = resources.filter(entry => entry.name.endsWith('.gif.preview.webp'));
     const preview = src ? previews.findLast(entry => entry.name === location.origin + src + '.preview.webp')
       : previews.at(-1);
-    const covers = previews.filter(fresh).slice(-8)
-      .map(entry => coverId(entry.name.slice(location.origin.length, -'.preview.webp'.length))).filter(Boolean);
+    // 목록의 미리보기만 받은 경우에는 상세 애니메이션을 열어 본 적이 없다.
+    const cover = src && preview ? coverId(src) : undefined;
     const poster = fresh(preview) && preview.encodedBodySize >= 4096 ? preview : undefined;
     const samples = resources.filter(entry => fresh(entry) &&
       (styles.includes(entry) || entry.name.startsWith(location.origin + '/gif-player.js'))
       && entry.encodedBodySize >= 500 && entry.encodedBodySize < 8192);
-    return { sheet: fresh(base) ? base : undefined, cached: base && !fresh(base), poster, preview, samples, covers };
+    const cached = base && !fresh(base);
+    const nav = cached && performance.getEntriesByType('navigation')[0];
+    const page = fresh(nav) && nav.name === location.href.split('#')[0] && nav.encodedBodySize >= 8192 &&
+      nav.responseEnd > nav.responseStart && nav.responseEnd > cutoff ? nav : undefined;
+    const style = page && samples.find(entry => styles.includes(entry) && entry.startTime < page.responseEnd + 100);
+    return { sheet: fresh(base) ? base : undefined, cached, poster, preview, samples, cover, style, page };
   }
 
-  function measure({ sheet, cached, poster, samples }) {
+  function measure({ sheet, cached, poster, samples, page, style }) {
+    // 새 탭에서 기본 CSS와 표지가 모두 캐시되면 새 문서와 상세 CSS의 전송을 비교한다.
+    if (page && !poster && !limited()) {
+      if (speed(page) > 8) return false;
+      if (style && bodyTime(style) >= 24 && page.requestStart > 0) {
+        const gap = Math.max(1, page.responseEnd - page.requestStart - style.duration);
+        return (page.encodedBodySize - style.encodedBodySize) * 0.008 / gap < 7.5;
+      }
+      if (style && bodyTime(style) >= 4 && speed(page) < 5.5) return true;
+    }
     if (cached && poster && speed(poster) < 5.3 && bodyTime(poster) >= 7.5) return true;
     if (!limited()) {
       if (poster && speed(poster) > 6) return false;
@@ -88,10 +102,10 @@
     const state = signals(src);
     const slow = measure(state);
     if (slow !== undefined) {
-      const key = [slow, ...state.covers].join();
+      const key = [slow, state.cover].join();
       if (key === saved) return slow;
       saved = key;
-      try { localStorage.setItem('media-rate', JSON.stringify([Date.now(), slow, state.covers])); } catch {}
+      try { localStorage.setItem('media-rate', JSON.stringify([Date.now(), slow, state.cover])); } catch {}
     }
     return slow;
   }
@@ -272,8 +286,8 @@
       if (image.loading !== 'lazy' && document.querySelector('meta[name="noonday-cover"]')?.content === src) {
         // 직전에 받은 같은 표지는 304를 기다리지 않는다. 처음 여는 표지로는 새 회선을 확인한다.
         if (!waited && !prepared && !saving() && !image.complete) {
-          const { cached, preview } = signals(src);
-          if (cached && !preview && recent(src) === undefined) {
+          const state = signals(src);
+          if (state.cached && !state.preview && recent(src) === undefined && measure(state) === undefined) {
             const resume = () => {
               this.stop?.();
               this.started = false;
