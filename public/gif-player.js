@@ -95,10 +95,11 @@
           const script = samples.find(entry => entry.encodedBodySize >= 3500 && entry.name.startsWith(location.origin + '/gif-player.js'));
           const tiny = script && samples.filter(entry => entry.encodedBodySize < 1024 &&
             Math.abs(entry.startTime - script.startTime) < 20);
-          if (tiny?.length >= 2 && tiny.every(entry => bodyTime(entry) >= 4) && speed(script) < 1.7) {
+          if (tiny?.length >= 2 && tiny.every(entry => bodyTime(entry) >= 4) && speed(script) < 2) {
             const first = tiny.reduce((a, b) => a.duration < b.duration ? a : b);
             const gap = Math.max(1, script.duration - first.duration);
-            if ((script.encodedBodySize - first.encodedBodySize) * 0.008 / gap < 1.8) return true;
+            const additional = (script.encodedBodySize - first.encodedBodySize) * 0.008 / gap;
+            if (additional < (speed(script) < 1.7 ? 1.8 : 1.35)) return true;
           }
         }
         const [a, b] = samples.sort((a, b) => speed(b) - speed(a));

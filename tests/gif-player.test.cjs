@@ -752,6 +752,19 @@ test('동시에 받은 작은 CSS 두 개와 재생기 크기 차이로 느린 �
   assert.equal(window.document.querySelector('link[rel=preload]'), null);
 });
 
+test('작은 CSS보다 재생기 전송이 더 늦고 본문도 느리면 큰 CSS를 기다리지 않는다', t => {
+  const css = [resource('a.css', 588, 48, 13), resource('b.css', 521, 48, 12)];
+  const player = 'https://noonday.io/gif-player.js?v=8';
+  for (const [wait, body, early] of [[74, 26, true], [61, 26, false], [74, 22, false]]) {
+    const state = { urls: [], bytes: [] };
+    play(t, {
+      entries: [...css, resource(player, 5835, wait, body)],
+      setup(args) { streamStub(state)(args); cover(args); },
+    });
+    assert.deepEqual(state.urls, early ? [new URL(src).pathname + '.stream.mp4'] : [], `응답 대기 ${wait}ms, 본문 ${body}ms`);
+  }
+});
+
 test('공통 지연과 서로 다른 시점의 요청이나 단독 소형 CSS로는 미리 영상을 선택하지 않는다', t => {
   const first = resource('a.css', 588, 10, 103);
   const second = resource('b.css', 521, 10, 105);
