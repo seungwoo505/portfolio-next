@@ -1,7 +1,9 @@
 (() => {
   if (typeof customElements === 'undefined' || customElements.get('noonday-gif')) return;
 
-  const valid = src => /^\/api\/media\/[a-f0-9]{64}(?:-p)?\.gif$/.test(src);
+  const media = /^\/api\/media\/([a-f0-9]{64})(?:-p)?\.gif$/;
+  const valid = src => media.test(src);
+  const coverId = src => media.exec(src)?.[1].slice(0, 16);
   const saving = () => navigator.connection?.saveData ||
     ['slow-2g', '2g', '3g'].includes(navigator.connection?.effectiveType);
   const limited = () => navigator.connection?.downlink > 0 && navigator.connection.downlink <= 1;
@@ -9,9 +11,10 @@
   const speed = entry => entry.encodedBodySize * 0.008 / bodyTime(entry);
   const lifetime = 120000;
 
-  function recent() {
+  function recent(src) {
     try {
-      const [at, slow] = JSON.parse(localStorage.getItem('media-rate') || '[]');
+      const [at, slow, covers] = JSON.parse(localStorage.getItem('media-rate') || '[]');
+      if (src && !(Array.isArray(covers) && covers.includes(coverId(src)))) return;
       const age = Date.now() - at;
       if (age >= 0 && age < lifetime && typeof slow === 'boolean') return slow;
     } catch {}
@@ -25,13 +28,16 @@
     // 캐시와 304는 실제로 받은 본문이 없어서 현재 회선을 판단할 수 없다.
     const fresh = entry => entry?.transferSize > 300 && entry.responseStart > 0;
     const base = styles.find(entry => entry.encodedBodySize >= 14000);
-    const preview = resources.findLast(entry => src ? entry.name === location.origin + src + '.preview.webp'
-      : entry.name.endsWith('.gif.preview.webp'));
+    const previews = resources.filter(entry => entry.name.endsWith('.gif.preview.webp'));
+    const preview = src ? previews.findLast(entry => entry.name === location.origin + src + '.preview.webp')
+      : previews.at(-1);
+    const covers = previews.filter(fresh).slice(-8)
+      .map(entry => coverId(entry.name.slice(location.origin.length, -'.preview.webp'.length))).filter(Boolean);
     const poster = fresh(preview) && preview.encodedBodySize >= 4096 ? preview : undefined;
     const samples = resources.filter(entry => fresh(entry) &&
       (styles.includes(entry) || entry.name.startsWith(location.origin + '/gif-player.js'))
       && entry.encodedBodySize >= 500 && entry.encodedBodySize < 8192);
-    return { sheet: fresh(base) ? base : undefined, cached: base && !fresh(base), poster, preview, samples };
+    return { sheet: fresh(base) ? base : undefined, cached: base && !fresh(base), poster, preview, samples, covers };
   }
 
   function measure({ sheet, cached, poster, samples }) {
@@ -50,7 +56,18 @@
           // 다른 파일도 함께 받으므로 큰 CSS 한 개로 계산한 값은 회선 속도의 하한이다.
           if (shared && (sheet.encodedBodySize - first.encodedBodySize) * 0.008 / gap > 4) return false;
         }
-        if (!sheet && !cached && samples.every(entry => bodyTime(entry) >= 24)) return;
+        if (!sheet && !cached) {
+          // 작은 CSS 둘과 함께 요청한 재생기의 추가 전송까지 느리면 큰 CSS를 기다릴 필요가 없다.
+          const script = samples.find(entry => entry.encodedBodySize >= 3500 && entry.name.startsWith(location.origin + '/gif-player.js'));
+          const tiny = script && samples.filter(entry => entry.encodedBodySize < 1024 &&
+            Math.abs(entry.startTime - script.startTime) < 20);
+          if (tiny?.length >= 2 && tiny.every(entry => bodyTime(entry) >= 4) && speed(script) < 1.7) {
+            const first = tiny.reduce((a, b) => a.duration < b.duration ? a : b);
+            const gap = Math.max(1, script.duration - first.duration);
+            if ((script.encodedBodySize - first.encodedBodySize) * 0.008 / gap < 1.8) return true;
+          }
+          if (samples.every(entry => bodyTime(entry) >= 24)) return;
+        }
         const [a, b] = samples.sort((a, b) => speed(b) - speed(a));
         const size = a.encodedBodySize + b.encodedBodySize;
         if (size >= 1100 && (speed(b) > 6.5 ||
@@ -68,10 +85,13 @@
   // 목록에서 잰 값도 공유하되 새 탭에서 실제 전송을 관측하면 즉시 대체한다.
   let saved;
   function measureAndStore(src) {
-    const slow = measure(signals(src));
-    if (slow !== undefined && saved !== slow) {
-      saved = slow;
-      try { localStorage.setItem('media-rate', JSON.stringify([Date.now(), slow])); } catch {}
+    const state = signals(src);
+    const slow = measure(state);
+    if (slow !== undefined) {
+      const key = [slow, ...state.covers].join();
+      if (key === saved) return slow;
+      saved = key;
+      try { localStorage.setItem('media-rate', JSON.stringify([Date.now(), slow, state.covers])); } catch {}
     }
     return slow;
   }
@@ -250,10 +270,10 @@
       if (!this.isConnected || this.started) return;
       let first;
       if (image.loading !== 'lazy' && document.querySelector('meta[name="noonday-cover"]')?.content === src) {
-        // 캐시된 CSS만 보이는 탭에서는 새 표지가 도착하기 전까지 이전 회선 기록을 확정하지 않는다.
+        // 직전에 받은 같은 표지는 304를 기다리지 않는다. 처음 여는 표지로는 새 회선을 확인한다.
         if (!waited && !prepared && !saving() && !image.complete) {
           const { cached, preview } = signals(src);
-          if (cached && !preview) {
+          if (cached && !preview && recent(src) === undefined) {
             const resume = () => {
               this.stop?.();
               this.started = false;

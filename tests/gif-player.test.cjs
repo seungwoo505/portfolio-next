@@ -408,3 +408,106 @@ test('전송이 계속되면 제한 시간을 갱신하고 마지막 수신 뒤 
   assert.equal(state.signal.aborted, true);
   assert.equal(video.src, src + '.motion.mp4');
 });
+
+test('같은 표지의 재방문에서는 304를 기다리지 않고 새 표지나 만료된 기록은 다시 확인한다', t => {
+  for (const slow of [false, true]) {
+    const first = play(t, {
+      entries: [resource('base.css', 22800, slow ? 88 : 44, slow ? 52 : 2),
+        resource(src + '.preview.webp', 5218, slow ? 91 : 48, slow ? 24 : 2)],
+    });
+    const record = first.window.localStorage.getItem('media-rate');
+    assert.ok(record && !record.includes('https://'));
+    assert.equal(JSON.parse(record)[1], slow);
+    for (const mode of ['same', 'different', 'expired', 'changed']) {
+      const entries = [resource('base.css', 22800, 1, 0, { transferSize: 0 })];
+      const other = src.replace('e'.repeat(64), 'c'.repeat(64));
+      if (mode === 'changed') entries.push(resource(src + '.preview.webp', 5218, 80, slow ? 1 : 20));
+      const { window, root, image, video } = play(t, {
+        entries,
+        setup(args) {
+          const value = JSON.parse(record);
+          if (mode === 'expired') value[0] -= 121000;
+          args.window.localStorage.setItem('media-rate', JSON.stringify(value));
+          if (mode === 'different') {
+            args.root.dataset.src = other;
+            args.image.src = other + '.preview.webp';
+          }
+          cover(args, args.root.dataset.src);
+        },
+      });
+      window.document.body.append(root);
+      if (mode === 'different' || mode === 'expired') {
+        assert.equal(video.hasAttribute('src'), false);
+        assert.ok(image.src.endsWith('.preview.webp'));
+      } else {
+        const useVideo = mode === 'changed' ? !slow : slow;
+        assert.equal(video.hasAttribute('src'), useVideo);
+        assert.equal(image.src, useVideo ? src + '.preview.webp' : src);
+      }
+    }
+  }
+});
+
+test('회선 기록 이후 도착한 미리보기도 목록의 다음 탭에서만 재사용한다', t => {
+  const entries = [resource('base.css', 22891, 80, 70)];
+  let update;
+  const list = play(t, { entries, setup({ root, window }) {
+    root.remove();
+    window.PerformanceObserver = class {
+      constructor(fn) { update = fn; }
+      observe() {}
+      disconnect() {}
+    };
+  } });
+  const first = list.window.localStorage.getItem('media-rate');
+  entries.push(resource(src + '.preview.webp', 5218, 90, 30));
+  update();
+  const after = list.window.localStorage.getItem('media-rate');
+  assert.notEqual(first, after);
+  assert.equal(list.window.document.querySelector('link[rel=preload]'), null);
+  const detail = play(t, {
+    entries: [resource('base.css', 22891, 1, 0, { transferSize: 0 })],
+    setup(args) {
+      args.window.localStorage.setItem('media-rate', after);
+      cover(args);
+    },
+  });
+  detail.window.document.body.append(detail.root);
+  assert.equal(detail.video.src, src + '.motion.mp4');
+});
+
+test('동시에 받은 작은 CSS 두 개와 재생기 크기 차이로 느린 전송을 확인하면 본문 전에 영상 한 건만 요청한다', async t => {
+  const state = { urls: [], bytes: [] };
+  const entries = [resource('a.css', 588, 51, 12), resource('b.css', 521, 56, 13),
+    resource('https://noonday.io/gif-player.js?v=5', 4900, 60, 35)];
+  const { root, window, image } = play(t, {
+    entries, setup(args) { streamStub(state)(args); cover(args); },
+  });
+  assert.equal(state.urls.length, 1);
+  entries.push(resource('base.css', 22891, 64, 75));
+  window.document.body.append(root);
+  await flush();
+  assert.equal(state.urls.length, 1);
+  assert.equal(image.src, src + '.preview.webp');
+  assert.equal(window.document.querySelector('link[rel=preload]'), null);
+});
+
+test('공통 지연과 서로 다른 시점의 요청이나 단독 소형 CSS로는 미리 영상을 선택하지 않는다', t => {
+  const first = resource('a.css', 588, 10, 103);
+  const second = resource('b.css', 521, 10, 105);
+  const player = resource('https://noonday.io/gif-player.js?v=5', 4900, 10, 137);
+  for (const entries of [
+    [first, second, { ...player, duration: 122, responseEnd: 123 }],
+    [first, second, { ...player, startTime: 51, responseStart: 61, responseEnd: 198 }],
+    [first, player],
+    [first, second, { ...player, transferSize: 300 }],
+    [first, second, { ...player, name: 'https://noonday.io/_next/static/other.css' }],
+  ]) {
+    const state = { urls: [], bytes: [] };
+    const { window } = play(t, {
+      entries, setup(args) { streamStub(state)(args); cover(args); },
+    });
+    assert.deepEqual(state.urls, []);
+    assert.equal(window.localStorage.getItem('media-rate'), null);
+  }
+});
