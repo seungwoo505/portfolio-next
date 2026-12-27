@@ -5,7 +5,8 @@ const { readFileSync } = require('node:fs');
 const { JSDOM } = require('jsdom');
 
 const src = 'https://noonday.io/api/media/' + 'e'.repeat(64) + '.gif';
-function play(t, { connection, sheet, codec = true, blocked = false, cached, previewLoaded, background } = {}) {
+function play(t, { connection, sheet, codec = true, blocked = false, cached, previewLoaded, background,
+  entries = [], setup, age = 0 } = {}) {
   const dom = new JSDOM('<noonday-gif data-src="' + src + '"><img src="' + src + '.preview.webp"><video hidden></video></noonday-gif>', { url: 'https://noonday.io/' });
   const { window } = dom;
   t.after(() => window.close());
@@ -19,21 +20,85 @@ function play(t, { connection, sheet, codec = true, blocked = false, cached, pre
   if (background) image.style.backgroundImage = 'url("' + image.src + '")';
   const changes = new window.MutationObserver(() => {});
   changes.observe(image, { attributeFilter: ['src'], attributeOldValue: true });
-  video.canPlayType = () => codec ? 'probably' : '';
+  window.HTMLVideoElement.prototype.canPlayType = () => codec ? 'probably' : '';
   video.load = () => {};
   video.play = async () => {
     if (blocked) throw new window.DOMException('자동 재생 제한', 'NotAllowedError');
     video.dispatchEvent(new window.Event('playing'));
   };
-  if (cached) window.localStorage.setItem('media-rate', JSON.stringify([Date.now(), true]));
+  if (cached !== undefined) window.localStorage.setItem('media-rate', JSON.stringify([Date.now() - age, cached]));
   const env = {
     customElements: window.customElements, HTMLElement: window.HTMLElement, document: window.document,
     navigator: { connection }, localStorage: window.localStorage, location: window.location, URL, window,
-    performance: { getEntriesByType: () => sheet ? [{ name: 'https://noonday.io/_next/static/a.css', encodedBodySize: 30000, transferSize: 30300, ...sheet }] : [] },
+    performance: { getEntriesByType: () => sheet ? [resource('a.css', 30000, 0, 20, sheet), ...entries] : entries },
   };
+  setup?.({ env, window, root, image, video });
   runInNewContext(readFileSync(require.resolve('../public/gif-player.js'), 'utf8'), env);
-  return { image, video, window, changes };
+  return { image, video, window, changes, root };
 }
+
+function resource(file, size, wait, body, extra) {
+  return {
+    name: file.startsWith('https://') ? file : 'https://noonday.io/_next/static/' + file,
+    encodedBodySize: size, transferSize: size + 300, startTime: 1, responseStart: wait + 1,
+    responseEnd: wait + body + 1, duration: wait + body, ...extra,
+  };
+}
+
+test('목록에서도 실제 전송한 CSS로 다음 탭의 회선을 기록하고 매체를 미리 받지 않는다', t => {
+  const entries = [];
+  let update;
+  const { window, image, video } = play(t, {
+    entries,
+    setup({ root, window }) {
+      root.remove();
+      window.PerformanceObserver = class {
+        constructor(callback) { update = callback; }
+        observe() {}
+        disconnect() {}
+      };
+    },
+  });
+  entries.push(resource('base.css', 22800, 84, 51));
+  assert.equal(typeof update, 'function');
+  update();
+  assert.equal(JSON.parse(window.localStorage.getItem('media-rate'))[1], true);
+  assert.equal(window.document.querySelector('link[rel=preload]'), null);
+  assert.equal(image.src, src + '.preview.webp');
+  assert.equal(video.hasAttribute('src'), false);
+});
+
+test('캐시 적중이나 304를 회선 기록으로 간주하지 않고 유효한 기록만 쓴다', t => {
+  for (const transferSize of [0, 300]) {
+    const { video } = play(t, { cached: true, sheet: { transferSize, responseStart: 15, responseEnd: 17 } });
+    assert.equal(video.src, src + '.motion.mp4');
+  }
+  for (const age of [-50000, 121000]) assert.equal(play(t, { cached: true, age }).image.src, src);
+});
+
+test('현재 표지와 압축 CSS가 이전 탭의 판정을 갱신하고 명시적 절약 설정을 존중한다', t => {
+  const fast = resource(src + '.preview.webp', 5200, 103, 3);
+  const slow = resource(src + '.preview.webp', 5200, 98, 22);
+  assert.equal(play(t, { cached: true, entries: [fast] }).image.src, src);
+  assert.equal(play(t, { cached: false, entries: [slow] }).video.src, src + '.motion.mp4');
+  assert.equal(play(t, { entries: [resource('base.css', 21000, 93, 34)] }).video.src, src + '.motion.mp4');
+  assert.equal(play(t, { connection: { saveData: true }, entries: [fast] }).video.src, src + '.motion.mp4');
+  assert.equal(play(t, { entries: [resource('a.css', 700, 99, 21), resource('b.css', 600, 100, 18)] }).image.src, src);
+});
+
+test('공통 응답 지연으로 큰 CSS만 느리게 관측된 고속 연결과 실제 저속을 구분한다', t => {
+  const small = [resource('a.css', 588, 95, 40), resource('b.css', 660, 94, 44)];
+  assert.equal(play(t, { entries: [...small, resource('base.css', 22000, 96, 49)] }).image.src, src);
+  assert.equal(play(t, { entries: [...small, resource('base.css', 22000, 96, 90)] }).video.src, src + '.motion.mp4');
+});
+
+test('저장소가 막힌 환경에서는 현재 전송만으로 동작하고 외부 파일은 제외한다', t => {
+  const { video } = play(t, {
+    entries: [resource('https://example.org/test.gif.preview.webp', 7200, 73, 2), resource('base.css', 22800, 84, 51)],
+    setup({ env }) { Object.defineProperty(env, 'localStorage', { get() { throw Error('차단'); } }); },
+  });
+  assert.equal(video.src, src + '.motion.mp4');
+});
 
 test('먼저 로드된 표지는 배경에 남기고 새 GIF는 전송 중에도 그릴 수 있게 연결한다', t => {
   const { image, video, changes } = play(t, { previewLoaded: true, background: true });
@@ -90,5 +155,256 @@ test('자동 재생이 차단되면 받은 영상을 직접 재생할 수 있게
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(video.controls, true);
   assert.equal(image.src, src + '.preview.webp');
+  assert.equal(video.src, src + '.motion.mp4');
+});
+
+function cover({ root, window }, url = src, bytes = 1306284) {
+  const meta = window.document.createElement('meta');
+  meta.name = 'noonday-cover';
+  meta.content = new URL(url).pathname;
+  meta.dataset.bytes = String(bytes);
+  window.document.head.appendChild(meta);
+  root.remove();
+}
+
+test('상세의 작은 원본만 현재의 빠른 전송 근거가 있을 때 한 번 선요청한다', t => {
+  const entries = [resource('a.css', 588, 40, 0.3), resource('b.css', 730, 42, 0.3)];
+  const { window, root, video, image } = play(t, { setup: cover, entries });
+  const links = () => window.document.querySelectorAll('link[rel=preload]');
+  assert.equal(links().length, 1);
+  assert.equal(links()[0].href, src);
+  assert.equal(links()[0].as, 'image');
+  assert.equal(links()[0].fetchPriority, 'high');
+  entries.push(resource('base.css', 28000, 100, 120));
+  window.document.body.append(root);
+  assert.equal(links().length, 1);
+  assert.equal(image.src, src);
+  assert.equal(video.hasAttribute('src'), false);
+});
+
+test('큰 파일, 출처 불명, 느린 전송, 저장 기록만 있는 경우에는 원본을 선요청하지 않는다', t => {
+  const fast = [resource('main.css', 29000, 41, 15)];
+  for (const options of [
+    { entries: fast, setup: args => cover(args, src, 7642260) },
+    { entries: fast, setup: args => cover(args, src, 0) },
+    { entries: fast, setup: args => cover(args, 'https://noonday.io/api/media/invalid.gif') },
+    { entries: fast, connection: { saveData: true } }, { cached: false },
+    { entries: [resource('main.css', 22000, 80, 45)] },
+  ]) {
+    const { window } = play(t, { setup: cover, ...options });
+    assert.equal(window.document.querySelector('link[rel=preload]'), null);
+  }
+});
+
+function streamStub(state, fail = '') {
+  return ({ window }) => {
+    class MediaSource extends window.EventTarget {
+      static isTypeSupported = type => type.includes('avc1.') && fail !== 'unsupported';
+      readyState = 'closed';
+      addSourceBuffer(type) {
+        state.codec = type;
+        const buffer = new window.EventTarget();
+        buffer.buffered = { length: 0 };
+        buffer.appendBuffer = data => {
+          state.bytes.push(data.length);
+          buffer.buffered = { length: 1, end: () => 0.5 };
+          queueMicrotask(() => buffer.dispatchEvent(new window.Event(fail === 'decode' ? 'error' : 'updateend')));
+        };
+        return buffer;
+      }
+      endOfStream() { state.done = true; }
+    }
+    window.MediaSource = MediaSource;
+    window.ReadableStream = ReadableStream;
+    window.URL.createObjectURL = source => {
+      queueMicrotask(() => {
+        source.readyState = 'open';
+        source.dispatchEvent(new window.Event('sourceopen'));
+      });
+      return 'blob:https://noonday.io/player';
+    };
+    window.URL.revokeObjectURL = () => { state.revoked = true; };
+    window.fetch = async (path, { signal }) => {
+      state.urls.push(path);
+      state.signal = signal;
+      if (fail === 'missing') return new Response(null, { status: 404 });
+      return new Response(new ReadableStream({
+        start(controller) {
+          const data = new Uint8Array(1200);
+          data.set(Buffer.from('avcC\x01\x64\x00\x16', 'latin1'), 540);
+          controller.enqueue(data.subarray(0, 542));
+          controller.enqueue(data.subarray(542));
+          controller.enqueue(new Uint8Array(31000));
+          if (fail !== 'waiting') controller.close();
+        },
+      }));
+    };
+  };
+}
+
+const flush = () => new Promise(resolve => setImmediate(resolve));
+test('조각 영상은 한 번만 받아 헤더와 첫 구간부터 넣고 URL을 해제한다', async t => {
+  const state = { urls: [], bytes: [] };
+  const { image, video, root } = play(t, { cached: true, setup: streamStub(state) });
+  await flush();
+  assert.deepEqual(state.urls, [new URL(src).pathname + '.stream.mp4']);
+  assert.equal(state.codec, 'video/mp4; codecs="avc1.640016"');
+  assert.deepEqual(state.bytes, [1200, 31000]);
+  assert.equal(state.done && state.revoked, true);
+  assert.match(video.src, /^blob:/);
+  assert.equal(image.src, src + '.preview.webp');
+  root.remove();
+  assert.equal(state.signal.aborted, true);
+});
+
+test('지원하지 않는 코덱, 잘못된 영상, 전송 중단을 구분하고 대체 영상도 실패하면 원본으로 복구한다', async t => {
+  for (const fail of ['unsupported', 'decode', 'missing']) {
+    const state = { urls: [], bytes: [] };
+    const { video, image, window } = play(t, { cached: true, setup: streamStub(state, fail) });
+    await flush();
+    assert.equal(state.urls.length, fail === 'unsupported' ? 0 : 1);
+    assert.equal(video.src, src + '.motion.mp4');
+    assert.equal(image.src, src + '.preview.webp');
+    video.dispatchEvent(new window.Event('error'));
+    assert.equal(image.src, src);
+    assert.equal(video.hidden, true);
+  }
+});
+
+test('상세 선요청을 재사용하며 연결이 끊긴 요소의 요청은 중지하고 다른 표지와 섞지 않는다', async t => {
+  const state = { urls: [], bytes: [] };
+  const { window, root, image } = play(t, {
+    connection: { saveData: true },
+    setup(args) { streamStub(state, 'waiting')(args); cover(args); },
+  });
+  assert.equal(state.urls.length, 1);
+  window.document.body.append(root);
+  await flush();
+  assert.equal(state.urls.length, 1);
+  const active = state.signal;
+  const next = src.replace('e'.repeat(64), 'd'.repeat(64));
+  root.dataset.src = next;
+  await flush();
+  assert.equal(active.aborted, true);
+  assert.equal(state.urls[1], new URL(next).pathname + '.stream.mp4');
+  assert.equal(image.src, next + '.preview.webp');
+  root.remove();
+  await flush();
+  assert.equal(state.signal.aborted, true);
+  assert.equal(state.urls.length, 2);
+});
+
+test('화면 밖 본문은 진입할 때만 재생하고 한 페이지의 두 영상은 각자 관리한다', async t => {
+  const state = { urls: [], bytes: [] };
+  const listeners = [];
+  const { window, root } = play(t, {
+    connection: { saveData: true },
+    setup(args) {
+      streamStub(state)(args);
+      args.image.loading = 'lazy';
+      args.window.IntersectionObserver = class {
+        constructor(fn) { listeners.push(fn); }
+        observe() {}
+        disconnect() {}
+      };
+    },
+  });
+  assert.equal(state.urls.length, 0);
+  listeners[0]([{ isIntersecting: true }]);
+  const second = root.cloneNode(true);
+  const next = src.replace('e'.repeat(64), 'a'.repeat(64));
+  second.dataset.src = next;
+  const video = second.querySelector('video');
+  video.canPlayType = () => 'probably';
+  video.load = () => {};
+  video.play = async () => {};
+  second.querySelector('img').src = next + '.preview.webp';
+  window.document.body.append(second);
+  await flush();
+  assert.deepEqual(state.urls, [src, next].map(url => new URL(url).pathname + '.stream.mp4'));
+  root.remove();
+  assert.equal(state.signal.aborted, false);
+  second.remove();
+});
+
+test('상세의 큰 CSS가 캐시되면 새 표지를 먼저 확인해 이전 회선 선택을 바꾼다', t => {
+  for (const slow of [true, false]) {
+    const entries = [resource('main.css', 22500, 1, 0, { transferSize: 0 })];
+    const { window, image, video, root } = play(t, { setup: cover, entries, cached: !slow });
+    window.document.body.append(root);
+    assert.equal(video.hasAttribute('src'), false);
+    assert.equal(image.src, src + '.preview.webp');
+    entries.push(resource(src + '.preview.webp', 5218, 49, slow ? 9 : 2));
+    image.dispatchEvent(new window.Event('load'));
+    assert.equal(video.hasAttribute('src'), slow);
+    assert.equal(image.src, slow ? src + '.preview.webp' : src);
+    assert.equal(JSON.parse(window.localStorage.getItem('media-rate'))[1], slow);
+  }
+});
+
+test('304 표지는 남아 있는 최근 관측을 유지하고 대기 중 떠난 페이지에서 재생을 시작하지 않는다', t => {
+  const entries = [resource('base.css', 22000, 1, 0, { transferSize: 0 })];
+  const { window, root, image, video } = play(t, { entries, setup: cover, cached: true });
+  window.document.body.append(root);
+  root.remove();
+  entries.push(resource(src + '.preview.webp', 5200, 52, 1, { transferSize: 300 }));
+  image.dispatchEvent(new window.Event('load'));
+  assert.equal(video.hasAttribute('src'), false);
+  window.document.body.append(root);
+  assert.equal(video.src, src + '.motion.mp4');
+});
+
+test('공통 대기가 긴 회선은 큰 CSS가 오기 전의 표지 하나로 저속을 확정하지 않는다', async t => {
+  for (const [body, slow] of [[120, false], [151, false], [188, true]]) {
+    const state = { urls: [], bytes: [] };
+    const entries = [resource('a.css', 588, 7, 111), resource('b.css', 521, 8, 112),
+      resource(src + '.preview.webp', 18712, 9, 115)];
+    const { root, image, window } = play(t, {
+      entries, setup(args) { streamStub(state)(args); cover(args); },
+    });
+    assert.deepEqual(state.urls, []);
+    assert.equal(window.localStorage.getItem('media-rate'), null);
+    entries.push(resource('base.css', 22891, 7, body));
+    window.document.body.append(root);
+    await flush();
+    assert.equal(image.src, slow ? src + '.preview.webp' : src);
+    assert.equal(state.urls.length, slow ? 1 : 0);
+  }
+});
+
+test('재생 가능한 코덱이 없으면 상세 선요청도 원본만 받는다', async t => {
+  const state = { urls: [], bytes: [] };
+  const { root, image, window } = play(t, {
+    codec: false, connection: { saveData: true },
+    setup(args) { streamStub(state)(args); cover(args); },
+  });
+  window.document.body.append(root);
+  await flush();
+  assert.deepEqual(state.urls, []);
+  assert.equal(image.src, src);
+});
+
+test('전송이 계속되면 제한 시간을 갱신하고 마지막 수신 뒤 멈췄을 때만 일반 영상으로 바꾼다', async t => {
+  const state = { urls: [], bytes: [] };
+  const alarms = new Map();
+  let n = 0;
+  const { video } = play(t, {
+    cached: true, setup(args) {
+      streamStub(state, 'waiting')(args);
+      args.window.setTimeout = (fn, ms) => {
+        assert.equal(ms, 12000);
+        alarms.set(++n, fn);
+        return n;
+      };
+      args.window.clearTimeout = id => alarms.delete(id);
+    },
+  });
+  await flush();
+  assert.ok(n > 1);
+  assert.equal(alarms.size, 1);
+  assert.equal(state.signal.aborted, false);
+  alarms.get(n)();
+  assert.equal(alarms.size, 0);
+  assert.equal(state.signal.aborted, true);
   assert.equal(video.src, src + '.motion.mp4');
 });

@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "node scripts/dev.js",
-    "build": "npm run typecheck && next build",
+    "build": "npm run typecheck && next build && node scripts/prepare-chunks.js",
     "prepare:images": "node scripts/prepare-image-cache.js",
     "start": "next start",
     "lint": "node ./node_modules/eslint10/bin/eslint.js .",

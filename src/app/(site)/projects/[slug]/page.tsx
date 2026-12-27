@@ -10,6 +10,7 @@ import { renderServerRichText } from "@/lib/server-rich-text";
 import { projectLinks, technologyNames } from "@/utils/project-state";
 import { publicText, settingEnabled, siteLabel } from "@/lib/public-settings";
 import { SITE_URL } from "@/lib/site-config";
+import { managedImage, mediaPath } from "@/lib/media";
 import type { Project } from "@/types";
 
 type ProjectDetailPageProps = {
@@ -127,8 +128,12 @@ export default async function ProjectDetailPage({
     notFound();
   }
 
+  const cover = mediaPath(project.featured_image?.trim() || '');
   return (
     <>
+      {managedImage(cover)?.extension === 'gif' && (
+        <meta name="noonday-cover" content={cover} data-bytes={project.featured_image_bytes} />
+      )}
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{

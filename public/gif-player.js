@@ -1,44 +1,231 @@
 (() => {
   if (typeof customElements === 'undefined' || customElements.get('noonday-gif')) return;
 
-  // 회선 추정치가 첫 방문에 고정될 수 있어 이미 받은 스타일시트의 전송 시간을 우선한다.
-  function preferVideo() {
-    const connection = navigator.connection;
-    if (connection?.saveData || ['slow-2g', '2g', '3g'].includes(connection?.effectiveType)) return true;
-    const sheet = performance.getEntriesByType?.('resource').find(entry =>
-      entry.name.startsWith(location.origin + '/_next/static/') && entry.name.endsWith('.css') &&
-      entry.transferSize && entry.encodedBodySize >= 20000 && entry.responseStart > 0);
-    if (sheet) {
-      const ms = sheet.responseEnd - sheet.responseStart;
-      // 동시에 내려받은 스크립트가 있어도 일반 회선을 저속으로 오인하지 않도록 여유를 둔다.
-      const slow = ms > 0 && sheet.encodedBodySize * 8 / ms < 4200 && sheet.duration > 95;
-      try { localStorage.setItem('media-rate', JSON.stringify([Date.now(), slow])); } catch {}
-      return slow;
-    }
+  const valid = src => /^\/api\/media\/[a-f0-9]{64}(?:-p)?\.gif$/.test(src);
+  const saving = () => navigator.connection?.saveData ||
+    ['slow-2g', '2g', '3g'].includes(navigator.connection?.effectiveType);
+  const limited = () => navigator.connection?.downlink > 0 && navigator.connection.downlink <= 1;
+  const bodyTime = entry => Math.max(0.2, entry.responseEnd - entry.responseStart);
+  const speed = entry => entry.encodedBodySize * 0.008 / bodyTime(entry);
+  const lifetime = 120000;
+
+  function recent() {
     try {
       const [at, slow] = JSON.parse(localStorage.getItem('media-rate') || '[]');
-      if (Date.now() - at < 120000) return slow;
+      const age = Date.now() - at;
+      if (age >= 0 && age < lifetime && typeof slow === 'boolean') return slow;
     } catch {}
-    return connection?.downlink > 0 && connection.downlink <= 1;
+  }
+
+  function signals(src) {
+    const cutoff = (performance.now?.() ?? 0) - lifetime;
+    const resources = (performance.getEntriesByType?.('resource') ?? []).filter(entry =>
+      entry.name.startsWith(location.origin + '/') && entry.responseEnd > cutoff);
+    const styles = resources.filter(entry => entry.name.startsWith(location.origin + '/_next/static/') && entry.name.endsWith('.css'));
+    // 캐시와 304는 실제로 받은 본문이 없어서 현재 회선을 판단할 수 없다.
+    const fresh = entry => entry?.transferSize > 300 && entry.responseStart > 0;
+    const base = styles.find(entry => entry.encodedBodySize >= 14000);
+    const preview = resources.findLast(entry => src ? entry.name === location.origin + src + '.preview.webp'
+      : entry.name.endsWith('.gif.preview.webp'));
+    const poster = fresh(preview) && preview.encodedBodySize >= 4096 ? preview : undefined;
+    const samples = resources.filter(entry => fresh(entry) &&
+      (styles.includes(entry) || entry.name.startsWith(location.origin + '/gif-player.js'))
+      && entry.encodedBodySize >= 500 && entry.encodedBodySize < 8192);
+    return { sheet: fresh(base) ? base : undefined, cached: base && !fresh(base), poster, preview, samples };
+  }
+
+  function measure({ sheet, cached, poster, samples }) {
+    if (cached && poster && speed(poster) < 5.3 && bodyTime(poster) >= 7.5) return true;
+    if (!limited()) {
+      if (poster && speed(poster) > 6) return false;
+      if (samples.length >= 2) {
+        // 같은 시점에 요청한 작은 파일들의 공통 대기 시간은 전송 속도에서 뺀다.
+        const batch = sheet && samples.filter(entry => Math.abs(entry.startTime - sheet.startTime) < 55);
+        if (batch?.length >= 2) {
+          const first = batch.reduce((a, b) => a.duration < b.duration ? a : b);
+          const gap = Math.max(1, sheet.duration - first.duration);
+          const ends = batch.map(entry => entry.responseEnd);
+          const shared = batch.every(entry => bodyTime(entry) >= 24)
+            || (gap <= 24 && first.duration >= 90 && Math.max(...ends) - Math.min(...ends) <= 25);
+          // 다른 파일도 함께 받으므로 큰 CSS 한 개로 계산한 값은 회선 속도의 하한이다.
+          if (shared && (sheet.encodedBodySize - first.encodedBodySize) * 0.008 / gap > 4) return false;
+        }
+        if (!sheet && !cached && samples.every(entry => bodyTime(entry) >= 24)) return;
+        const [a, b] = samples.sort((a, b) => speed(b) - speed(a));
+        const size = a.encodedBodySize + b.encodedBodySize;
+        if (size >= 1100 && (speed(b) > 6.5 ||
+          (speed(a) > 10 && speed(b) > 3 && size * 0.008 / (bodyTime(a) + bodyTime(b)) > 6))) return false;
+      }
+    }
+    if (sheet) {
+      const mbps = speed(sheet);
+      return (sheet.duration > 95 && mbps < 3.7) ||
+        (sheet.duration > 105 && mbps < 5.5 && (sheet.encodedBodySize < 26000 || bodyTime(sheet) >= 46));
+    }
+    if (poster && speed(poster) < 3 && poster.duration >= 95 && bodyTime(poster) > 15) return true;
+  }
+
+  // 목록에서 잰 값도 공유하되 새 탭에서 실제 전송을 관측하면 즉시 대체한다.
+  let saved;
+  function measureAndStore(src) {
+    const slow = measure(signals(src));
+    if (slow !== undefined && saved !== slow) {
+      saved = slow;
+      try { localStorage.setItem('media-rate', JSON.stringify([Date.now(), slow])); } catch {}
+    }
+    return slow;
+  }
+
+  function preferVideo(src) {
+    return saving() || (measureAndStore(src) ?? recent() ?? limited());
+  }
+
+  const codec = code => 'video/mp4; codecs="avc1.' + code + '"';
+  const playable = video => video.canPlayType(codec('42E01E'));
+  const supportsStream = () => window.MediaSource?.isTypeSupported?.(codec('640016')) &&
+    window.ReadableStream && window.URL.createObjectURL && window.fetch && window.AbortController;
+
+  function requestStream(src) {
+    const controller = new window.AbortController();
+    const response = window.fetch(src + '.stream.mp4', {
+      signal: controller.signal, priority: 'high', credentials: 'same-origin', redirect: 'error',
+    }).catch(() => null);
+    return { src, controller, response };
+  }
+
+  let prepared, consumed = false;
+  function prepareCover() {
+    const hint = document.querySelector('meta[name="noonday-cover"]');
+    const slow = measureAndStore(hint?.content);
+    if (prepared || consumed) return;
+    if (!hint || !valid(hint.content)) return;
+    const src = hint.content;
+    if (slow || saving()) {
+      if (supportsStream() && playable(document.createElement('video'))) prepared = requestStream(src);
+      return;
+    }
+    const bytes = Number(hint.dataset.bytes);
+    if (limited() || slow !== false || !(bytes > 0 && bytes <= 2 * 1024 * 1024)) return;
+    prepared = { src };
+    const link = document.createElement('link');
+    link.rel = 'preload';
+    link.as = 'image';
+    link.href = src;
+    link.fetchPriority = 'high';
+    document.head.appendChild(link);
+  }
+
+  prepareCover();
+  if (window.PerformanceObserver && document.readyState !== 'complete') {
+    const observer = new window.PerformanceObserver(prepareCover);
+    observer.observe({ entryTypes: ['resource'] });
+    window.addEventListener('load', () => {
+      observer.disconnect();
+      measureAndStore(document.querySelector('meta[name="noonday-cover"]')?.content);
+    }, { once: true });
+  }
+  window.addEventListener('pagehide', () => {
+    prepared?.controller?.abort();
+    prepared = undefined;
+  });
+
+  function once(target, type, signal) {
+    return new Promise((resolve, reject) => {
+      function finish(event) {
+        target.removeEventListener(type, finish);
+        target.removeEventListener('error', finish);
+        signal.removeEventListener('abort', finish);
+        if (event.type === type) resolve();
+        else reject(new Error(type));
+      }
+      target.addEventListener(type, finish);
+      target.addEventListener('error', finish);
+      signal.addEventListener('abort', finish);
+    });
+  }
+
+  async function feed(video, request, progress) {
+    const { signal } = request.controller;
+    const source = new window.MediaSource();
+    const url = window.URL.createObjectURL(source);
+    try {
+      const open = once(source, 'sourceopen', signal);
+      video.src = url;
+      await open;
+    } finally {
+      window.URL.revokeObjectURL(url);
+    }
+    const response = await request.response;
+    if (!response?.ok || !response.body) throw Error();
+    const reader = response.body.getReader();
+    let buffer, chunks = [], size = 0;
+    // 앞부분은 도착 즉시 재생하고 여유가 생긴 뒤에만 모아서 넣는다.
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (signal.aborted) return;
+      if (value) {
+        progress();
+        chunks.push(value);
+        size += value.length;
+      }
+      const ahead = buffer?.buffered.length && buffer.buffered.end(0) >= 0.3;
+      if (size && (done || size >= (ahead ? 32768 : 1024))) {
+        const bytes = new Uint8Array(size);
+        let at = 0;
+        for (const chunk of chunks) {
+          bytes.set(chunk, at);
+          at += chunk.length;
+        }
+        chunks = [];
+        size = 0;
+        if (!buffer) {
+          const pos = String.fromCharCode(...bytes.subarray(0, 1024)).indexOf('avcC');
+          if (pos < 0 || pos + 8 > bytes.length) throw Error();
+          const type = codec(Array.from(bytes.subarray(pos + 5, pos + 8),
+            b => b.toString(16).padStart(2, '0')).join('').toUpperCase());
+          if (!window.MediaSource.isTypeSupported(type)) throw Error();
+          buffer = source.addSourceBuffer(type);
+        }
+        buffer.appendBuffer(bytes);
+        await once(buffer, 'updateend', signal);
+      }
+      if (done) break;
+    }
+    if (!buffer) throw Error();
+    source.endOfStream();
   }
 
   class Animation extends HTMLElement {
+    static observedAttributes = ['data-src'];
+
+    attributeChangedCallback(_, before, after) {
+      if (!before || before === after) return;
+      this.disconnectedCallback();
+      const src = after?.replace(/^https:\/\/noonday\.io\//, '/');
+      const image = this.querySelector('img');
+      if (image && valid(src)) {
+        image.src = src + '.preview.webp';
+        if (image.style.backgroundImage) image.style.backgroundImage = 'url("' + image.src + '")';
+      }
+      this.connectedCallback();
+    }
+
     connectedCallback() {
-      if (this.started || !this.isConnected) return;
+      if (this.started || !this.isConnected || this.observer) return;
       const image = this.querySelector('img');
       const video = this.querySelector('video');
       const src = this.dataset.src?.replace(/^https:\/\/noonday\.io\//, '/');
-      if (!/^(?:https:\/\/noonday\.io)?\/api\/media\/[a-f0-9]{64}(?:-p)?\.gif$/.test(src)) return;
+      if (!valid(src)) return;
       if (!image || !video) {
         if (document.readyState === 'loading' && !this.childrenObserver) {
-          this.childrenObserver = new MutationObserver(() => this.connectedCallback());
+          this.childrenObserver = new window.MutationObserver(() => this.connectedCallback());
           this.childrenObserver.observe(this, { childList: true });
         }
         return;
       }
       this.childrenObserver?.disconnect();
       if (image.loading === 'lazy' && window.IntersectionObserver) {
-        this.observer = new IntersectionObserver(entries => {
+        this.observer = new window.IntersectionObserver(entries => {
           if (entries.some(entry => entry.isIntersecting)) {
             this.observer.disconnect();
             this.play(image, video, src);
@@ -54,36 +241,96 @@
       this.childrenObserver?.disconnect();
       this.childrenObserver = null;
       this.observer?.disconnect();
+      this.observer = null;
+      this.stop?.();
+      this.started = false;
     }
 
-    play(image, video, src) {
+    play(image, video, src, waited = false) {
       if (!this.isConnected || this.started) return;
+      let first;
+      if (image.loading !== 'lazy' && document.querySelector('meta[name="noonday-cover"]')?.content === src) {
+        // 캐시된 CSS만 보이는 탭에서는 새 표지가 도착하기 전까지 이전 회선 기록을 확정하지 않는다.
+        if (!waited && !prepared && !saving() && !image.complete) {
+          const { cached, preview } = signals(src);
+          if (cached && !preview) {
+            const resume = () => {
+              this.stop?.();
+              this.started = false;
+              this.play(image, video, src, true);
+            };
+            const timer = window.setTimeout(resume, 200);
+            this.started = true;
+            this.stop = () => {
+              this.stop = null;
+              window.clearTimeout(timer);
+              image.removeEventListener('load', resume);
+              image.removeEventListener('error', resume);
+            };
+            image.addEventListener('load', resume);
+            image.addEventListener('error', resume);
+            return;
+          }
+        }
+        consumed = true;
+        if (prepared?.src === src) {
+          first = prepared;
+          prepared = undefined;
+        }
+      }
       this.started = true;
       const original = () => {
+        this.stop?.();
         video.hidden = true;
-        if (video.hasAttribute('src')) {
-          video.removeAttribute('src');
-          video.load();
-        }
         if (image.getAttribute('src') === src) return;
         // 이미 로드된 미리보기를 바로 교체하면 브라우저가 GIF 수신이 끝날 때까지 첫 프레임을 숨길 수 있다.
         if (image.complete && image.naturalWidth && image.style.backgroundImage) image.removeAttribute('src');
         image.src = src;
       };
-      if (!preferVideo() || !video.canPlayType('video/mp4; codecs="avc1.42E01E"')) return original();
+      if (first ? !first.response : !preferVideo(src)) return original();
+      if (!playable(video)) {
+        first?.controller?.abort();
+        return original();
+      }
       video.preload = 'auto';
       video.poster = image.src;
       video.hidden = false;
       video.muted = video.defaultMuted = video.playsInline = video.loop = true;
-      video.addEventListener('error', original, { once: true });
-      video.src = src + '.motion.mp4';
-      video.play().catch(error => {
-        if (!video.hasAttribute('src') || !this.isConnected) return;
-        if (error.name === 'NotAllowedError') {
-          video.hidden = false;
-          video.controls = true;
-        } else original();
-      });
+      const start = request => {
+        let timer;
+        const stop = () => {
+          this.stop = null;
+          window.clearTimeout(timer);
+          video.removeEventListener('error', fallback);
+          request?.controller.abort();
+          video.removeAttribute('src');
+          video.load();
+        };
+        const fallback = () => {
+          if (this.stop !== stop) return;
+          stop();
+          if (request) start();
+          else original();
+        };
+        this.stop = stop;
+        video.addEventListener('error', fallback, { once: true });
+        if (request) {
+          const progress = () => {
+            window.clearTimeout(timer);
+            timer = window.setTimeout(fallback, 12000);
+          };
+          progress();
+          feed(video, request, progress).then(() => window.clearTimeout(timer), fallback);
+        } else {
+          video.src = src + '.motion.mp4';
+        }
+        video.play().catch(error => {
+          if (this.stop !== stop) return;
+          if (error.name === 'NotAllowedError') video.controls = true;
+          else fallback();
+        });
+      };
+      start(first ?? (supportsStream() ? requestStream(src) : undefined));
     }
   }
   customElements.define('noonday-gif', Animation);

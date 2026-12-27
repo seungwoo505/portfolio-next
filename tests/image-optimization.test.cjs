@@ -276,3 +276,12 @@ for (const section of ['about', 'blog-detail', 'admin-blog']) {
     }
   });
 }
+
+test('목록의 GIF 미리보기는 회선 측정만 준비하고 원본과 동영상은 열지 않는다', () => {
+  const src = '/api/media/' + 'c'.repeat(64) + '.gif.preview.webp';
+  const tree = SiteImage({ src, alt: '목록' });
+  const { GifPlayer } = require('@/components/SiteImage');
+  assert.equal(nodes(tree, n => n.type === GifPlayer).length, 1);
+  assert.equal(nodes(tree, n => n.type === 'noonday-gif' || n.type === 'video').length, 0);
+  assert.deepEqual(nodes(tree, n => n.type === Image).map(n => n.props.src), [src]);
+});

@@ -3,6 +3,7 @@ import type { PublicSite } from './public-site-data';
 import { publicAsset, publicText, settingEnabled, siteLabel } from './public-settings';
 import { DEFAULT_OG_IMAGE_URL, SITE_URL } from './site-config';
 import { normalizeImageUrl } from '@/utils/image-url';
+import { siteIcons } from './site-icons';
 
 interface SEOConfig {
   url: string;
@@ -63,7 +64,7 @@ export function generateMetadata(config: SEOConfig, site: PublicSite): Metadata 
     ...(keywords.length && { keywords }),
     ...(author && { authors: [{ name: author }], creator: author }),
     ...(read('site_title') && { publisher: brand }),
-    ...(favicon && { icons: { icon: favicon, shortcut: favicon, apple: favicon } }),
+    ...(favicon && { icons: siteIcons(favicon) }),
     openGraph: {
       type: config.type || 'website', locale: 'ko_KR', url: canonical, siteName: brand,
       title: (home && read('og_title')) || title,

@@ -1,9 +1,12 @@
 import { SITE_URL } from './site-config';
 
 export function mediaName(name: string) {
-  const match = /^(([a-f0-9]{64})(-p)?\.(gif|png|jpg|webp))(\.preview\.webp|\.motion\.mp4)?$/.exec(name);
-  if (!match || (match[5] === '.motion.mp4' && match[4] !== 'gif')) return;
-  return { file: match[1], sha: match[2], portrait: Boolean(match[3]), extension: match[4], preview: match[5] === '.preview.webp', video: match[5] === '.motion.mp4' };
+  const match = /^(([a-f0-9]{64})(-p)?\.(gif|png|jpg|webp))(\.preview\.webp|\.(?:motion|stream)\.mp4)?$/.exec(name);
+  if (!match) return;
+  const stream = match[5] === '.stream.mp4';
+  const video = stream || match[5] === '.motion.mp4';
+  if (video && match[4] !== 'gif') return;
+  return { file: match[1], sha: match[2], portrait: Boolean(match[3]), extension: match[4], preview: match[5] === '.preview.webp', video, stream };
 }
 
 export function managedImage(url: string) {

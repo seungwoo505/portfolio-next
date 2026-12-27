@@ -82,7 +82,9 @@ server.on('listening', async () => {
     const typecheckCode = await run(['--noEmit'], nativeTsc);
     if (typecheckCode !== 0) { stop(typecheckCode); return; }
     const code = await run(['build', '--webpack']);
-    if (code !== 0 || process.argv.includes('--build-only')) { stop(code); return; }
+    if (code !== 0) { stop(code); return; }
+    const compressed = await run([], path.join(__dirname, 'prepare-chunks.js'));
+    if (compressed !== 0 || process.argv.includes('--build-only')) { stop(compressed); return; }
   }
   const mode = process.argv.includes('--start') || process.argv.includes('--build') ? 'start' : 'dev';
   const preview = run([mode, ...(mode === 'dev' ? ['--webpack'] : []), '--hostname', '127.0.0.1', '--port', String(appPort)]);

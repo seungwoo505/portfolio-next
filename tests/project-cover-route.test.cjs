@@ -55,6 +55,36 @@ function site(t) {
   });
 }
 
+test('조각 영상도 권한을 먼저 검사하고 전용 해시, 조건부 요청과 범위를 구분한다', async t => {
+  const ctx = site(t);
+  const file = filename + '.stream.mp4';
+  assert.equal((await ctx.get({}, file)).status, 404);
+  const stream = Buffer.from('fragment-test-mp4');
+  ctx.mp4 = stream;
+  ctx.item = { ...item, stream_sha256: digest(stream) };
+  const result = await ctx.get({}, file);
+  assert.equal(result.status, 200);
+  assert.equal(path.basename(ctx.file), 'stream.mp4');
+  assert.deepEqual(Buffer.from(await result.arrayBuffer()), stream);
+  assert.equal(result.headers.get('content-type'), 'video/mp4');
+  const etag = '"' + digest(stream) + '"';
+  assert.equal(result.headers.get('etag'), etag);
+  assert.equal((await ctx.get({}, file, 'HEAD')).headers.get('content-length'), String(stream.length));
+  assert.equal((await ctx.get({ 'if-none-match': etag }, file)).status, 304);
+  const part = await ctx.get({ range: 'bytes=2-8' }, file);
+  assert.equal(part.status, 206);
+  assert.deepEqual(Buffer.from(await part.arrayBuffer()), stream.subarray(2, 9));
+  ctx.notFound = true;
+  assert.equal((await ctx.get({ 'if-none-match': etag }, file)).status, 404);
+  assert.equal((await ctx.get({}, file, 'HEAD')).status, 404);
+  ctx.notFound = false;
+  ctx.change++;
+  ctx.mp4 = video;
+  assert.equal((await ctx.get({}, file)).status, 503);
+  assert.equal((await ctx.get({}, file.replace('.gif.', '.png.'))).status, 404);
+  assert.equal((await ctx.get({}, filename + '.motion.mp4')).status, 200);
+});
+
 test('같은 GIF의 Brotli와 원본 응답, 우선순위, HEAD 및 ETag를 구분한다', async t => {
   const ctx = site(t);
   const [br, raw] = await Promise.all([ctx.get({ 'accept-encoding': 'gzip, br' }), ctx.get()]);

@@ -5,6 +5,7 @@ import { pipeline } from 'node:stream/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getServerApiBaseUrl } from '@/lib/api-config';
+import { encodings } from '@/lib/http-encoding';
 import { mediaName } from '@/lib/media';
 
 // 공개 여부는 매번 확인한다. 본문 없는 응답은 검증했던 파일이 그대로일 때만 다시 읽지 않는다.
@@ -29,18 +30,6 @@ async function readVerified(path: string, sha: string, headersOnly: boolean) {
   }
   const bytes = await reading;
   return { length: bytes.length, bytes };
-}
-
-function encodings(value: string | undefined, available: boolean) {
-  const weights = new Map<string, number>();
-  for (const part of value?.toLowerCase().split(',') ?? []) {
-    const [name, quality] = part.trim().split(/\s*;\s*q\s*=\s*/);
-    const weight = quality === undefined ? 1 : Number(quality);
-    weights.set(name, weight >= 0 && weight <= 1 ? weight : 0);
-  }
-  const br = available ? weights.get('br') ?? weights.get('*') ?? 0 : 0;
-  const raw = weights.get('identity') ?? (weights.get('*') === 0 ? 0 : 1);
-  return { br: br > 0 && br >= raw, raw: raw > 0 };
 }
 
 function byteRange(header: string, length: number) {
@@ -79,7 +68,7 @@ export default async function serveMedia(request: NextApiRequest, response: Next
   const name = request.query.file;
   const parsed = typeof name === 'string' && mediaName(name);
   if (!parsed) return unavailable(404);
-  const { file, sha, preview, video, extension } = parsed;
+  const { file, sha, preview, video, stream, extension } = parsed;
   const root = process.env.PORTFOLIO_MEDIA_ROOT || join(process.cwd(), '..',
     process.env.NODE_ENV === 'development' ? 'portfolio-server' : 'backend', 'uploads', 'images', '.media');
 
@@ -91,14 +80,15 @@ export default async function serveMedia(request: NextApiRequest, response: Next
     if (!check.ok) return unavailable(503);
     const { success, data } = await check.json();
     if (!success || data?.filename !== file) return unavailable(503);
-    if (video && !data.video_sha256) return unavailable(404);
+    const videoHash = stream ? data.stream_sha256 : data.video_sha256;
+    if (video && !videoHash) return unavailable(404);
     const options = encodings(request.headers['accept-encoding'], !video && !preview && extension === 'gif' && Boolean(data.br_sha256));
     if (!options.raw && !options.br) return unavailable(406);
 
     const path = join(/* turbopackIgnore: true */ root, sha);
     let compressed = options.br;
-    const normal = video ? 'motion.mp4' : preview ? 'preview.webp' : 'original.' + extension;
-    const normalHash = video ? data.video_sha256 : preview ? data.preview_sha256 : sha;
+    const normal = stream ? 'stream.mp4' : video ? 'motion.mp4' : preview ? 'preview.webp' : 'original.' + extension;
+    const normalHash = video ? videoHash : preview ? data.preview_sha256 : sha;
     const validators = request.headers['if-none-match']?.split(',').map(v => v.trim().replace(/^W\//, ''));
     const matches = (tag: string) => validators?.includes('*') || validators?.includes(tag);
     const headersOnly = (hash: string) => request.method === 'HEAD' || Boolean(matches('"' + hash + '"'));

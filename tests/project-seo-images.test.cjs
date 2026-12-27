@@ -14,6 +14,20 @@ function routeFor(images) {
   });
 }
 
+test('GIF 상세는 공유 주소를 보존하고 실제 대표 이미지의 경로와 크기만 재생기에 알린다', async () => {
+  const path = '/api/media/' + 'b'.repeat(64) + '-p.gif';
+  const featured_image = 'https://noonday.io' + path;
+  const route = routeFor({ featured_image, featured_image_bytes: 1241234 });
+  const params = { params: Promise.resolve({ slug: 'local' }) };
+  const tree = await route.default(params);
+  const hints = nodes(tree, node => node.type === 'meta' && node.props.name === 'noonday-cover');
+  assert.equal(hints.length, 1);
+  assert.equal(hints[0].props.content, path);
+  assert.equal(hints[0].props['data-bytes'], 1241234);
+  const metadata = await route.generateMetadata(params);
+  assert.equal(metadata.openGraph.images[0].url, featured_image);
+});
+
 for (const { name, images, expected, structured = expected } of [
   {
     name: 'GitHub blob', images: { featured_image: ' https://github.com/owner/repo/blob/main/images/cover.png?raw=true#preview ' },

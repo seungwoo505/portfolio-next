@@ -3,6 +3,7 @@ import "./globals.css";
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { ThemeSync } from '@/components/SiteTheme';
 import { SITE_URL } from '@/lib/site-config';
+import { siteIcons } from '@/lib/site-icons';
 
 const themeInitializer = `(function() {
   let saved;
@@ -40,7 +41,7 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: '포트폴리오',
-  icons: { icon: '/favicon.svg', shortcut: '/favicon.svg', apple: '/favicon.svg' },
+  icons: siteIcons(),
 };
 /**
  * @component RootLayout
