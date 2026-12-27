@@ -19,6 +19,31 @@ type ProjectDetailPageProps = {
   }>;
 };
 
+// 캐시된 재생기도 실행이 늦어질 수 있어 작은 표지의 재방문만 본문에서 먼저 처리한다.
+const preloadSmallCover = String.raw`(function preload() {
+  if (typeof customElements === 'undefined' || customElements.get('noonday-gif') || !performance.getEntriesByType) return;
+  const net = navigator.connection;
+  if (net?.saveData || ['slow-2g','2g','3g'].includes(net?.effectiveType) || (net?.downlink > 0 && net.downlink <= 1)) return;
+  const page = performance.getEntriesByType('navigation')[0];
+  if (page && !page.responseEnd && document.readyState === 'loading') {
+    document.addEventListener('readystatechange', preload, { once: true });
+    return;
+  }
+  if (!(page?.transferSize > 300 && page.encodedBodySize >= 8192 && page.responseStart > 0 &&
+      page.responseEnd > page.responseStart && page.encodedBodySize * 0.008 / (page.responseEnd - page.responseStart) >= 10)) return;
+  const cached = performance.getEntriesByType('resource').some(e => e.transferSize === 0 && e.encodedBodySize >= 14000 &&
+    e.name.startsWith(location.origin + '/_next/static/') && e.name.endsWith('.css'));
+  const src = document.querySelector('meta[name="noonday-cover"]')?.content;
+  if (!cached || !/^\/api\/media\/[a-f0-9]{64}(?:-p)?\.gif$/.test(src)) return;
+  const link = document.createElement('link');
+  link.rel = 'preload';
+  link.as = 'image';
+  link.fetchPriority = 'high';
+  link.href = src;
+  link.dataset.cover = '';
+  document.head.appendChild(link);
+})();`;
+
 function decodeSlug(slug: string): string {
   try {
     return decodeURIComponent(slug);
@@ -129,10 +154,16 @@ export default async function ProjectDetailPage({
   }
 
   const cover = mediaPath(project.featured_image?.trim() || '');
+  const bytes = project.featured_image_bytes ?? 0;
   return (
     <>
       {managedImage(cover)?.extension === 'gif' && (
-        <meta name="noonday-cover" content={cover} data-bytes={project.featured_image_bytes} />
+        <>
+          <meta name="noonday-cover" content={cover} data-bytes={project.featured_image_bytes} />
+          {bytes > 0 && bytes <= 2 * 1024 * 1024 && (
+            <script dangerouslySetInnerHTML={{ __html: preloadSmallCover }} />
+          )}
+        </>
       )}
       <script
         type="application/ld+json"

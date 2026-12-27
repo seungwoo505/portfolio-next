@@ -42,18 +42,29 @@
     const page = fresh(nav) && nav.name === location.href.split('#')[0] && nav.encodedBodySize >= 8192 &&
       nav.responseEnd > nav.responseStart && nav.responseEnd > cutoff ? nav : undefined;
     const style = page && samples.find(entry => styles.includes(entry) && entry.startTime < page.responseEnd + 100);
-    return { sheet: fresh(base) ? base : undefined, cached, poster, preview, samples, cover, style, page };
+    const fastChunk = page && style && !poster && resources.some(entry =>
+      entry.startTime >= page.responseStart && fresh(entry) && entry.encodedBodySize >= 8192 &&
+      entry.name.startsWith(location.origin + '/_next/static/chunks/') && entry.name.endsWith('.js') &&
+      entry.responseEnd > entry.responseStart && speed(entry) > 8);
+    return { sheet: fresh(base) ? base : undefined, cached, poster, preview, samples, cover, style, page, fastChunk };
   }
 
-  function measure({ sheet, cached, poster, samples, page, style }) {
-    // 새 탭에서 기본 CSS와 표지가 모두 캐시되면 새 문서와 상세 CSS의 전송을 비교한다.
-    if (page && !poster && !limited()) {
+  function measure({ sheet, cached, poster, samples, page, style, fastChunk }) {
+    // 첫 응답과 상세 CSS에 공통 지연이 있으면 CSS 발견 이후의 수신 구간을 비교한다.
+    if (page && !limited()) {
       if (speed(page) > 8) return false;
-      if (style && bodyTime(style) >= 24 && page.requestStart > 0) {
-        const gap = Math.max(1, page.responseEnd - page.requestStart - style.duration);
-        return (page.encodedBodySize - style.encodedBodySize) * 0.008 / gap < 7.5;
+      if (style && bodyTime(style) >= 4) {
+        if (style.startTime >= page.responseStart && style.startTime < page.responseEnd) {
+          return page.encodedBodySize * 0.008 / (page.responseEnd - style.startTime) < 8;
+        }
+        // 문서를 다 받고 CSS를 요청했다면 나중에 도착한 미리보기의 공통 지연도 제외한다.
+        if (bodyTime(style) >= 24 && page.requestStart > 0) {
+          const gap = Math.max(1, page.responseEnd - page.requestStart - style.duration);
+          return (page.encodedBodySize - style.encodedBodySize) * 0.008 / gap < 7.5;
+        }
+        if (!poster && speed(page) < 5.5) return true;
       }
-      if (style && bodyTime(style) >= 4 && speed(page) < 5.5) return true;
+      if (fastChunk) return false;
     }
     if (cached && poster && speed(poster) < 5.3 && bodyTime(poster) >= 7.5) return true;
     if (!limited()) {
@@ -68,9 +79,18 @@
           const shared = batch.every(entry => bodyTime(entry) >= 24)
             || (gap <= 24 && first.duration >= 90 && Math.max(...ends) - Math.min(...ends) <= 25);
           // 다른 파일도 함께 받으므로 큰 CSS 한 개로 계산한 값은 회선 속도의 하한이다.
+          if (shared && poster && Math.abs(poster.startTime - sheet.startTime) < 20 && bodyTime(poster) >= 24) {
+            const last = Math.max(sheet.duration, poster.duration);
+            const parallel = batch.filter(entry =>
+              Math.abs(entry.startTime - sheet.startTime) < 20 && entry.duration <= last);
+            const total = [sheet, poster, ...parallel].reduce((sum, entry) =>
+              sum + Math.max(0, entry.encodedBodySize - first.encodedBodySize), 0);
+            if (total * 0.008 / Math.max(1, last - first.duration) > 6) return false;
+          }
           if (shared && (sheet.encodedBodySize - first.encodedBodySize) * 0.008 / gap > 4) return false;
         }
         if (!sheet && !cached) {
+          if (samples.every(entry => bodyTime(entry) >= 24)) return;
           // 작은 CSS 둘과 함께 요청한 재생기의 추가 전송까지 느리면 큰 CSS를 기다릴 필요가 없다.
           const script = samples.find(entry => entry.encodedBodySize >= 3500 && entry.name.startsWith(location.origin + '/gif-player.js'));
           const tiny = script && samples.filter(entry => entry.encodedBodySize < 1024 &&
@@ -80,7 +100,6 @@
             const gap = Math.max(1, script.duration - first.duration);
             if ((script.encodedBodySize - first.encodedBodySize) * 0.008 / gap < 1.8) return true;
           }
-          if (samples.every(entry => bodyTime(entry) >= 24)) return;
         }
         const [a, b] = samples.sort((a, b) => speed(b) - speed(a));
         const size = a.encodedBodySize + b.encodedBodySize;
@@ -134,6 +153,10 @@
     if (prepared || consumed) return;
     if (!hint || !valid(hint.content)) return;
     const src = hint.content;
+    if (document.querySelector('link[data-cover][rel="preload"]')?.getAttribute('href') === src) {
+      prepared = { src };
+      return;
+    }
     if (slow || saving()) {
       if (supportsStream() && playable(document.createElement('video'))) prepared = requestStream(src);
       return;
@@ -285,9 +308,12 @@
       let first;
       if (image.loading !== 'lazy' && document.querySelector('meta[name="noonday-cover"]')?.content === src) {
         // 직전에 받은 같은 표지는 304를 기다리지 않는다. 처음 여는 표지로는 새 회선을 확인한다.
-        if (!waited && !prepared && !saving() && !image.complete) {
+        if (!waited && !prepared && !saving() && recent(src) === undefined) {
           const state = signals(src);
-          if (state.cached && !state.preview && recent(src) === undefined && measure(state) === undefined) {
+          // 304 표지와 작은 CSS만으로 불분명하면 이전 목록의 느린 기록을 쓰기 전에 새 전송을 확인한다.
+          const checkPage = state.style && !limited() && recent() === true && document.readyState !== 'complete';
+          if (state.cached && (checkPage || (!state.preview && !image.complete)) && measure(state) === undefined) {
+            const target = checkPage ? window : image;
             const resume = () => {
               this.stop?.();
               this.started = false;
@@ -298,10 +324,10 @@
             this.stop = () => {
               this.stop = null;
               window.clearTimeout(timer);
-              image.removeEventListener('load', resume);
+              target.removeEventListener('load', resume);
               image.removeEventListener('error', resume);
             };
-            image.addEventListener('load', resume);
+            target.addEventListener('load', resume);
             image.addEventListener('error', resume);
             return;
           }

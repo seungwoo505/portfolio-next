@@ -1,6 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
+const { runInNewContext } = require('node:vm');
+const { JSDOM } = require('jsdom');
 const { loadWithMocks, nodes } = require('./helpers/react-harness.cjs');
 
 function routeFor(images) {
@@ -26,6 +28,57 @@ test('GIF 상세는 공유 주소를 보존하고 실제 대표 이미지의 경
   assert.equal(hints[0].props['data-bytes'], 1241234);
   const metadata = await route.generateMetadata(params);
   assert.equal(metadata.openGraph.images[0].url, featured_image);
+});
+
+test('작은 GIF의 재방문은 현재 문서가 빠르고 기본 CSS를 다시 받지 않았을 때만 먼저 요청한다', async () => {
+  const src = '/api/media/' + 'a'.repeat(64) + '.gif';
+  async function initial(bytes, image = src) {
+    const route = routeFor({ featured_image: image, featured_image_bytes: bytes });
+    const tree = await route.default({ params: Promise.resolve({ slug: 'local' }) });
+    return nodes(tree, n => n.type === 'script' && !n.props.type && n.props.dangerouslySetInnerHTML)
+      .map(n => n.props.dangerouslySetInnerHTML.__html);
+  }
+  for (const bytes of [undefined, null, 0, -1, 2097153, 7642260]) assert.deepEqual(await initial(bytes), []);
+  assert.deepEqual(await initial(9000, src.replace('.gif', '.png')), []);
+  const scripts = await initial(2097152);
+  assert.equal(scripts.length, 1);
+  assert(!scripts[0].includes(src));
+  for (const options of [
+    { preload: true }, { delayed: true, preload: true }, { delayed: true, readyLater: true },
+    { ready: true }, { saveData: true }, { effectiveType: '3g' },
+    { downlink: 1 }, { body: 33 }, { body: 0 }, { cachedPage: true }, { freshCss: true },
+    { missingCss: true }, { noTiming: true }, { source: 'https://other.example' + src },
+  ]) {
+    const dom = new JSDOM('<meta name="noonday-cover">', { url: 'https://noonday.io/projects/local' });
+    try {
+      const { document, location } = dom.window;
+      document.querySelector('meta').content = options.source ?? src;
+      const nav = { name: location.href, encodedBodySize: 19000, transferSize: options.cachedPage ? 300 : 19300,
+        responseStart: 55, responseEnd: 55 + (options.body ?? 5) };
+      const style = { name: location.origin + '/_next/static/chunks/base.css', encodedBodySize: 22891,
+        transferSize: options.freshCss ? 23191 : 0 };
+      if (options.noTiming) delete nav.encodedBodySize;
+      if (options.delayed) {
+        nav.responseEnd = 0;
+        Object.defineProperty(document, 'readyState', { configurable: true, value: 'loading' });
+      }
+      runInNewContext(scripts[0], {
+        document, location, customElements: { get: () => options.ready }, navigator: { connection: options },
+        performance: { getEntriesByType: type => type === 'navigation' ? [nav] : options.missingCss ? [] : [style] },
+      });
+      if (options.delayed) {
+        assert.equal(document.querySelector('link'), null);
+        nav.responseEnd = 60;
+        Object.defineProperty(document, 'readyState', { value: 'interactive' });
+        options.ready = options.readyLater;
+        document.dispatchEvent(new dom.window.Event('readystatechange'));
+        document.dispatchEvent(new dom.window.Event('readystatechange'));
+      }
+      const links = document.querySelectorAll('link[rel="preload"]');
+      assert.equal(links.length, options.preload ? 1 : 0, JSON.stringify(options));
+      if (options.preload) assert.equal(links[0].href, location.origin + src);
+    } finally { dom.window.close(); }
+  }
 });
 
 for (const { name, images, expected, structured = expected } of [
