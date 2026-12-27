@@ -228,7 +228,7 @@ export default function ContactPageContent({ initialSettings, initialStatus }: {
       if (response.success) {
         const hasNewDraft = draftRevision.current !== submittedRevision;
         setSubmitState(hasNewDraft ? 'idle' : 'success');
-        toast.success(successNotice || response.message || '메시지가 성공적으로 전송되었습니다!');
+        toast.success(successNotice || response.message || '문의가 접수됐습니다.');
         if (!hasNewDraft) {
           setFormData({ name: '', email: '', subject: '', message: '' });
           setFieldErrors({});
@@ -363,7 +363,7 @@ export default function ContactPageContent({ initialSettings, initialStatus }: {
                 </div>
               </div>
               {emailCopy && <p id="email-copy-hint" className="text-sm leading-6 muted-text">
-                입력하신 이메일로 문의 내역을 보내드립니다.
+                접수 결과는 이 화면에서 확인할 수 있습니다. 입력하신 이메일로 문의 사본도 보내드립니다.
               </p>}
               <div className="field-with-hint">
                 <label htmlFor="subject" className="mb-2 block text-sm font-medium text-zinc-700 dark:text-zinc-300">제목 <span className="ml-1 font-normal muted-text">선택</span></label>
@@ -382,7 +382,7 @@ export default function ContactPageContent({ initialSettings, initialStatus }: {
                   {submitState === 'pending' && <span className="contact-submit-spinner" aria-hidden="true" />}
                   {submitState === 'success' && <svg data-submit-check viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m4 10 4 4 8-8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>}
                   {submitState === 'error' && <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7" stroke="currentColor" strokeWidth="1.5" /><path d="M10 6v5m0 3v.1" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>}
-                  {submitState === 'pending' ? '전송 중...' : submitState === 'success' ? '전송 완료' : submitState === 'error' ? '다시 전송' : settings.contact_form_submit_text?.trim() || '메시지 전송'}
+                  {submitState === 'pending' ? '전송 중...' : submitState === 'success' ? '접수 완료' : submitState === 'error' ? '다시 전송' : settings.contact_form_submit_text?.trim() || '메시지 전송'}
                 </span>
               </Button></div>
             </form>
@@ -391,7 +391,7 @@ export default function ContactPageContent({ initialSettings, initialStatus }: {
           <aside className="space-y-5 py-2">
             <div>
               <h2 className="text-base font-semibold">문의 안내</h2>
-              <p className="mt-2 text-sm leading-7 muted-text">프로젝트의 목표와 함께 고민하고 싶은 내용을 알려주세요. 남겨주신 이메일로 답변드립니다.</p>
+              <p className="mt-2 text-sm leading-7 muted-text">프로젝트에 관한 질문은 프로젝트 이름과 궁금한 점을 함께 남겨 주세요. 적어 주신 이메일로 답변드리겠습니다.</p>
             </div>
             {phone && <div>
               <h3 className="text-sm font-semibold">전화번호</h3>

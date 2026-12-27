@@ -40,6 +40,7 @@ export default function ResponsiveListFilters({ id, selectedCount, sortLabel, ha
 interface ListResultsStatusProps {
   ready: boolean;
   itemLabel: string;
+  unit?: '개' | '편';
   count: number;
   sortLabel: string;
   searchQuery: string;
@@ -47,7 +48,7 @@ interface ListResultsStatusProps {
   page?: number;
 }
 
-export function ListResultsStatus({ ready, itemLabel, count, sortLabel, searchQuery, selectedFilters, page = 1 }: ListResultsStatusProps) {
+export function ListResultsStatus({ ready, itemLabel, unit = '개', count, sortLabel, searchQuery, selectedFilters, page = 1 }: ListResultsStatusProps) {
   const criteria = JSON.stringify([sortLabel, searchQuery.trim(), selectedFilters]);
   const lastAnnouncedCriteria = useRef(criteria);
   const lastAnnouncedPage = useRef(page);
@@ -63,10 +64,10 @@ export function ListResultsStatus({ ready, itemLabel, count, sortLabel, searchQu
       lastAnnouncedCriteria.current = criteria;
       lastAnnouncedPage.current = page;
       const pageText = pageChanged ? `${page}페이지. ` : '';
-      setAnnouncement({ criteria: `${criteria}:${page}`, text: `${pageText}${itemLabel} ${count}개. ${sortLabel}.` });
+      setAnnouncement({ criteria: `${criteria}:${page}`, text: `${pageText}${itemLabel} ${count}${unit}. ${sortLabel}.` });
     }, 250);
     return () => clearTimeout(timeout);
-  }, [ready, criteria, itemLabel, count, sortLabel, page]);
+  }, [ready, criteria, itemLabel, unit, count, sortLabel, page]);
 
   return <p role="status" aria-atomic="true" className="sr-only">
     {/* New criteria can produce the same count and sort label. */}

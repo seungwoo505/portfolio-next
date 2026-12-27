@@ -35,7 +35,7 @@ export function SiteFooter({ personalInfo = {}, settings = {} }: { personalInfo?
               <Link href="/about" prefetch={false} className="hover:text-teal-700 dark:hover:text-teal-300">소개</Link>
               {settings.enable_blog !== false && <Link href="/blog" prefetch={false} className="hover:text-teal-700 dark:hover:text-teal-300">블로그</Link>}
               {settings.enable_rss === true && settings.enable_blog !== false && <a href="/rss.xml" type="application/rss+xml" className="hover:text-teal-700 dark:hover:text-teal-300">RSS 구독</a>}
-              <Link href="/contact" prefetch={false} className="hover:text-teal-700 dark:hover:text-teal-300">연락처</Link>
+              <Link href="/contact" prefetch={false} className="hover:text-teal-700 dark:hover:text-teal-300">연락하기</Link>
             </nav>
             {socialLinks.some(link => link.url) && <div>
               <p className="mb-4 text-xs font-medium muted-text">다른 곳에서도 만나요</p>

@@ -79,7 +79,7 @@ test('프로젝트 상세는 completed 기본 status보다 진행중 boolean을 
   await harness.flush();
   const displayed = textContent(harness.tree());
   assert.match(displayed, /진행 중/);
-  assert.doesNotMatch(displayed, /완료된 프로젝트|2026년 9월/);
+  assert.doesNotMatch(displayed, /개발 완료|2026년 9월/);
 });
 
 for (const skills of [['React'], [{ id: 'react', name: 'React' }]]) {

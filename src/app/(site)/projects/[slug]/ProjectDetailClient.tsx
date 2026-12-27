@@ -8,6 +8,7 @@ import ArticleContents from "@/components/site/ArticleContents";
 import ContentTitle from "@/components/site/ContentTitle";
 import { projectApi } from "@/lib/public-api";
 import { Project } from "@/types";
+import { SITE_URL } from "@/lib/site-config";
 import { contentDate, isViewCount } from "@/lib/content-summary";
 import { isProjectFlagEnabled, projectLinks, projectTechnologyNames } from "@/utils/project-state";
 
@@ -110,7 +111,7 @@ function ProjectDetailContent({ slug, showRelated = true, initialProject, initia
     return <div className="site-container site-section" role="status"><div className="max-w-[720px] space-y-5 motion-safe:animate-pulse"><div className="h-4 w-28 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-12 w-3/4 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-5 w-full rounded bg-zinc-100 dark:bg-zinc-800" /><p className="muted-text">프로젝트를 불러오는 중...</p></div></div>;
   }
   if (!project) {
-    return <div className="site-container site-section"><div className="surface-card max-w-[720px] p-8 sm:p-12"><p className="section-label">프로젝트</p><h1 role="alert" className="mt-4 text-3xl font-semibold tracking-tight">{loadFailed ? '프로젝트를 불러오는 중 오류가 발생했습니다.' : '프로젝트를 찾을 수 없습니다.'}</h1><p className="muted-text mt-4">주소를 확인하거나 프로젝트 목록에서 다시 찾아보세요.</p><Link href="/projects" prefetch={false} className="action-secondary mt-8">모든 프로젝트 보기</Link></div></div>;
+    return <div className="site-container site-section"><div className="surface-card max-w-[720px] p-8 sm:p-12"><p className="section-label">프로젝트</p><h1 role="alert" className="mt-4 text-3xl font-semibold tracking-tight">{loadFailed ? '지금은 프로젝트를 불러올 수 없습니다.' : '프로젝트를 찾을 수 없습니다.'}</h1><p className="muted-text mt-4">{loadFailed ? '잠시 후 이 페이지를 다시 열어 주세요.' : '주소를 확인하거나 프로젝트 목록에서 다시 찾아보세요.'}</p><Link href="/projects" prefetch={false} className="action-secondary mt-8">모든 프로젝트 보기</Link></div></div>;
   }
 
   const technologies = projectTechnologyNames(project);
@@ -118,10 +119,12 @@ function ProjectDetailContent({ slug, showRelated = true, initialProject, initia
   const displayDescription = project.description?.trim() && project.description.trim() !== summary?.trim();
   const { projectUrl, githubUrl } = projectLinks(project);
   const isOngoing = project.is_ongoing == null ? project.status === 'in_progress' : isProjectFlagEnabled(project.is_ongoing);
+  const isPortfolio = project.status === 'completed' && !isOngoing && projectUrl?.replace(/\/$/, '') === SITE_URL;
   const status = isOngoing ? '진행 중'
     : project.status === 'planning' || project.status === 'planned' ? '기획 단계'
     : project.status === 'on_hold' ? '진행 보류'
-    : project.status === 'completed' ? '완료된 프로젝트' : undefined;
+    : isPortfolio ? '운영 중'
+    : project.status === 'completed' ? '개발 완료' : undefined;
   const dateFormat = new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long', timeZone: 'Asia/Seoul' });
   const month = (value?: string) => {
     const date = contentDate(value);
@@ -157,7 +160,7 @@ function ProjectDetailContent({ slug, showRelated = true, initialProject, initia
             <dd className="font-semibold text-teal-700 dark:text-teal-300">{status}</dd>
           </div>}
           {(startDate || endDate) && <div className="order-last flex w-full flex-wrap items-center gap-3 lg:order-none lg:block">
-            <dt className="muted-text lg:mb-1">기간</dt>
+            <dt className="muted-text lg:mb-1">{isPortfolio ? '첫 버전 제작 기간' : '개발 기간'}</dt>
             <dd className="leading-6">{startDate}{endDate ? (startDate ? ' ~ ' + endDate : endDate + ' 종료') : isOngoing ? ' ~ 현재' : ''}</dd>
           </div>}
           {isViewCount(project.view_count) && <div className="flex items-center justify-between gap-3"><dt className="muted-text">조회</dt><dd>{project.view_count}</dd></div>}

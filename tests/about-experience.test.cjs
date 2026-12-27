@@ -5,7 +5,7 @@ const { JSDOM } = require('jsdom');
 const { loadWithMocks } = require('./helpers/react-harness.cjs');
 const publicData = require('@/lib/public-site-data');
 
-async function about({ experiences = [], profile = {}, failSkills = false } = {}) {
+async function about({ experiences = [], profile = {}, skills = [], failSkills = false } = {}) {
   const Page = loadWithMocks(require.resolve('@/app/(site)/about/page'), {
     '@/lib/public-site-data': {
       ...publicData,
@@ -13,7 +13,7 @@ async function about({ experiences = [], profile = {}, failSkills = false } = {}
       getPublicProfile: async () => ({ success: true, data: profile }),
     },
     '@/lib/server-fetch': { serverFetch: async url => {
-      if (url === '/public/skills') return failSkills ? { success: false } : { success: true, data: { skills: [] } };
+      if (url === '/public/skills') return failSkills ? { success: false } : { success: true, data: { skills } };
       return { success: true, data: url.endsWith('timeline') ? experiences : [] };
     } },
   }).default;
@@ -79,4 +79,18 @@ test('프로필 사진이 없으면 괄호나 공백을 건너뛰고 이름의 �
   const dom = await about({ profile: { full_name: ' [승우] 개발자' } });
   const initial = dom.querySelector('header span[aria-hidden="true"]');
   assert.equal(initial?.textContent, '승');
+});
+
+test('소개는 숙련도 수치 대신 실제 기술 활용을 보여 주고 나머지 기술명도 보존한다', async () => {
+  const skills = ['Node.js', 'Next.js', 'MariaDB', 'TypeScript'].map((name, id) =>
+    ({ id, name, proficiency_level: 70, category_name: '사용 기술' }));
+  const dom = await about({ skills });
+  const section = dom.querySelector('[aria-labelledby="about-skills"]');
+  const rows = Array.from(section.querySelectorAll('li'), row => row.textContent);
+  assert.equal(rows.length, skills.length);
+  assert.doesNotMatch(section.textContent, /%/);
+  assert.match(rows[0], /Node\.js.*파일 핸들/);
+  assert.match(rows[1], /Next\.js.*글/);
+  assert.match(rows[2], /MariaDB.*문의/);
+  assert.equal(rows[3], 'TypeScript');
 });

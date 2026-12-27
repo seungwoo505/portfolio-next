@@ -74,7 +74,7 @@ test('프로필 API가 실패하면 대체 인물을 만들지 않고 다시 시
   assert.match(about.body.textContent, /공개된 경험/);
 });
 
-test('일부 정보만 있으면 해당 값만 표시하고 숙련도 0과 미등록을 구분한다', async () => {
+test('일부 정보만 있으면 해당 값만 표시하고 숙련도 0과 미등록 모두 기술 이름만 보여 준다', async () => {
   const { home, about, footer } = await pages({
     settings: { site_title: '나의 기록' },
     profile: { title: '클라이언트 엔지니어', bio: '입력한 설명', github_url: 'https://github.com/sample-user' },
@@ -88,7 +88,7 @@ test('일부 정보만 있으면 해당 값만 표시하고 숙련도 0과 미�
   assert.equal(about.querySelector('#about-story'), null);
   const tags = about.querySelectorAll('[aria-labelledby="about-skills"] li');
   assert.equal(tags[0].textContent, 'Rust');
-  assert.equal(tags[1].textContent, 'Go0%');
+  assert.equal(tags[1].textContent, 'Go');
   assert.equal(about.querySelector('a[target="_blank"]').getAttribute('href'), 'https://github.com/sample-user');
 });
 

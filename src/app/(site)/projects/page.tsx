@@ -12,6 +12,10 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
   const response = await settingsRequest.catch(() => null);
   if (response?.success && response.data?.maintenance_mode) return null;
   const requested = readListQuery(await searchParams, PROJECT_SORT_LABELS, PROJECT_DEFAULT_SORT);
+  // 기술명 변경 전에 공유한 목록 주소도 같은 프로젝트를 가리킨다.
+  if (requested.filters.includes('Next')) {
+    requested.filters = [...new Set(requested.filters.map(name => name === 'Next' ? 'Next.js' : name))];
+  }
   const hasQuery = requested.search.trim() && searchEnabled(response?.success ? response.data : undefined);
   const fetchProjects: FetchListBatch<Project> = params => serverFetch<Project[]>('/public/projects', {
     searchParams: { ...params, view: hasQuery ? 'search' : 'list', sort: PROJECT_DEFAULT_SORT, order: 'desc', status: 'published' },

@@ -19,8 +19,8 @@ export default function HomeSkillsSection({ loading, activeSkillTab, setActiveSk
     <div className="grid gap-6 lg:grid-cols-[0.8fr_1.4fr] lg:gap-16">
       <div data-reveal className="home-section-intro">
         <h2 className="text-2xl font-bold leading-snug tracking-tight sm:text-3xl">사용 기술</h2>
-        <p className="muted-text mt-3 max-w-sm text-sm leading-6">프로젝트에 사용한 기술을 분야별로 정리했습니다.</p>
-        <Link href="/about" prefetch={false} className="text-link mt-2 min-h-11">경험 더 알아보기<ArrowUpRight size={15} aria-hidden="true" /></Link>
+        <p className="muted-text mt-3 max-w-sm text-sm leading-6">소개 페이지에 Node.js와 Next.js, MariaDB를 어디에 썼는지 적었습니다.</p>
+        <Link href="/about#about-skills" prefetch={false} className="text-link mt-2 min-h-11">활용 사례 보기<ArrowUpRight size={15} aria-hidden="true" /></Link>
       </div>
       <div className="min-w-0">
         <div className="mb-6 flex flex-wrap gap-2" role="group" aria-label="기술 분류">

@@ -166,7 +166,7 @@ export default function BlogListClient({ initialList, initialQuery, initialTags,
           setRawPosts(postsResponse.data as PostSummary[]);
           setError(null);
         } else {
-          setError('블로그 포스트를 불러올 수 없습니다.');
+          setError('글 목록을 불러올 수 없습니다.');
         }
       } catch {
         if (active) setError('서버와의 연결에 문제가 발생했습니다.');
@@ -223,7 +223,7 @@ export default function BlogListClient({ initialList, initialQuery, initialTags,
       <div className="site-container site-section">
         <header className="content-list-header">
           <h1>개발 기록</h1>
-          <p>개발 중 마주친 문제와 해결 과정을 기록합니다.</p>
+          <p>버튼은 한 번 눌렀는데 서버에는 요청이 두 번 왔습니다. 이런 문제를 만날 때마다 어디부터 확인했고 무엇을 고쳤는지 적었습니다.</p>
         </header>
         <section aria-label="블로그 검색 및 필터" className="mb-6 border-y border-zinc-200 py-4 sm:mb-8 sm:py-5 dark:border-zinc-800">
           <form action={`/blog#${RESULTS_ID}`} method="get" onSubmit={event => { if (!remaining && !error) event.preventDefault(); }}>
@@ -244,15 +244,15 @@ export default function BlogListClient({ initialList, initialQuery, initialTags,
             {hasSearch && <span className="field-hint" aria-hidden="true">{SEARCH_HINT}</span>}
             </div>
             <label className="block md:w-40"><span className="sr-only">정렬</span><select name="sort" value={sortOrder} onChange={e => { setSortOrder(e.target.value as typeof sortOrder); setCurrentPage(1); }} aria-label="블로그 정렬 방식 선택" className="field-input w-full">{Object.entries(POST_SORT_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-          <div className="flex flex-wrap gap-2" role="group" aria-label="블로그 태그 필터"><button type="submit" name="reset" value="1" onClick={event => { event?.preventDefault(); clearAllTags(); }} data-all-posts="true" aria-pressed={selectedTags.length === 0} className="filter-chip">모든 포스트</button>{tags.map(tag => <button type="submit" name="toggle" value={tag.slug} key={tag.id} onClick={event => { event?.preventDefault(); handleTagToggle(tag.slug); }} data-blog-tag="true" aria-pressed={selectedTags.includes(tag.slug)} className="filter-chip">{tag.name}{!remaining && tag.post_count ? ` (${tag.post_count})` : ''}</button>)}</div>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="블로그 태그 필터"><button type="submit" name="reset" value="1" onClick={event => { event?.preventDefault(); clearAllTags(); }} data-all-posts="true" aria-pressed={selectedTags.length === 0} className="filter-chip">모든 글</button>{tags.map(tag => <button type="submit" name="toggle" value={tag.slug} key={tag.id} onClick={event => { event?.preventDefault(); handleTagToggle(tag.slug); }} data-blog-tag="true" aria-pressed={selectedTags.includes(tag.slug)} className="filter-chip">{tag.name}{!remaining && tag.post_count ? ` (${tag.post_count})` : ''}</button>)}</div>
           </ResponsiveListFilters>
           <button type="submit" className="list-filter-native-submit filter-chip mt-4">검색 및 정렬 적용</button>
           </form>
         </section>
-        <ListResultsStatus ready={!loading && !error} itemLabel="포스트" count={resultCount} sortLabel={sortLabel} searchQuery={searchQuery} selectedFilters={selectedTags} page={currentPage} />
+        <ListResultsStatus ready={!loading && !error} itemLabel="글" unit="편" count={resultCount} sortLabel={sortLabel} searchQuery={searchQuery} selectedFilters={selectedTags} page={currentPage} />
         <section aria-label="블로그 목록" aria-busy={loading}>
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 id={RESULTS_ID} ref={resultsHeading} tabIndex={-1} className="text-lg font-semibold">포스트 <span className="muted-text ml-1 text-sm font-normal">{loading ? '불러오는 중' : `${resultCount}개`}</span></h2>{selectedTags.length > 0 && <p className="muted-text text-sm">선택한 태그 중 하나를 포함한 글</p>}</div>
-          {loading ? <div className="divide-y divide-zinc-200 dark:divide-zinc-800"><span className="sr-only">포스트를 불러오는 중입니다.</span>{[0, 1, 2].map(index => <div key={index} className="space-y-4 py-9 motion-safe:animate-pulse"><div className="h-3 w-24 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-6 w-2/3 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-4 w-4/5 rounded bg-zinc-100 dark:bg-zinc-800" /></div>)}</div> : error ? <div className="surface-card p-8 sm:p-12" role="alert"><h3 className="text-xl font-semibold">글을 불러오지 못했습니다.</h3><p className="muted-text mt-3">{error} 잠시 후 다시 시도해 주세요.</p><a href={getPageHref(requestedPage).split('#')[0]} className="action-secondary mt-6">다시 시도</a></div> : paginatedPosts.length > 0 ? (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 id={RESULTS_ID} ref={resultsHeading} tabIndex={-1} className="text-lg font-semibold">글 <span className="muted-text ml-1 text-sm font-normal">{loading ? '불러오는 중' : `${resultCount}편`}</span></h2>{selectedTags.length > 0 && <p className="muted-text text-sm">선택한 태그 중 하나를 포함한 글</p>}</div>
+          {loading ? <div className="divide-y divide-zinc-200 dark:divide-zinc-800"><span className="sr-only">글을 불러오는 중입니다.</span>{[0, 1, 2].map(index => <div key={index} className="space-y-4 py-9 motion-safe:animate-pulse"><div className="h-3 w-24 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-6 w-2/3 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-4 w-4/5 rounded bg-zinc-100 dark:bg-zinc-800" /></div>)}</div> : error ? <div className="surface-card p-8 sm:p-12" role="alert"><h3 className="text-xl font-semibold">글을 불러오지 못했습니다.</h3><p className="muted-text mt-3">{error} 잠시 후 다시 시도해 주세요.</p><a href={getPageHref(requestedPage).split('#')[0]} className="action-secondary mt-6">다시 시도</a></div> : paginatedPosts.length > 0 ? (
             <AnimatedList items={paginatedPosts.map(post => post.id)} className="divide-y divide-zinc-200 dark:divide-zinc-800">
               {paginatedPosts.map(post => {
                 const href = `/blog/${encodeURIComponent(post.slug)}`;
@@ -280,7 +280,7 @@ export default function BlogListClient({ initialList, initialQuery, initialTags,
               })}
             </AnimatedList>
           ) : <EmptyList href="/blog" filtered={Boolean(searchQuery.trim() || selectedTags.length)} hasSearch={hasSearch} />}
-          {!loading && !error && totalPages > 1 && <div className="mt-10 border-t border-zinc-200 pt-10 dark:border-zinc-800"><Pagination currentPage={currentPage} totalPages={totalPages} getPageHref={getPageHref} onPageChange={remaining ? undefined : handlePageChange} /><p className="muted-text mt-4 text-center text-sm">총 {resultCount}개의 포스트 중 {(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, resultCount)}번째 포스트</p></div>}
+          {!loading && !error && totalPages > 1 && <div className="mt-10 border-t border-zinc-200 pt-10 dark:border-zinc-800"><Pagination currentPage={currentPage} totalPages={totalPages} getPageHref={getPageHref} onPageChange={remaining ? undefined : handlePageChange} /><p className="muted-text mt-4 text-center text-sm">전체 글 {resultCount}편 중 {(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, resultCount)}번째 글</p></div>}
         </section>
       </div>
     </>

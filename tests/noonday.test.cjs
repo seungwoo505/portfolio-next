@@ -43,7 +43,7 @@ test('이름의 의미는 프로필과 분리하고 홈과 푸터의 링크가 �
   const doc = render(await about());
   const section = doc.querySelector('#noonday');
   assert.match(section?.textContent || '', /정오/);
-  assert.match(section.textContent, /그림자/);
+  assert.match(section.textContent, /무엇을 만들었고 왜 그렇게 만들었는지/);
   assert.equal(section.getAttribute('tabindex'), '-1');
   assert.equal(doc.querySelector('#about-story'), null);
   for (const view of [hero(), render(createElement(footer))]) {

@@ -118,9 +118,27 @@ for (const kind of ['projects', 'blog']) {
   });
 }
 
+test('운영 중인 이 사이트에는 첫 버전을 만든 기간을 표시한다', async t => {
+  const { tree } = await detail(t, 'projects', {
+    demo_url: 'https://noonday.io/', status: 'completed', is_ongoing: false,
+    start_date: '2025-08-13', end_date: '2025-09-12',
+  });
+  const text = textContent(tree);
+  assert.match(text, /첫 버전 제작 기간/);
+  assert.match(text, /2025년 8월 ~ 2025년 9월/);
+  assert.match(text, /운영 중/);
+  assert.doesNotMatch(text, /개발 완료/);
+});
+
+test('완료된 프로젝트의 개발 기간과 상태를 구분해 표시한다', async t => {
+  const { tree } = await detail(t, 'projects', { status: 'completed', is_ongoing: false, start_date: '2026-01-01' });
+  assert.match(textContent(tree), /개발 완료/);
+  assert.match(textContent(tree), /개발 기간/);
+});
+
 test('과거 진행 상태와 관리자 설정이 충돌하면 완료로 추정하지 않는다', async t => {
   const { tree } = await detail(t, 'projects', { status: 'in_progress', is_ongoing: false });
-  assert.doesNotMatch(textContent(tree), /완료된 프로젝트|진행 중|상태/);
+  assert.doesNotMatch(textContent(tree), /개발 완료|진행 중|상태/);
 });
 
 test('진행 여부 필드가 없는 이전 프로젝트의 명시적 상태는 보존한다', async t => {

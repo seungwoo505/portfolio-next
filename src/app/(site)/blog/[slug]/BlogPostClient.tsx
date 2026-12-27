@@ -111,10 +111,10 @@ function BlogPostContent({ slug, showRelated = true, comments, initialPost, init
     };
   }, [initialContentHtml, storedHtml, markdown]);
   if (loading) {
-    return <div className="site-container site-section" role="status"><div className="mx-auto max-w-[720px] space-y-5 motion-safe:animate-pulse"><div className="h-4 w-28 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-12 w-3/4 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-5 w-full rounded bg-zinc-100 dark:bg-zinc-800" /><p className="muted-text">포스트를 불러오는 중...</p></div></div>;
+    return <div className="site-container site-section" role="status"><div className="mx-auto max-w-[720px] space-y-5 motion-safe:animate-pulse"><div className="h-4 w-28 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-12 w-3/4 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-5 w-full rounded bg-zinc-100 dark:bg-zinc-800" /><p className="muted-text">글을 불러오는 중...</p></div></div>;
   }
   if (!post) {
-    return <div className="site-container site-section"><div className="surface-card mx-auto max-w-[720px] p-8 sm:p-12"><p className="section-label">개발 기록</p><h1 role="alert" className="mt-4 text-3xl font-semibold tracking-tight">{loadFailed ? '포스트를 불러오는 중 오류가 발생했습니다.' : '포스트를 찾을 수 없습니다.'}</h1><p className="muted-text mt-4">주소를 확인하거나 블로그 목록에서 다시 찾아보세요.</p><Link href="/blog" prefetch={false} className="action-secondary mt-8">모든 포스트 보기</Link></div></div>;
+    return <div className="site-container site-section"><div className="surface-card mx-auto max-w-[720px] p-8 sm:p-12"><p className="section-label">개발 기록</p><h1 role="alert" className="mt-4 text-3xl font-semibold tracking-tight">{loadFailed ? '지금은 글을 불러올 수 없습니다.' : '글을 찾을 수 없습니다.'}</h1><p className="muted-text mt-4">{loadFailed ? '잠시 후 이 페이지를 다시 열어 주세요.' : '주소를 확인하거나 글 목록에서 다시 찾아보세요.'}</p><Link href="/blog" prefetch={false} className="action-secondary mt-8">모든 글 보기</Link></div></div>;
   }
 
   const publishedAt = postDate(post);
@@ -150,11 +150,11 @@ function BlogPostContent({ slug, showRelated = true, comments, initialPost, init
           {tagList.length > 0 && <div className="mt-5 flex flex-wrap gap-2">{tagList.map(tag => <span key={tag} className="tag">{tag}</span>)}</div>}
         </header>
           {post.featured_image && <div className="relative mt-7 aspect-[16/9] overflow-hidden rounded-[20px] border border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900"><Image src={post.featured_image} unoptimized={shouldBypassImageOptimization(post.featured_image)} alt={post.title} fill loading="eager" fetchPriority="high" sizes="(min-width: 800px) 720px, (min-width: 480px) 90vw, calc(100vw - 3rem)" className="object-cover" /></div>}
-        <article className="py-7 sm:py-10" aria-label="포스트 본문">
+        <article className="py-7 sm:py-10" aria-label="글 본문">
           <ArticleContents initialItems={initialContents} contentRef={contentRef} contentKey={`${slug}:${postContentHtml}`} />
           {postContentHtml?.includes('<noonday-gif') && <GifPlayer />}
           {postContentHtml === null ? (
-            <p className="muted-text" role="status">포스트 내용을 렌더링하는 중입니다.</p>
+            <p className="muted-text" role="status">본문을 불러오는 중입니다.</p>
           ) : postContentHtml.trim() ? (
             <div ref={contentRef} className="prose-content blog-post-block-content" dangerouslySetInnerHTML={{ __html: postContentHtml }} />
           ) : (
@@ -162,7 +162,7 @@ function BlogPostContent({ slug, showRelated = true, comments, initialPost, init
           )}
         </article>
         {comments}
-        <footer className="flex flex-wrap items-center justify-between gap-5 border-t border-zinc-200 pt-8 dark:border-zinc-800"><Link href="/blog" prefetch={false} className="action-secondary">← 모든 포스트 보기</Link>{showRelated && <Link href="/projects" prefetch={false} className="text-link min-h-11">프로젝트 살펴보기 →</Link>}</footer>
+        <footer className="flex flex-wrap items-center justify-between gap-5 border-t border-zinc-200 pt-8 dark:border-zinc-800"><Link href="/blog" prefetch={false} className="action-secondary">← 모든 글 보기</Link>{showRelated && <Link href="/projects" prefetch={false} className="text-link min-h-11">프로젝트 살펴보기 →</Link>}</footer>
       </div>
     </div>
   );

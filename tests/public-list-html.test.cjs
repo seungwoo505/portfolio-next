@@ -150,7 +150,7 @@ for (const section of ['blog', 'projects']) {
     assert.deepEqual(element.props.initialList.remaining, []);
     const html = renderToStaticMarkup(element);
     assert.match(html, /마지막/);
-    assert.match(html, /25001개/);
+    assert.match(html, section === 'blog' ? /25001편/ : /25001개/);
     assert.ok(html.includes(section === 'blog' ? '기술 (180)' : 'SQL'));
     assert.match(html, /page=4166/);
   });
@@ -360,4 +360,9 @@ test('프로젝트에 연결된 항목만 기술 필터로 표시하고 태그 �
   assert.match(html, /사용중/);
   assert.doesNotMatch(html, /미사용/);
   assert.deepEqual(requests, []);
+});
+
+test('기존 Next 필터 주소로도 Next.js 프로젝트를 볼 수 있다', async () => {
+  const page = await listElement('projects', { filter: 'Next' }, listFixture([]));
+  assert.deepEqual(page.props.initialQuery.filters, ['Next.js']);
 });

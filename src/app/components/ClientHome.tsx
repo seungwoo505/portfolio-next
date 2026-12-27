@@ -168,10 +168,10 @@ export default function ClientHome({
     <Container className="pb-12 sm:pb-16">
       <div className="noon-contact flex flex-col items-start justify-between gap-6 p-6 sm:flex-row sm:items-center sm:p-9">
         <div>
-          <h2 className="text-2xl font-semibold tracking-tight">함께 이야기 나눠요.</h2>
-          <p className="muted-text mt-2 text-sm leading-7">프로젝트에 대한 질문이나 협업 이야기를 기다립니다.</p>
+          <h2 className="text-2xl font-semibold tracking-tight">프로젝트를 보다가 궁금한 점이 생기셨나요?</h2>
+          <p className="muted-text mt-2 text-sm leading-7">프로젝트 이름을 함께 보내 주시면 답변드리겠습니다.</p>
         </div>
-        <Link href="/contact" prefetch={false} className="action-primary shrink-0">연락처 보기<ArrowUpRight size={16} aria-hidden="true" /></Link>
+        <Link href="/contact" prefetch={false} className="action-primary shrink-0">연락하기<ArrowUpRight size={16} aria-hidden="true" /></Link>
       </div>
     </Container>
   </>;

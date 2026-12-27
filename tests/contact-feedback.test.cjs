@@ -70,7 +70,8 @@ test('접수 확인 메일을 보낼 때만 이메일 입력란에 문의 내역
     const help = env.input('email').props['aria-describedby'];
     if (emailCopy) {
       assert.ok(help);
-      assert.equal(textContent(env.input(help)).trim(), '입력하신 이메일로 문의 내역을 보내드립니다.');
+      assert.equal(textContent(env.input(help)).trim(), '접수 결과는 이 화면에서 확인할 수 있습니다. 입력하신 이메일로 문의 사본도 보내드립니다.');
+      assert.match(textContent(env.tree()), /이메일로 답변/);
       await env.change('email', 'a,b@example.org');
       assert.ok(env.messages.email);
       env.input('email').props.onBlur({ currentTarget: { id: 'email', value: 'a,b@example.org', validity: {}, setCustomValidity() {} } });

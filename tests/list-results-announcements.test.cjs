@@ -3,7 +3,8 @@ const path = require('node:path');
 const test = require('node:test');
 const { createHarness, loadWithMocks, nodes, textContent } = require('./helpers/react-harness.cjs');
 
-for (const [route, itemLabel] of [['projects', '프로젝트'], ['blog', '포스트']]) {
+for (const [route, itemLabel] of [['projects', '프로젝트'], ['blog', '글']]) {
+  const unit = route === 'blog' ? '편' : '개';
   test(`${route}: 정렬, 필터, 검색이 현재 결과와 정렬을 한 곳에 알린다`, async t => {
     t.mock.timers.enable({ apis: ['setTimeout'] });
     const page = createHarness();
@@ -57,12 +58,12 @@ for (const [route, itemLabel] of [['projects', '프로젝트'], ['blog', '포스
 
     const find = (type, match = () => true) => nodes(page.tree(), node => node.type === type && match(node))[0];
     find('select').props.onChange({ target: { value: 'title' } });
-    assert.equal(await settleAnnouncement(), `${itemLabel} 8개. 제목순.`);
+    assert.equal(await settleAnnouncement(), `${itemLabel} 8${unit}. 제목순.`);
     assert.equal(nodes(page.tree(), node => node.type === 'article').length, 6);
 
     const tagLabel = route === 'blog' ? 'React (1)' : 'React';
     find('button', node => textContent(node) === tagLabel).props.onClick();
-    assert.equal(await settleAnnouncement(), `${itemLabel} 1개. 제목순.`);
+    assert.equal(await settleAnnouncement(), `${itemLabel} 1${unit}. 제목순.`);
     assert.equal(find('button', node => textContent(node) === tagLabel).props['aria-pressed'], true);
     assert.deepEqual(toasts, [], '선택한 필터를 팝업으로 가리지 않는다');
 
@@ -70,15 +71,15 @@ for (const [route, itemLabel] of [['projects', '프로젝트'], ['blog', '포스
     await renderStatus();
     find('input', node => node.props.type === 'search').props.onChange({ target: { value: '없는 검색어' } });
     await renderStatus();
-    assert.equal(textContent(status.tree()), `${itemLabel} 1개. 제목순.`);
-    assert.equal(await settleAnnouncement(), `${itemLabel} 0개. 제목순.`);
+    assert.equal(textContent(status.tree()), `${itemLabel} 1${unit}. 제목순.`);
+    assert.equal(await settleAnnouncement(), `${itemLabel} 0${unit}. 제목순.`);
     const announcedKey = status.tree().props.children.key;
     find('select').props.onChange({ target: { value: 'title' } });
-    assert.equal(await settleAnnouncement(), `${itemLabel} 0개. 제목순.`);
+    assert.equal(await settleAnnouncement(), `${itemLabel} 0${unit}. 제목순.`);
     assert.equal(status.tree().props.children.key, announcedKey, '현재 정렬을 다시 선택해도 알림을 갱신하지 않는다');
 
     find('input', node => node.props.type === 'search').props.onChange({ target: { value: '또 다른 없는 검색어' } });
-    assert.equal(await settleAnnouncement(), `${itemLabel} 0개. 제목순.`);
+    assert.equal(await settleAnnouncement(), `${itemLabel} 0${unit}. 제목순.`);
     assert.notEqual(status.tree().props.children.key, announcedKey, '같은 개수라도 다른 검색의 결과를 알린다');
   });
 }

@@ -206,7 +206,7 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
       <div className="site-container site-section">
         <header className="content-list-header">
           <h1>프로젝트</h1>
-          <p>직접 만든 서비스와 도구의 구현 과정과 사용 기술을 소개합니다.</p>
+          <p>직접 운영하는 이 사이트부터 팀으로 만든 서비스까지, 제가 맡은 기능과 만들면서 고친 문제를 정리했습니다.</p>
         </header>
         <section aria-label="프로젝트 검색 및 필터" className="mb-6 border-y border-zinc-200 py-4 sm:mb-8 sm:py-5 dark:border-zinc-800">
           <form action={`/projects#${RESULTS_ID}`} method="get" onSubmit={event => { if (!remaining && !error) event.preventDefault(); }}>
@@ -300,7 +300,7 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
           {!loading && !error && totalPages > 1 && <div className="mt-12"><Pagination currentPage={currentPage} totalPages={totalPages} getPageHref={getPageHref} onPageChange={remaining ? undefined : handlePageChange} /><p className="muted-text mt-4 text-center text-sm">총 {resultCount}개의 프로젝트 중 {(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, resultCount)}번째 프로젝트</p></div>}
         </section>
         <section className="mt-20 flex flex-col gap-6 border-t border-zinc-200 pt-10 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-800">
-          <div><p className="section-label">함께 일하기</p><h2 className="mt-3 text-2xl font-semibold tracking-tight">나누고 싶은 이야기가 있나요?</h2><p className="muted-text mt-3">프로젝트와 협업에 관한 이야기를 기다립니다.</p></div>
+          <div><p className="section-label">함께 일하기</p><h2 className="mt-3 text-2xl font-semibold tracking-tight">함께 만들고 싶은 서비스가 있으신가요?</h2><p className="muted-text mt-3">어떤 문제를 해결하고 싶은지 간단히 들려주세요.</p></div>
           <div className="flex flex-wrap gap-3"><Link href="/contact" prefetch={false} className="action-primary">연락하기</Link>{githubUrl && <a href={githubUrl} target="_blank" rel="noopener noreferrer" className="action-secondary">GitHub 보기 ↗</a>}</div>
         </section>
       </div>

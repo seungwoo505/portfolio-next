@@ -1,13 +1,18 @@
 import Link from "next/link";
 import Image from '@/components/SiteImage';
 import { shouldBypassImageOptimization } from '@/lib/image-policy';
-import { isProficiency } from '@/lib/content-summary';
 import { publicAsset, publicLink, publicText } from '@/lib/public-settings';
 import { getPublicData, getPublicProfile, getPublicSettings, mergePublicProfile } from '@/lib/public-site-data';
 import { serverFetch } from '@/lib/server-fetch';
 import { experienceLabel, experiencePeriod } from '@/lib/experience';
 import ScrollProgress from '@/components/ScrollProgress';
 import type { AboutSkill, AboutExperience, AboutInterest, AboutCategory } from '@/types';
+
+const skillExamples = new Map([
+  ['Next.js', '글이 없을 때와 잠시 읽을 수 없을 때를 구분해 안내합니다.'],
+  ['Node.js', '스트림 생성에 실패하면 파일 핸들이 닫히지 않던 문제를 고치고 회귀 테스트를 추가했습니다.'],
+  ['MariaDB', '문의가 저장되면 사본 메일 발송에 실패해도 접수 기록은 남도록 했습니다.'],
+]);
 
 export default async function AboutPage() {
   const response = await getPublicSettings().catch(() => null);
@@ -117,7 +122,15 @@ export default async function AboutPage() {
               <h2 id="about-skills" className="text-base font-semibold text-zinc-900 dark:text-zinc-100">기술 스택</h2>
               {skills.length ? <div className="mt-6 space-y-6">{finalCategoryOrder.map(category => <div key={category}>
                 <h3 className="text-xs font-medium muted-text">{category}</h3>
-                <ul className="mt-3 space-y-3">{(skillsByCategory[category] || []).map(skill => <li key={skill.id} className="flex items-baseline justify-between gap-3 text-sm"><span className="min-w-0 font-medium text-zinc-700 [overflow-wrap:anywhere] dark:text-zinc-300">{skill.name}</span>{isProficiency(skill.proficiency_level) && <span className="text-xs tabular-nums muted-text" title="등록된 숙련도">{skill.proficiency_level}%</span>}</li>)}</ul>
+                <ul className="mt-3 space-y-3">
+                  {skillsByCategory[category].map(skill => {
+                    const example = skillExamples.get(skill.name);
+                    return <li key={skill.id} className="text-sm">
+                      <span className="font-medium text-zinc-700 dark:text-zinc-300">{skill.name}</span>
+                      {example && <p className="mt-1 leading-6 muted-text">{example}</p>}
+                    </li>;
+                  })}
+                </ul>
               </div>)}</div> : <p className="mt-4 text-sm muted-text">기술 정보를 불러오지 못했습니다.</p>}
             </section>}
             {showInterests && <section className="surface-card p-6" aria-labelledby="about-interests">
@@ -140,10 +153,10 @@ export default async function AboutPage() {
           <span className="noon-mark" aria-hidden="true" />
           <div>
             <h2 id="noonday-heading">왜 Noonday인가요?</h2>
-            <p>그림자가 짧아지고 사물의 윤곽이 또렷해지는 정오처럼, 제가 무엇을 만들었고 왜 그렇게 만들었는지 선명하게 보여주고 싶었습니다.</p>
+            <p>Noonday는 정오라는 뜻입니다. 정오에 사물의 윤곽이 또렷하게 보이듯, 제가 무엇을 만들었고 왜 그렇게 만들었는지 보여 주고 싶었습니다.</p>
           </div>
         </section>
-        <section className="mt-16 border-t border-zinc-200 pt-10 dark:border-zinc-800"><h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">함께 이야기해요.</h2><p className="mt-3 muted-text">프로젝트와 협업에 관한 이야기를 기다립니다.</p><div className="mt-6 flex flex-wrap gap-3"><Link href="/contact" prefetch={false} className="action-primary">연락하기</Link>{settings?.enable_projects !== false && <Link href="/projects" prefetch={false} className="action-secondary">프로젝트 보기</Link>}</div></section>
+        <section className="mt-16 border-t border-zinc-200 pt-10 dark:border-zinc-800"><h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">제 작업에 관해 궁금한 점이 있으신가요?</h2><p className="mt-3 muted-text">관심 있게 보신 글이나 프로젝트 이름을 함께 알려 주시면 답변드리겠습니다.</p><div className="mt-6 flex flex-wrap gap-3"><Link href="/contact" prefetch={false} className="action-primary">연락하기</Link>{settings?.enable_projects !== false && <Link href="/projects" prefetch={false} className="action-secondary">프로젝트 보기</Link>}</div></section>
       </div>
     </>
   );

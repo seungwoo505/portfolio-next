@@ -50,7 +50,8 @@ for (const kind of ['blog', 'projects']) for (const failure of ['missing', 'netw
     harness.mount(inner.type, inner.props);
     await harness.flush();
     const [message] = nodes(harness.tree(), el => el.props?.role === 'alert');
-    assert.match(textContent(message), failure === 'network' ? /불러오는 중 오류/ : /찾을 수 없/);
+    assert.match(textContent(message), failure === 'network' ? /지금은 .+불러올 수 없습니다/ : /찾을 수 없/);
+    assert.match(textContent(harness.tree()), failure === 'network' ? /잠시 후 이 페이지를 다시/ : /주소를 확인/);
     assert.equal(nodes(harness.tree(), el => el.props?.href === '/' + kind).length, 1);
   });
 }
