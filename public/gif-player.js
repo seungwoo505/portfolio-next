@@ -65,7 +65,10 @@
           video.removeAttribute('src');
           video.load();
         }
-        if (image.getAttribute('src') !== src) image.src = src;
+        if (image.getAttribute('src') === src) return;
+        // 이미 로드된 미리보기를 바로 교체하면 브라우저가 GIF 수신이 끝날 때까지 첫 프레임을 숨길 수 있다.
+        if (image.complete && image.naturalWidth && image.style.backgroundImage) image.removeAttribute('src');
+        image.src = src;
       };
       if (!preferVideo() || !video.canPlayType('video/mp4; codecs="avc1.42E01E"')) return original();
       video.preload = 'auto';
