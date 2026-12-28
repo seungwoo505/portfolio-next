@@ -77,6 +77,7 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
       filtered = filtered.filter(project =>
         matches(project.title) || matches(project.description) || matches(project.excerpt) ||
         matches(project.short_description) || matches(project.technologies) ||
+        projectTechnologyNames(project).some(matches) ||
         (sameQuery && project.bodyMatched) || bodies?.get(project.id)?.some(matches)
       );
     }

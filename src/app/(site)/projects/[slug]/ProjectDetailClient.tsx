@@ -19,6 +19,23 @@ interface ProjectDetailClientProps {
   initialContentHtml?: string;
   hasInitialContent?: boolean;
 }
+
+const monthFormat = new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long', timeZone: 'Asia/Seoul' });
+const dayFormat = new Intl.DateTimeFormat('ko-KR', { day: 'numeric', timeZone: 'Asia/Seoul' });
+
+function projectPeriod(project: Project, isOngoing: boolean) {
+  const start = contentDate(project.start_date);
+  const end = isOngoing ? undefined : contentDate(project.end_date);
+  if (!start) return end ? monthFormat.format(new Date(end)) + ' 종료' : '';
+  const firstMonth = monthFormat.format(new Date(start));
+  if (!end) return firstMonth + (isOngoing ? ' ~ 현재' : '');
+  const lastMonth = monthFormat.format(new Date(end));
+  if (firstMonth !== lastMonth) return firstMonth + ' ~ ' + lastMonth;
+  const firstDay = dayFormat.format(new Date(start));
+  const lastDay = dayFormat.format(new Date(end));
+  return firstMonth + ' ' + firstDay + (firstDay === lastDay ? '' : '~' + lastDay);
+}
+
 /**
  * @component ProjectDetailContent
  * @description 프로젝트 상세 데이터를 로드하고 렌더링하는 클라이언트 컴포넌트.
@@ -125,14 +142,8 @@ function ProjectDetailContent({ slug, showRelated = true, initialProject, initia
     : project.status === 'on_hold' ? '진행 보류'
     : isPortfolio ? '운영 중'
     : project.status === 'completed' ? '개발 완료' : undefined;
-  const dateFormat = new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long', timeZone: 'Asia/Seoul' });
-  const month = (value?: string) => {
-    const date = contentDate(value);
-    return date ? dateFormat.format(new Date(date)) : '';
-  };
-  const startDate = month(project.start_date);
-  const endDate = !isOngoing && month(project.end_date);
-  const showDetails = Boolean(status || startDate || endDate || isViewCount(project.view_count));
+  const period = projectPeriod(project, isOngoing);
+  const showDetails = Boolean(status || period || isViewCount(project.view_count));
   const coverImage = project.featured_image?.trim() || project.image_url?.trim();
 
   return (
@@ -159,9 +170,9 @@ function ProjectDetailContent({ slug, showRelated = true, initialProject, initia
             <dt className="muted-text">상태</dt>
             <dd className="font-semibold text-teal-700 dark:text-teal-300">{status}</dd>
           </div>}
-          {(startDate || endDate) && <div className="order-last flex w-full flex-wrap items-center gap-3 lg:order-none lg:block">
+          {period && <div className="order-last flex w-full flex-wrap items-center gap-3 lg:order-none lg:block">
             <dt className="muted-text lg:mb-1">{isPortfolio ? '첫 버전 제작 기간' : '개발 기간'}</dt>
-            <dd className="leading-6">{startDate}{endDate ? (startDate ? ' ~ ' + endDate : endDate + ' 종료') : isOngoing ? ' ~ 현재' : ''}</dd>
+            <dd className="leading-6">{period}</dd>
           </div>}
           {isViewCount(project.view_count) && <div className="flex items-center justify-between gap-3"><dt className="muted-text">조회</dt><dd>{project.view_count}</dd></div>}
         </dl>}

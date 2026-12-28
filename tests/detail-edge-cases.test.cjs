@@ -130,6 +130,16 @@ test('운영 중인 이 사이트에는 첫 버전을 만든 기간을 표시한
   assert.doesNotMatch(text, /개발 완료/);
 });
 
+for (const [start_date, end_date, is_ongoing, expected] of [
+  ['2025-06-09', '2025-06-27', false, '2025년 6월 9일~27일'],
+  ['2025-05-31T15:00:00Z', '2025-06-01', false, '2025년 6월 1일'],
+  ['2025-06-09', '2025-06-27', true, '2025년 6월 ~ 현재'],
+]) test('한국 시간 기준 프로젝트 기간을 중복 없이 표시한다 ' + expected, async t => {
+  const { tree } = await detail(t, 'projects', { start_date, end_date, is_ongoing });
+  const fields = nodes(tree, node => node.type === 'dd').map(textContent);
+  assert.ok(fields.includes(expected), fields.join(' / '));
+});
+
 test('완료된 프로젝트의 개발 기간과 상태를 구분해 표시한다', async t => {
   const { tree } = await detail(t, 'projects', { status: 'completed', is_ongoing: false, start_date: '2026-01-01' });
   assert.match(textContent(tree), /개발 완료/);

@@ -28,4 +28,9 @@ for (const data of [
   nodes(harness.tree(), node => node.type === 'button' && textContent(node) === 'React')[0].props.onClick();
   await harness.flush();
   assert.equal(cards().length, 1);
+  for (const [value, count] of [['없음', 0], ['eAcT', 1], ['', 1]]) {
+    nodes(harness.tree(), node => node.type === 'input' && node.props.type === 'search')[0].props.onChange({ target: { value } });
+    await harness.flush();
+    assert.equal(cards().length, count, value);
+  }
 });

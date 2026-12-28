@@ -256,7 +256,24 @@ test('프로젝트 카드에서 개발 기간과 구별해 한국 시간 등록�
   assert.match(html, /등록일 <time dateTime="2025-09-10T15:00:00Z">2025\. 9\. 11\.<\/time>/i);
 
   const undated = await renderList('projects', {}, listFixture([{ ...project, created_at: null }]));
-  assert.doesNotMatch(undated, /등록일|<time\b/);
+  assert.doesNotMatch(undated.match(/<article[\s\S]*?<\/article>/)[0], /등록일|<time\b/);
+  assert.match(html, /등록일순/);
+  assert.doesNotMatch(html, /생성일순/);
+});
+
+test('프로젝트 검색 URL은 태그, 스킬, 기존 기술명에만 있는 단어도 찾는다', async () => {
+  const fetch = listFixture([
+    { ...entries[0], tags: [{ name: 'React' }, { name: '서버' }] },
+    { ...entries[1], skills: ['React'] },
+    { ...entries[2], technologies: 'React, Redis', tags: ['React'] },
+    entries[3],
+  ]);
+  const html = await renderList('projects', { q: 'eAcT' }, fetch);
+  assert.equal((html.match(/<article /g) || []).length, 3);
+  for (const id of [0, 1, 2]) assert.ok(html.includes('href="/projects/sample-' + id + '"'));
+  const initials = await renderList('projects', { q: 'ㅅㅂ' }, fetch);
+  assert.equal((initials.match(/<article /g) || []).length, 1);
+  assert.match(initials, /href="\/projects\/sample-0"/);
 });
 
 test('프로젝트 카드의 기술명, 태그와 실제 필터 대상을 일치시키며 중복을 제거한다', async () => {
