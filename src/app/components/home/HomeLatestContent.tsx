@@ -49,7 +49,7 @@ export function HomeLatestArticles({ loading, posts }: { loading: boolean; posts
     <div className="grid gap-6 lg:grid-cols-[0.8fr_1.4fr] lg:gap-16">
       <div data-reveal className="home-section-intro">
         <h2 className="text-2xl font-bold leading-snug tracking-tight sm:text-3xl">개발 기록</h2>
-        <p className="muted-text mt-3 max-w-sm text-sm leading-6">게임 조회가 멈췄는데 왜 MySQL에는 그 쿼리가 보이지 않았을까요?</p>
+        <p className="muted-text mt-3 max-w-sm text-sm leading-6">화면이 늦게 뜨거나 조회 응답이 오지 않을 때 어디부터 살펴봤는지 적었습니다.</p>
         <Link href="/blog" prefetch={false} className="text-link mt-2 min-h-11">모든 글 보기<ArrowRight size={15} aria-hidden="true" /></Link>
       </div>
       <div>{loading ? <SkeletonCard /> : posts.map(post => {
