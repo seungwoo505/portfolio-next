@@ -250,6 +250,15 @@ test('프로젝트 목록에서 본문과 갤러리는 제외하고 설명이 �
   assert.ok(JSON.stringify(element.props.initialList).length < 1500);
 });
 
+test('프로젝트 카드에서 개발 기간과 구별해 한국 시간 등록일을 표시한다', async () => {
+  const project = { ...entries[0], start_date: '2025-03-13', end_date: '2025-03-21', created_at: '2025-09-10T15:00:00Z' };
+  const html = await renderList('projects', {}, listFixture([project]));
+  assert.match(html, /등록일 <time dateTime="2025-09-10T15:00:00Z">2025\. 9\. 11\.<\/time>/i);
+
+  const undated = await renderList('projects', {}, listFixture([{ ...project, created_at: null }]));
+  assert.doesNotMatch(undated, /등록일|<time\b/);
+});
+
 test('프로젝트 카드의 기술명, 태그와 실제 필터 대상을 일치시키며 중복을 제거한다', async () => {
   const items = [{ ...entries[0], skills: ['Node.js', 'MySQL'], tags: [{ name: '서버' }], technologies: 'Node.js, Redis' }];
   const html = await renderList('projects', {}, listFixture(items));

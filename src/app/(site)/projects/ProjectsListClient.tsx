@@ -273,7 +273,7 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
                     </Link>
                     <div className="flex min-w-0 flex-1 flex-col p-5 sm:p-6">
                       {(date || featured) && <div className="muted-text mb-3 flex items-center justify-between gap-3 text-xs">
-                        {date && <time dateTime={date}>{new Date(date).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' })}</time>}
+                        {date && <span>등록일 <time dateTime={date}>{new Date(date).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' })}</time></span>}
                         {featured && <span className="font-medium text-teal-700 dark:text-teal-400">대표 프로젝트</span>}
                       </div>}
                       <h3 className="text-balance text-xl font-semibold tracking-tight sm:text-2xl">
