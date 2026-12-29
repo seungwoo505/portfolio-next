@@ -3,23 +3,19 @@ import { contentDate, postDate } from "@/lib/content-summary";
 import { fetchAllPages } from "@/lib/paginated-api";
 import { serverFetch } from "@/lib/server-fetch";
 import { getPublicSettings } from "@/lib/public-site-data";
-import { SITE_URL } from "@/lib/site-config";
+import { publicOrigin } from "@/lib/public-settings";
 import type { BlogPost, Project } from "@/types";
 
 const PUBLIC_LIST_PAGE_SIZE = 50;
 
 type SitemapEntry = MetadataRoute.Sitemap[number];
 
-function createUrl(path = ""): string {
-  return `${SITE_URL}${path}`;
-}
-
 function toLastModified(value?: string, fallback?: string) {
   const date = contentDate(value) || fallback;
   return date ? new Date(date) : undefined;
 }
 
-async function getBlogPostEntries(): Promise<SitemapEntry[]> {
+async function getBlogPostEntries(origin: string): Promise<SitemapEntry[]> {
   try {
     const response = await fetchAllPages<BlogPost>(
       ({ page, limit }) =>
@@ -37,7 +33,7 @@ async function getBlogPostEntries(): Promise<SitemapEntry[]> {
     return (response.data || [])
       .filter((post) => post.slug)
       .map((post) => ({
-        url: createUrl(`/blog/${encodeURIComponent(post.slug)}`),
+        url: origin + `/blog/${encodeURIComponent(post.slug)}`,
         lastModified: toLastModified(post.updated_at, postDate(post)),
         changeFrequency: "weekly",
         priority: 0.8,
@@ -47,7 +43,7 @@ async function getBlogPostEntries(): Promise<SitemapEntry[]> {
   }
 }
 
-async function getProjectEntries(): Promise<SitemapEntry[]> {
+async function getProjectEntries(origin: string): Promise<SitemapEntry[]> {
   try {
     const response = await fetchAllPages<Project>(
       ({ page, limit }) =>
@@ -65,7 +61,7 @@ async function getProjectEntries(): Promise<SitemapEntry[]> {
     return (response.data || [])
       .filter((project) => project.slug)
       .map((project) => ({
-        url: createUrl(`/projects/${encodeURIComponent(project.slug)}`),
+        url: origin + `/projects/${encodeURIComponent(project.slug)}`,
         lastModified: toLastModified(project.updated_at),
         changeFrequency: "weekly",
         priority: 0.8,
@@ -78,10 +74,12 @@ async function getProjectEntries(): Promise<SitemapEntry[]> {
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const response = await getPublicSettings().catch(() => null);
   const settings = response?.success ? response.data : undefined;
+  const origin = publicOrigin(settings);
+  const createUrl = (path = "") => origin + path;
   if (settings?.maintenance_mode === true) return [];
   const [blogPosts, projects] = await Promise.all([
-    settings?.enable_blog === false ? [] : getBlogPostEntries(),
-    settings?.enable_projects === false ? [] : getProjectEntries(),
+    settings?.enable_blog === false ? [] : getBlogPostEntries(origin),
+    settings?.enable_projects === false ? [] : getProjectEntries(origin),
   ]);
 
   const entries: SitemapEntry[] = [

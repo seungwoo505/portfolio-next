@@ -389,6 +389,7 @@ test('프로젝트에 연결된 항목만 기술 필터로 표시하고 태그 �
 });
 
 test('기존 Next 필터 주소로도 Next.js 프로젝트를 볼 수 있다', async () => {
-  const page = await listElement('projects', { filter: 'Next' }, listFixture([]));
+  const page = await listElement('projects', { filter: 'Next' },
+    listFixture([], { technology_aliases: [{ from: 'Next', to: 'Next.js' }] }));
   assert.deepEqual(page.props.initialQuery.filters, ['Next.js']);
 });

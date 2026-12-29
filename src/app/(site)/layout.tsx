@@ -1,4 +1,5 @@
 import { Suspense, type ReactNode } from "react";
+import { pageCopy } from '@/lib/site-content';
 import { getPublicSettings } from '@/lib/public-site-data';
 import { SiteThemeDefault } from '@/components/SiteTheme';
 import { siteStyle } from '@/lib/site-style';
@@ -15,12 +16,13 @@ interface SiteLayoutProps {
 export default async function SiteLayout({ children }: SiteLayoutProps) {
   const result = await getPublicSettings().catch(() => null);
   const settings = result?.success ? result.data : undefined;
+  const copy = pageCopy(settings);
   if (settings?.maintenance_mode === true) return (
     <main className="site-shell grid min-h-screen place-items-center px-6" id="main-content">
       <section className="max-w-lg py-24">
-        <p className="section-label">사이트 점검</p>
-        <h1 className="page-heading mt-5">잠시 쉬어 갑니다.</h1>
-        <p className="page-intro">사이트를 점검하고 있습니다. 잠시 후 다시 방문해 주세요.</p>
+        {copy.maintenanceLabel && <p className="section-label">{copy.maintenanceLabel}</p>}
+        <h1 className="page-heading mt-5">{copy.maintenanceTitle}</h1>
+        {copy.maintenanceDescription && <p className="page-intro whitespace-pre-line">{copy.maintenanceDescription}</p>}
       </section>
     </main>
   );
@@ -39,6 +41,9 @@ export default async function SiteLayout({ children }: SiteLayoutProps) {
       <Suspense fallback={null}><VisitTracker /></Suspense>
       <Header settings={{
         site_title: settings?.site_title,
+        header_links: settings?.header_links,
+        page_content: settings?.page_content,
+        enable_rss: settings?.enable_rss,
         site_logo: settings?.site_logo,
         show_animations: settings?.show_animations,
         enable_blog: settings?.enable_blog,

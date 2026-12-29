@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import type { PublicSite } from './public-site-data';
-import { publicAsset, publicText, settingEnabled, siteLabel } from './public-settings';
+import { pageCopy } from './site-content';
+import { publicOrigin, publicAsset, publicText, settingEnabled, siteLabel } from './public-settings';
 import { DEFAULT_OG_IMAGE_URL, SITE_URL } from './site-config';
 import { normalizeImageUrl } from '@/utils/image-url';
 import { siteIcons } from './site-icons';
@@ -39,7 +40,10 @@ export function pageKeywords(keywords?: string, tags: string[] = []) {
 }
 
 export function generateMetadata(config: SEOConfig, site: PublicSite): Metadata {
-  if (site.settings.maintenance_mode === true) return { title: '사이트 점검', description: '잠시 후 다시 방문해 주세요.' };
+  if (site.settings.maintenance_mode === true) {
+    const copy = pageCopy(site.settings);
+    return { title: copy.maintenanceLabel || copy.maintenanceTitle, description: copy.maintenanceDescription };
+  }
   const { settings, profile } = site;
   const read = (key: string) => publicText(settings[key]);
   const home = config.url === '/';
@@ -48,7 +52,9 @@ export function generateMetadata(config: SEOConfig, site: PublicSite): Metadata 
   const description = home
     ? read('seo_description') || read('site_description') || profile.bio || undefined
     : publicText(config.description) || undefined;
-  const canonical = home ? publicAsset(settings.canonical_url) || SITE_URL : new URL(config.url, SITE_URL).href;
+  const origin = publicOrigin(settings);
+  const canonical = home && settings.canonical_scope !== 'site'
+    ? publicAsset(settings.canonical_url) || SITE_URL : new URL(config.url, origin).href;
   const author = pageAuthor(site);
   const keywords = pageKeywords(config.keywords, config.tags);
   if (!keywords.length) keywords.push(...pageKeywords(read('meta_keywords')));
@@ -59,7 +65,7 @@ export function generateMetadata(config: SEOConfig, site: PublicSite): Metadata 
   const twitter = read('twitter_username');
   const verification = read('google_verification');
   return {
-    metadataBase: new URL(SITE_URL),
+    metadataBase: new URL(origin),
     title, description, applicationName: brand,
     ...(keywords.length && { keywords }),
     ...(author && { authors: [{ name: author }], creator: author }),

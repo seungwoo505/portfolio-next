@@ -25,7 +25,7 @@ function createFixtureRouter() {
   const skills = [{ id: 'skill-1', name: 'TypeScript', proficiency_level: 80, category_id: 'category-1', category_name: '개발', display_order: 1, is_featured: true }];
   const categories = [{ id: 'category-1', name: '개발', display_order: 1, ...dates }];
   const settings = { site_title: '[검증 데이터] 포트폴리오', site_description: '실제 성과가 아닌 로컬 격리 검증 데이터', contact_email: 'fixture@example.invalid', contact_description: '이 폼은 로컬 메모리에만 저장됩니다.', enable_contact_form: true, contact_form_success_message: '로컬 검증 메시지가 저장되었습니다.', enable_search: true };
-  const privateKeys = new Set(['maintenance_mode', 'session_timeout', 'max_login_attempts', 'allowed_file_types']);
+  const privateKeys = new Set(['mail_settings', 'ai_settings', 'upload_max_mib', 'maintenance_mode', 'session_timeout', 'max_login_attempts', 'allowed_file_types']);
   const isContactFormEnabled = () => (settings.enable_contact_form ?? settings.contact_enabled) !== false;
   settings.personal_title = '이전 설정의 직책';
   settings.personal_bio = '푸터에만 쓰는 로컬 소개';
@@ -139,6 +139,9 @@ function createFixtureRouter() {
     if (pathname === '/admin/me') return success({ user: collections.users[0], permissions: ['*', 'users.manage', 'settings.manage'] });
     if (pathname === '/admin/logout') return success({ message: '로컬 로그아웃' });
     if (pathname === '/admin/password') return success({ message: '로컬 비밀번호 검증 완료' });
+    if (pathname === '/admin/upload/policy') return success({
+      maxBytes: (settings.upload_max_mib ?? 20) * 1024 * 1024, formats: settings.allowed_file_types ?? ['jpeg', 'png', 'gif', 'webp'],
+    });
     if (pathname === '/admin/upload/image') return success({ url: cover });
     if (pathname === '/admin/dashboard') return success({ blog: { total: posts.length, published: posts.length, drafts: 0 }, projects: { total: projects.length, featured: 3 }, contacts: { total: collections.contacts.length, unread: collections.contacts.filter((item) => item.status === 'unread').length }, activities: { total_activities: '24', today: '2' } });
     if (pathname === '/public/profile' || pathname === '/admin/personal-info') {
@@ -153,10 +156,21 @@ function createFixtureRouter() {
         for (const [key, entry] of Object.entries(body.settings || {})) {
           settings[key] = entry.value;
           if (entry.is_public === false) privateKeys.add(key);
-          if (entry.is_public === true) privateKeys.delete(key);
+          if (entry.is_public === true && !['mail_settings', 'ai_settings', 'upload_max_mib'].includes(key)) privateKeys.delete(key);
         }
       }
-      return success(Object.fromEntries(Object.entries(settings).map(([key, value]) => [key, { value, type: Array.isArray(value) ? 'json' : typeof value, is_public: !privateKeys.has(key), description: '', updated_at: timestamp }])));
+      const defaults = {
+        keywordCeiling: 20, uploadCeiling: 50, upload_max_mib: 20,
+        mail_settings: {
+          enabled: false, sender: '', noSubject: '(제목 없음)', senderName: '로컬 검증', owner: '',
+          visitorSubject: '문의 접수', visitorBody: '{{name}} 님의 문의입니다.\\n{{message}}',
+          ownerSubject: '{{subject}}', ownerBody: '{{message}}',
+        },
+        ai_settings: { summaryLength: 160, keywordCount: 10, priorityKeywords: ['개발'], techTerms: ['TypeScript'], fallbackKeywords: ['기술'], model: '' },
+      };
+      return success(Object.fromEntries(Object.entries(settings).map(([key, value]) => [key, {
+        value, type: typeof value === 'object' ? 'json' : typeof value, is_public: !privateKeys.has(key), description: '', updated_at: timestamp,
+      }])), url.searchParams.get('defaults') === '1' ? { defaults } : {});
     }
     if (pathname === '/public/skills') return success({ skills, categories, skillsByCategory: categories.map((category) => ({ ...category, skills })) });
     if (pathname === '/public/skills/featured') return success(skills.filter((skill) => skill.is_featured));
@@ -200,7 +214,7 @@ function createFixtureRouter() {
     if (key === 'contributions') {
       if (!isPublic && method === 'PUT' && remainder === 'showcase') {
         const ids = body.featured_ids;
-        if (!Array.isArray(ids) || ids.length > 3 || new Set(ids).size !== ids.length) return failure(400, '대표 PR 선택 오류');
+        if (!Array.isArray(ids) || ids.length > (body.limit ?? 3) || (body.limit ?? 3) > 20 || (body.limit ?? 3) < 1 || new Set(ids).size !== ids.length) return failure(400, '대표 PR 선택 오류');
         if (ids.some(id => !items.some(item => item.id === id))) return failure(409, '등록되지 않은 기여입니다.');
         showcase = structuredClone(body);
         return success(showcase);
@@ -211,7 +225,7 @@ function createFixtureRouter() {
           showcase: showcase && { ...showcase, featured_ids: selected.map(item => item.id) },
         });
         return success(selected, {
-          showcase: { pulls_url: showcase?.pulls_url ?? '', project_name: showcase?.project_name ?? '' },
+          showcase: { ...(showcase?.limit && { limit: showcase.limit }), pulls_url: showcase?.pulls_url ?? '', project_name: showcase?.project_name ?? '' },
         });
       }
     }

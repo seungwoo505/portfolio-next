@@ -45,6 +45,21 @@ export interface ApiResponse<T> {
   };
 }
 export interface SiteSettings {
+  page_content?: Partial<import('@/lib/site-content').PageCopy>;
+  home_layout?: import('@/lib/site-content').HomeLayout;
+  header_links?: import('@/lib/site-content').MenuItem[];
+  footer_links?: import('@/lib/site-content').MenuItem[];
+  technology_aliases?: import('@/lib/site-content').TechnologyAlias[];
+  home_project_limit?: number;
+  home_post_limit?: number;
+  home_technology_limit?: number;
+  blog_tag_limit?: number;
+  blog_featured_limit?: number;
+  hero_image_light?: string;
+  hero_image_dark?: string;
+  rss_item_limit?: number;
+  canonical_scope?: 'home' | 'site';
+  canonical_url?: string;
   site_title?: string;
   site_logo?: string;
   show_animations?: boolean;

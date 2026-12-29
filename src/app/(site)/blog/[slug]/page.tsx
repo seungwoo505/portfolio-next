@@ -10,8 +10,8 @@ import { getPublicPage, type PublicSite } from "@/lib/public-site-data";
 import { contentDate, contentText, postDate } from "@/lib/content-summary";
 import { serverFetch, ServerFetchError } from "@/lib/server-fetch";
 import { renderServerArticle } from "@/lib/server-rich-text";
-import { publicText, settingEnabled, siteLabel } from "@/lib/public-settings";
-import { SITE_URL } from "@/lib/site-config";
+import { publicOrigin, publicText, settingEnabled, siteLabel } from "@/lib/public-settings";
+import { pageCopy, type PageCopy } from "@/lib/site-content";
 import type { BlogPost } from "@/types";
 
 type BlogPostPageProps = {
@@ -60,7 +60,7 @@ async function getPost(slug: string): Promise<BlogPost | null> {
 
 const getPage = cache((slug: string) => getPublicPage(() => getPost(slug)));
 
-async function RecentComments({ slug }: { slug: string }) {
+async function RecentComments({ slug, copy }: { slug: string; copy: PageCopy }) {
   const result = await serverFetch<BlogComment[]>(`/public/posts/${encodeURIComponent(slug)}/comments`, {
     revalidateSeconds: 0,
     init: { signal: AbortSignal.timeout(800) },
@@ -68,7 +68,7 @@ async function RecentComments({ slug }: { slug: string }) {
   const initial = result?.success && Array.isArray(result.data)
     ? { data: result.data, next: result.next ?? null }
     : undefined;
-  return <BlogComments key={slug} slug={slug} initial={initial} />;
+  return <BlogComments copy={copy} key={slug} slug={slug} initial={initial} />;
 }
 
 function toJsonLd(data: unknown): string {
@@ -76,7 +76,8 @@ function toJsonLd(data: unknown): string {
 }
 
 function createBlogPostStructuredData(post: BlogPost, slug: string, site: PublicSite) {
-  const url = SITE_URL + getBlogPostUrl(slug);
+  const origin = publicOrigin(site.settings);
+  const url = origin + getBlogPostUrl(slug);
   const author = pageAuthor(site);
   const image = contentImage(post.featured_image);
   const tags = getTagNames(post.tags);
@@ -101,7 +102,7 @@ function createBlogPostStructuredData(post: BlogPost, slug: string, site: Public
     isPartOf: {
       "@type": "Blog",
       name: `${siteLabel(site.settings)} 블로그`,
-      url: `${SITE_URL}/blog`,
+      url: `${origin}/blog`,
     },
   };
 }
@@ -160,10 +161,11 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
       <BlogPostClient
         key={slug}
         slug={slug}
+        copy={pageCopy(site.settings)}
         showRelated={settingEnabled(site.settings.enable_projects)}
         comments={site.settings.enable_comments === true && site.settings.enable_blog !== false && (
           <Suspense fallback={<p className="muted-text text-sm" role="status">댓글을 불러오고 있습니다.</p>}>
-            <RecentComments slug={slug} />
+            <RecentComments slug={slug} copy={pageCopy(site.settings)} />
           </Suspense>
         )}
         initialPost={{ ...post, content_html: undefined, content_json: undefined, content_text: undefined, content: '' }}

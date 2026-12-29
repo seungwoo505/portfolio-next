@@ -1,5 +1,6 @@
 "use client";
 import Image from "@/components/SiteImage";
+import { menuItems, pageCopy } from "@/lib/site-content";
 import { publicAsset, publicText } from "@/lib/public-settings";
 import Link from "next/link";
 import { useLayoutEffect, useEffect, useRef, useState } from "react";
@@ -10,22 +11,12 @@ import "./site/brand-motion.css";
 
 import type { SiteSettings } from "@/types";
 
-const NAV_ITEMS = [
-  { href: "/", label: "홈" },
-  { href: "/about", label: "소개" },
-  { href: "/projects", label: "프로젝트" },
-  { href: "/blog", label: "블로그" },
-  { href: "/contact", label: "연락하기" },
-];
-
 export default function Header({ settings = {} }: { settings?: SiteSettings } = {}) {
   const [failedLogo, setFailedLogo] = useState<string>();
   const logo = publicAsset(settings.site_logo);
-  const brand = publicText(settings.site_title) || 'noonday';
-  const items = NAV_ITEMS.filter(item =>
-    (item.href !== '/blog' || settings.enable_blog !== false)
-    && (item.href !== '/projects' || settings.enable_projects !== false)
-  );
+  const brand = publicText(settings.site_title) || pageCopy(settings).headerName;
+  const items = menuItems(settings, 'header');
+  const desktopItems = items.filter(item => item.href !== '/');
   const mobileMenu = useRef<HTMLDetailsElement>(null);
   const menuToggle = useRef<HTMLElement>(null);
   const desktopNavigation = useRef<HTMLElement>(null);
@@ -60,7 +51,7 @@ export default function Header({ settings = {} }: { settings?: SiteSettings } = 
         return;
       }
       const target = active.getBoundingClientRect();
-      const next = { transform: `translateX(${target.left - bounds.left}px)`, width: `${target.width}px` };
+      const next = { transform: `translateX(${target.left - bounds.left + navigation.scrollLeft}px)`, width: `${target.width}px` };
       const previous = lastIndicator.current;
       const reduced = preference.matches || document.documentElement.classList.contains('reduced-motion');
       if (!animate && animation && previous?.transform === next.transform && previous.width === next.width && !document.hidden && !reduced) return;
@@ -99,7 +90,7 @@ export default function Header({ settings = {} }: { settings?: SiteSettings } = 
       preference.removeEventListener('change', refresh);
       document.fonts?.removeEventListener('loadingdone', refresh);
     };
-  }, [pathname, settings.enable_blog, settings.enable_projects]);
+  }, [pathname, settings.enable_blog, settings.enable_projects, settings.header_links, settings.enable_rss]);
 
   useEffect(() => {
     const desktop = window.matchMedia('(min-width: 48rem)');
@@ -139,32 +130,32 @@ export default function Header({ settings = {} }: { settings?: SiteSettings } = 
             ) : <span className="noon-mark" aria-hidden="true" />}
             <span className="min-w-0 line-clamp-2 break-keep [overflow-wrap:anywhere] md:truncate md:block" title={brand}>{brand}</span>
           </Link>
-          <nav ref={desktopNavigation} aria-label="주요 메뉴" className="brand-navigation hidden shrink-0 items-center md:flex">
+          {desktopItems.length > 0 && <nav ref={desktopNavigation} aria-label="주요 메뉴" className="brand-navigation hidden min-w-0 max-w-[60vw] items-center overflow-x-auto whitespace-nowrap md:flex">
             <span ref={activeIndicator} data-nav-indicator aria-hidden="true" className="brand-navigation-indicator" />
-            {items.filter(item => item.href !== '/').map(item => (
+            {desktopItems.map(item => (
               <Link key={item.href} href={item.href} prefetch={false} aria-current={currentLocation(item.href)}
                 onMouseEnter={() => prepare(item.href)} onMouseLeave={cancel} onFocus={() => prepare(item.href)} onBlur={cancel} onClick={cancel}>
                 {item.label}{item.href === '/contact' && <ArrowUpRight size={16} aria-hidden="true" />}
               </Link>
             ))}
-          </nav>
+          </nav>}
           <div className="site-header-actions flex shrink-0 items-center gap-2">
             <button type="button" onClick={toggleTheme} className="icon-button" title="테마 전환">
               <ThemeToggleContent size={21} />
             </button>
           </div>
         </div>
-        <details ref={mobileMenu} className="mobile-menu md:hidden">
+        {items.length > 0 && <details ref={mobileMenu} className="mobile-menu md:hidden">
           <summary ref={menuToggle} className="icon-button mobile-menu-toggle" aria-controls="mobile-navigation">
             <span className="mobile-menu-closed"><Menu size={22} aria-hidden="true" /><span className="sr-only">메뉴 열기</span></span>
             <span className="mobile-menu-open"><X size={22} aria-hidden="true" /><span className="sr-only">메뉴 닫기</span></span>
           </summary>
-          <nav id="mobile-navigation" aria-label="모바일 메뉴" className="mobile-menu-content grid gap-1 border-t border-zinc-200 py-4 dark:border-zinc-800">
+          <nav id="mobile-navigation" aria-label="모바일 메뉴" className="mobile-menu-content grid grid-cols-1 gap-1 [overflow-wrap:anywhere] border-t border-zinc-200 py-4 dark:border-zinc-800">
             {items.map(item => <Link key={item.href} href={item.href} prefetch={false} onClick={event => {
               if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) mobileMenu.current?.removeAttribute('open');
             }} aria-current={currentLocation(item.href)} className={`rounded-xl px-4 py-3 text-sm ${currentLocation(item.href) ? 'bg-teal-50 font-semibold text-teal-800 dark:bg-teal-950 dark:text-teal-200' : 'font-medium text-zinc-600 hover:bg-zinc-50 dark:text-zinc-300 dark:hover:bg-zinc-800'}`}>{item.label}</Link>)}
           </nav>
-        </details>
+        </details>}
       </div>
     </header>
   );

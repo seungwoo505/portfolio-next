@@ -3,6 +3,8 @@ import { AdminUser } from './user';
 import { Skill } from './skill';
 
 export interface AdminBlogPostForm {
+  home_order: number;
+  heading_mode: 'auto' | 'hide' | 'keep';
   title: string;
   content: string;
   content_json?: unknown;
@@ -107,7 +109,11 @@ export interface AdminProjectForm {
   end_date: string;
   is_featured: boolean;
   is_published: boolean;
-  is_ongoing: boolean;
+  status: 'planned' | 'in_progress' | 'completed';
+  is_operating: boolean;
+  period_label: string;
+  legacy_cover_file: string;
+  display_order: number;
   meta_keywords?: string;
 }
 

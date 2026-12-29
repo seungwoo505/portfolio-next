@@ -8,8 +8,8 @@ import { contentDate, contentText } from "@/lib/content-summary";
 import { serverFetch, ServerFetchError } from "@/lib/server-fetch";
 import { renderServerRichText } from "@/lib/server-rich-text";
 import { projectLinks, technologyNames } from "@/utils/project-state";
-import { publicText, settingEnabled, siteLabel } from "@/lib/public-settings";
-import { SITE_URL } from "@/lib/site-config";
+import { publicOrigin, publicText, settingEnabled, siteLabel } from "@/lib/public-settings";
+import { pageCopy } from "@/lib/site-content";
 import { managedImage, mediaPath } from "@/lib/media";
 import type { Project } from "@/types";
 
@@ -83,7 +83,8 @@ function toJsonLd(data: unknown): string {
 }
 
 function createProjectStructuredData(project: Project, slug: string, site: PublicSite) {
-  const url = SITE_URL + getProjectUrl(slug);
+  const origin = publicOrigin(site.settings);
+  const url = origin + getProjectUrl(slug);
   const author = pageAuthor(site);
   const { projectUrl, githubUrl } = projectLinks(project);
   const image = contentImage(publicText(project.featured_image) || project.image_url);
@@ -102,7 +103,7 @@ function createProjectStructuredData(project: Project, slug: string, site: Publi
     dateCreated: contentDate(project.start_date),
     dateModified: contentDate(project.updated_at),
     about: tags.length ? tags : undefined,
-    isPartOf: { "@type": "WebSite", name: siteLabel(site.settings), url: SITE_URL },
+    isPartOf: { "@type": "WebSite", name: siteLabel(site.settings), url: origin },
     mainEntity: {
       "@type": "CreativeWork",
       name: project.title,
@@ -174,6 +175,7 @@ export default async function ProjectDetailPage({
       <ProjectDetailClient
         key={slug}
         slug={slug}
+        copy={pageCopy(site.settings)}
         showRelated={settingEnabled(site.settings.enable_blog)}
         initialProject={{
           ...project, content_html: undefined, content_json: undefined, content: undefined,

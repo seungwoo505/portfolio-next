@@ -1,4 +1,5 @@
 "use client";
+import { contactDefaults, pageCopy } from '@/lib/site-content';
 import AppToaster from '@/components/AppToaster';
 import { useState, useEffect, useRef } from "react";
 import Link from 'next/link';
@@ -300,17 +301,18 @@ export default function ContactPageContent({ initialSettings, initialStatus }: {
     <p id={`${field}-error`} className="mt-2 text-sm text-red-700 dark:text-red-400">{fieldErrors[field]}</p>
   );
 
+  const copy = pageCopy(settings);
   const contactEmail = publicText(settings.contact_email);
-  const nameHint = settings.contact_form_name_placeholder || '홍길동';
-  const emailHint = settings.contact_form_email_placeholder || 'hello@example.com';
+  const nameHint = settings.contact_form_name_placeholder || contactDefaults.contact_form_name_placeholder;
+  const emailHint = settings.contact_form_email_placeholder || contactDefaults.contact_form_email_placeholder;
   const emailBreak = emailHint.indexOf('@') + 1;
-  const subjectHint = settings.contact_form_subject_placeholder || '문의 제목';
+  const subjectHint = settings.contact_form_subject_placeholder || contactDefaults.contact_form_subject_placeholder;
   const phone = publicText(settings.contact_phone);
   const address = publicText(settings.contact_address);
   const hours = publicText(settings.business_hours);
   const contactAlternative = contactEmail ? (
     <a href={`mailto:${contactEmail}`} className="text-link underline break-all">{contactEmail}</a>
-  ) : <Link href="/about" prefetch={false} className="text-link underline">소개 페이지 보기</Link>;
+  ) : <Link href="/about" prefetch={false} className="text-link underline">{copy.contactAbout}</Link>;
   const submitErrorNotice = submitError && <p role="alert" className="whitespace-pre-line text-sm leading-6 text-red-700 dark:text-red-400">{submitError}</p>;
 
   return (
@@ -319,8 +321,8 @@ export default function ContactPageContent({ initialSettings, initialStatus }: {
       <AppToaster />
       <div className="site-container site-section">
         <header className="max-w-2xl">
-          <p className="section-label">연락처</p>
-          <h1 className="page-heading mt-5">함께 만들고 싶은 일이 있나요?</h1>
+          <p className="section-label">{copy.contactLabel}</p>
+          <h1 className="page-heading mt-5">{copy.contactTitle}</h1>
           <p className="page-intro mt-6">{contactDescription(settings)}</p>
         </header>
         <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-14">
@@ -330,59 +332,59 @@ export default function ContactPageContent({ initialSettings, initialStatus }: {
                 {contactStatus === 'checking' && <p className="contact-status-pending muted-text">문의 접수 상태를 확인하고 있습니다.</p>}
                 {contactStatus === 'unavailable' && <p className="muted-text">문의 접수 상태를 확인하지 못했습니다.</p>}
                 {contactStatus === 'disabled' && <>
-                  <h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">연락처 폼이 비활성화되었습니다</h2>
-                  <p className="mt-4 leading-7 muted-text">현재 연락처 폼을 통한 메시지 전송이 불가능합니다.</p>
+                  <h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">{copy.contactDisabled}</h2>
+                  <p className="mt-4 leading-7 muted-text">{copy.contactDisabledDescription}</p>
                 </>}
               </div>
               {contactStatus === 'checking' ? <noscript>
-                {contactEmail && <p className="muted-text">문의 폼 대신 아래 연락처를 이용해 주세요.</p>}
+                {contactEmail && <p className="muted-text">{copy.contactAlternative}</p>}
                 <p className="mt-3">{contactAlternative}</p>
               </noscript> : <p className="mt-4">{contactAlternative}</p>}
               {submitErrorNotice && <div className="mt-4">{submitErrorNotice}</div>}
               {canRetryStatus && <Button type="button" color="teal" className="mt-4" onClick={retryContactStatus}>다시 확인</Button>}
             </section>
           ) : <section className="surface-card p-[min(1.5rem,5vw)] sm:p-8">
-            <h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">문의 내용</h2>
+            <h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">{copy.contactForm}</h2>
             <noscript>
-              <p className="mt-4 muted-text">문의 폼 대신 아래 연락처를 이용해 주세요.</p>
+              <p className="mt-4 muted-text">{copy.contactAlternative}</p>
               <p className="mt-3">{contactAlternative}</p>
             </noscript>
             <form className="contact-form mt-7 space-y-6" method="post" action="/contact" onSubmit={handleSubmit} aria-busy={isSubmitting}>
               <div className="grid gap-6 sm:grid-cols-2">
                 <div className="field-with-hint">
-                  <label htmlFor="name" className="mb-2 block text-sm font-medium text-zinc-700 dark:text-zinc-300">이름 <span className="text-teal-700 dark:text-teal-400" aria-hidden="true">*</span></label>
+                  <label htmlFor="name" className="mb-2 block text-sm font-medium text-zinc-700 dark:text-zinc-300">{copy.contactName} <span className="text-teal-700 dark:text-teal-400" aria-hidden="true">*</span></label>
                   <input type="text" id="name" name="name" autoComplete="name" value={formData.name} onChange={handleChange} className="field-input" placeholder={nameHint} {...validationProps('name')} />
                   <span className="field-hint" aria-hidden="true">{nameHint}</span>
                   {renderFieldError('name')}
                 </div>
                 <div className="field-with-hint">
-                  <label htmlFor="email" className="mb-2 block text-sm font-medium text-zinc-700 dark:text-zinc-300">이메일 <span className="text-teal-700 dark:text-teal-400" aria-hidden="true">*</span></label>
+                  <label htmlFor="email" className="mb-2 block text-sm font-medium text-zinc-700 dark:text-zinc-300">{copy.contactEmail} <span className="text-teal-700 dark:text-teal-400" aria-hidden="true">*</span></label>
                   <input type="email" id="email" name="email" autoComplete="email" autoCorrect="off" autoCapitalize="none" spellCheck={false} value={formData.email} onChange={handleChange} className="field-input" placeholder={emailHint} {...validationProps('email')} />
                   <span className="field-hint" aria-hidden="true">{emailHint.slice(0, emailBreak)}<wbr />{emailHint.slice(emailBreak)}</span>
                   {renderFieldError('email')}
                 </div>
               </div>
               {emailCopy && <p id="email-copy-hint" className="text-sm leading-6 muted-text">
-                접수 결과는 이 화면에서 확인할 수 있습니다. 입력하신 이메일로 문의 사본도 보내드립니다.
+                {copy.contactReceipt}
               </p>}
               <div className="field-with-hint">
-                <label htmlFor="subject" className="mb-2 block text-sm font-medium text-zinc-700 dark:text-zinc-300">제목 <span className="ml-1 font-normal muted-text">선택</span></label>
+                <label htmlFor="subject" className="mb-2 block text-sm font-medium text-zinc-700 dark:text-zinc-300">{copy.contactSubject} <span className="ml-1 font-normal muted-text">선택</span></label>
                 <input type="text" id="subject" name="subject" value={formData.subject} onChange={handleChange} className="field-input" placeholder={subjectHint} {...validationProps('subject')} />
                 <span className="field-hint" aria-hidden="true">{subjectHint}</span>
                 {renderFieldError('subject')}
               </div>
               <div>
-                <label htmlFor="message" className="mb-2 block text-sm font-medium text-zinc-700 dark:text-zinc-300">메시지 <span className="text-teal-700 dark:text-teal-400" aria-hidden="true">*</span></label>
-                <textarea id="message" name="message" value={formData.message} onChange={handleChange} rows={7} className="field-input resize-y" placeholder={settings.contact_form_message_placeholder || '어떤 이야기를 나누고 싶으신가요?'} {...validationProps('message')} />
+                <label htmlFor="message" className="mb-2 block text-sm font-medium text-zinc-700 dark:text-zinc-300">{copy.contactMessage} <span className="text-teal-700 dark:text-teal-400" aria-hidden="true">*</span></label>
+                <textarea id="message" name="message" value={formData.message} onChange={handleChange} rows={7} className="field-input resize-y" placeholder={settings.contact_form_message_placeholder || contactDefaults.contact_form_message_placeholder} {...validationProps('message')} />
                 {renderFieldError('message')}
               </div>
               {submitErrorNotice}
-              <div className="flex flex-wrap items-center justify-between gap-4 border-t border-zinc-200 pt-6 dark:border-zinc-800"><p className="text-xs muted-text">* 표시는 필수 항목입니다.</p><Button type="submit" color="teal" disabled={isSubmitting} className="contact-submit" data-submit-state={submitState} onMouseDown={handleSubmitMouseDown}>
+              <div className="flex flex-wrap items-center justify-between gap-4 border-t border-zinc-200 pt-6 dark:border-zinc-800"><p className="text-xs muted-text">{copy.contactRequired}</p><Button type="submit" color="teal" disabled={isSubmitting} className="contact-submit" data-submit-state={submitState} onMouseDown={handleSubmitMouseDown}>
                 <span key={submitState} className="contact-submit-feedback">
                   {submitState === 'pending' && <span className="contact-submit-spinner" aria-hidden="true" />}
                   {submitState === 'success' && <svg data-submit-check viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m4 10 4 4 8-8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>}
                   {submitState === 'error' && <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7" stroke="currentColor" strokeWidth="1.5" /><path d="M10 6v5m0 3v.1" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>}
-                  {submitState === 'pending' ? '전송 중...' : submitState === 'success' ? '접수 완료' : submitState === 'error' ? '다시 전송' : settings.contact_form_submit_text?.trim() || '메시지 전송'}
+                  {submitState === 'pending' ? copy.contactPending : submitState === 'success' ? copy.contactSent : submitState === 'error' ? copy.contactRetry : settings.contact_form_submit_text?.trim() || contactDefaults.contact_form_submit_text}
                 </span>
               </Button></div>
             </form>
@@ -390,23 +392,23 @@ export default function ContactPageContent({ initialSettings, initialStatus }: {
           </section>}
           <aside className="space-y-5 py-2">
             <div>
-              <h2 className="text-base font-semibold">문의 안내</h2>
-              <p className="mt-2 text-sm leading-7 muted-text">프로젝트에 관한 질문은 프로젝트 이름과 궁금한 점을 함께 남겨 주세요. 적어 주신 이메일로 답변드리겠습니다.</p>
+              <h2 className="text-base font-semibold">{copy.contactGuideTitle}</h2>
+              <p className="mt-2 whitespace-pre-line text-sm leading-7 muted-text">{copy.contactGuide}</p>
             </div>
             {phone && <div>
-              <h3 className="text-sm font-semibold">전화번호</h3>
+              <h3 className="text-sm font-semibold">{copy.contactPhone}</h3>
               <a className="text-link mt-1 min-h-10 underline" href={'tel:' + phone.replace(/[^+0-9]/g, '')}>{phone}</a>
             </div>}
             {address && <div>
-              <h3 className="text-sm font-semibold">주소</h3>
+              <h3 className="text-sm font-semibold">{copy.contactAddress}</h3>
               <p className="muted-text mt-1 text-sm leading-6">{address}</p>
             </div>}
             {hours && <div>
-              <h3 className="text-sm font-semibold">연락 가능 시간</h3>
+              <h3 className="text-sm font-semibold">{copy.contactHours}</h3>
               <p className="mt-1 text-sm leading-6 muted-text">{hours}</p>
             </div>}
             {contactStatus === 'enabled' && contactEmail && <div>
-              <h3 className="text-sm font-semibold">이메일</h3>
+              <h3 className="text-sm font-semibold">{copy.contactEmail}</h3>
               <p className="mt-1">{contactAlternative}</p>
             </div>}
           </aside>

@@ -1,0 +1,230 @@
+import type { AdminSettingsMap, ApiResponse } from '@/types';
+import { publicAsset } from '@/lib/public-settings';
+import {
+  defaultCopy, defaultFooter, defaultHeader, limitMinimum, pageCopy, readLayout, readLimit, requiredText, safeDestination,
+  type CopyKey, type HomeLayout, type MenuItem, type PageCopy, type TechnologyAlias,
+} from '@/lib/site-content';
+
+export const sections = {
+  home: '홈', about: '소개·브랜드', lists: '프로젝트·블로그', contact: '연락처',
+  navigation: '메뉴·푸터', aliases: '기술 별칭', mail: '문의 메일', ai: 'AI 작성 도구',
+};
+export type Panel = keyof typeof sections;
+
+export const copyLabels = {
+  heroName: '이름', heroRole: '직무', heroDescription: '한 줄 소개',
+  heroPrimaryLabel: '첫 번째 버튼 문구', heroPrimaryUrl: '첫 번째 버튼 주소',
+  heroSecondaryLabel: '두 번째 버튼 문구', heroSecondaryUrl: '두 번째 버튼 주소',
+  heroProject: '프로젝트 이동', heroAbout: '소개 이동', heroGithub: 'GitHub 이동',
+  heroContributions: '기여 이동', heroContact: '연락처 이동',
+  homeProjectsTitle: '섹션 제목', homeProjectsDescription: '소개 문구', homeProjectsLink: '목록 버튼',
+  homePrTitle: '섹션 제목', homePrDescription: '소개 문구', homePrLink: '전체 PR 링크 문구',
+  homeSkillsTitle: '섹션 제목', homeSkillsDescription: '소개 문구', homeSkillsLink: '활용 사례 버튼',
+  homeBlogTitle: '섹션 제목', homeBlogDescription: '소개 문구', homeBlogLink: '목록 버튼', readPost: '글 읽기 버튼',
+  homeContactTitle: '제목', homeContactDescription: '안내 문구', homeContactLink: '버튼 문구', homeContactUrl: '버튼 주소',
+  siteName: '사이트 기본 이름', headerName: '상단 기본 이름', brandName: '브랜드 이름', brandHeading: '이름 설명 제목',
+  brandStory: '이름에 담긴 뜻', brandLink: '푸터의 이름 설명 링크',
+  aboutTitle: '소개 제목', aboutResume: '이력서 버튼', aboutStory: '소개 본문', aboutExperience: '경력',
+  aboutSkills: '기술', aboutInterests: '관심사', aboutTechnical: '기술 관심사', aboutPersonal: '개인 관심사',
+  aboutContactTitle: '제목', aboutContactDescription: '안내 문구', aboutContactLink: '연락 버튼',
+  aboutContactUrl: '연락 버튼 주소', aboutProjectsLink: '프로젝트 버튼',
+  projectsTitle: '목록 제목', projectsIntro: '소개 문구', projectsSearch: '검색창 안내', projectsMeta: '검색 결과 설명',
+  projectsContactLabel: '작은 제목', projectsContactTitle: '제목', projectsContactDescription: '안내 문구',
+  projectsContactLink: '연락 버튼', projectsContactUrl: '연락 버튼 주소', projectsGithub: 'GitHub 버튼',
+  projectFeatured: '대표 프로젝트 표시', projectAction: '상세 보기 버튼', projectLink: '카드의 프로젝트 링크',
+  projectSource: '카드의 저장소 링크', projectDemo: '상세 페이지의 프로젝트 링크', projectRepository: '상세 페이지의 저장소 링크',
+  projectIntroTitle: '상세 소개 제목', projectPeriod: '기본 기간 표시명', projectBack: '목록으로 돌아가기', projectRelated: '블로그 이동',
+  blogTitle: '목록 제목', blogIntro: '소개 문구', blogSearch: '검색창 안내', blogFeatured: '추천 영역 제목',
+  blogCommentsTitle: '댓글 제목', blogCommentsGuide: '댓글 작성 안내', blogCommentsPlaceholder: '입력 안내',
+  blogCommentsSubmit: '등록 버튼', blogCommentsNotice: '접수 안내', blogCommentsEmpty: '댓글이 없을 때',
+  blogMetaTitle: '검색 결과 제목', blogMeta: '검색 결과 설명', rssDescription: '기본 RSS 설명',
+  blogBack: '목록으로 돌아가기', blogRelated: '프로젝트 이동',
+  contactLabel: '작은 제목', contactTitle: '페이지 제목', contactForm: '문의 폼 제목',
+  contactGuideTitle: '안내 제목', contactGuide: '안내 문구', contactReceipt: '사본 발송 안내',
+  contactDisabled: '접수 중지 제목', contactDisabledDescription: '접수 중지 안내',
+  contactAlternative: '대체 연락처 안내', contactAbout: '소개 페이지 링크', contactRequired: '필수 입력 안내', contactHours: '연락 가능 시간 제목',
+  contactName: '이름 입력란', contactEmail: '이메일', contactSubject: '제목 입력란', contactMessage: '메시지 입력란',
+  contactPhone: '전화번호', contactAddress: '주소', contactPending: '전송 중 문구', contactSent: '접수 완료 문구', contactRetry: '재전송 문구',
+  footerName: '푸터 이름', footerDescription: '푸터 소개', footerSocial: '소셜 링크 제목',
+  footerAdmin: '관리자 링크 문구', footerCopyright: '저작권자 이름',
+  maintenanceLabel: '작은 제목', maintenanceTitle: '점검 제목', maintenanceDescription: '점검 안내',
+} satisfies Record<CopyKey, string>;
+
+interface MailOptions {
+  enabled: boolean;
+  sender: string;
+  senderName: string;
+  noSubject: string;
+  owner: string;
+  visitorSubject: string;
+  visitorBody: string;
+  ownerSubject: string;
+  ownerBody: string;
+}
+
+interface AiOptions {
+  summaryLength: number;
+  keywordCount: number;
+  model: string;
+  techTerms: string[];
+  priorityKeywords: string[];
+  fallbackKeywords: string[];
+}
+
+export interface EditorDefaults {
+  mail_settings: MailOptions;
+  ai_settings: AiOptions;
+  keywordCeiling: number;
+}
+
+export interface Draft {
+  page_content: PageCopy;
+  home_layout: HomeLayout;
+  home_project_limit: number;
+  home_post_limit: number;
+  blog_featured_limit: number;
+  home_technology_limit: number;
+  blog_tag_limit: number;
+  hero_image_light: string;
+  hero_image_dark: string;
+  header_links: MenuItem[];
+  footer_links: MenuItem[];
+  technology_aliases: TechnologyAlias[];
+  mail_settings: MailOptions;
+  ai_settings: AiOptions;
+}
+
+export type SetField = <K extends keyof Draft>(key: K, value: Draft[K]) => void;
+export type EditorResponse = ApiResponse<AdminSettingsMap> & { defaults?: EditorDefaults };
+
+export function readDraft(data: AdminSettingsMap, defaults: EditorDefaults): Draft {
+  const values = Object.fromEntries(Object.entries(data).map(([key, entry]) => [key, entry.value])) as Partial<Draft>;
+  return {
+    page_content: pageCopy(values),
+    home_layout: readLayout(values.home_layout),
+    home_project_limit: readLimit('home_project_limit', values.home_project_limit),
+    home_post_limit: readLimit('home_post_limit', values.home_post_limit),
+    home_technology_limit: readLimit('home_technology_limit', values.home_technology_limit),
+    blog_tag_limit: readLimit('blog_tag_limit', values.blog_tag_limit),
+    blog_featured_limit: readLimit('blog_featured_limit', values.blog_featured_limit),
+    hero_image_light: publicAsset(values.hero_image_light) ?? '',
+    hero_image_dark: publicAsset(values.hero_image_dark) ?? '',
+    header_links: Array.isArray(values.header_links) ? values.header_links : defaultHeader,
+    footer_links: Array.isArray(values.footer_links) ? values.footer_links : defaultFooter,
+    technology_aliases: Array.isArray(values.technology_aliases) ? values.technology_aliases : [],
+    mail_settings: { ...defaults.mail_settings, ...values.mail_settings },
+    ai_settings: { ...defaults.ai_settings, ...values.ai_settings },
+  };
+}
+
+const settingLabels = {
+  page_content: '공개 페이지 문구', home_layout: '홈 표시 순서', hero_image_dark: '다크 모드 홈 이미지',
+  hero_image_light: '라이트 모드 홈 이미지', home_post_limit: '홈 추천 글 개수', home_project_limit: '홈 대표 프로젝트 개수',
+  home_technology_limit: '홈 프로젝트당 기술 개수', blog_tag_limit: '블로그 글당 태그 개수',
+  blog_featured_limit: '블로그 추천 글 개수', header_links: '상단 메뉴', footer_links: '푸터 메뉴',
+  technology_aliases: '프로젝트 기술 별칭', mail_settings: '문의 메일 설정', ai_settings: 'AI 작성 도구 설정',
+};
+
+const keys = Object.keys(settingLabels) as (keyof Draft)[];
+export const copyKeys = Object.keys(defaultCopy) as CopyKey[];
+const different = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);
+
+export function changedSettings(draft: Draft, previous: Draft) {
+  return keys.filter(key => different(draft[key], previous[key]));
+}
+
+export function serializeDraft(draft: Draft, previous: Draft) {
+  return Object.fromEntries(changedSettings(draft, previous).map(key => {
+    const value = key === 'page_content'
+      ? Object.fromEntries(copyKeys.filter(field => draft.page_content[field] !== defaultCopy[field])
+        .map(field => [field, draft.page_content[field]]))
+      : draft[key];
+    const type = typeof value === 'number' ? 'number' : typeof value === 'string' ? 'string' : 'json';
+    return [key, { value, type, description: settingLabels[key], is_public: key !== 'mail_settings' && key !== 'ai_settings' }];
+  }));
+}
+
+function groupOf(key: CopyKey): Panel {
+  if (/^(hero|home)/.test(key)) return 'home';
+  if (/^(projects?|blog|rss|read)/.test(key)) return 'lists';
+  if (key.startsWith('contact')) return 'contact';
+  if (key.startsWith('footer')) return 'navigation';
+  return 'about';
+}
+
+function validNumber(value: number, min: number, max: number) {
+  return Number.isInteger(value) && value >= min && value <= max;
+}
+
+export function validateDraft(draft: Draft, defaults: EditorDefaults): [Panel, string] | undefined {
+  if (!draft.home_layout.some(section => section.visible)) return ['home', '홈 섹션을 한 개 이상 표시해 주세요.'];
+  for (const key of ['home_project_limit', 'home_post_limit', 'home_technology_limit', 'blog_featured_limit', 'blog_tag_limit'] as const) {
+    const min = limitMinimum(key);
+    if (!validNumber(draft[key], min, 50)) return [key.startsWith('home_') ? 'home' : 'lists', settingLabels[key] + '를 ' + min + '~50 사이의 정수로 지정해 주세요.'];
+  }
+  for (const value of [draft.hero_image_light, draft.hero_image_dark]) {
+    if (value && (!publicAsset(value) || !safeDestination(value))) return ['home', '홈 이미지는 사이트 내 경로나 HTTPS 주소를 입력해 주세요.'];
+  }
+  for (const key of copyKeys) {
+    const value = draft.page_content[key].trim();
+    if (!value && requiredText.has(key)) return [groupOf(key), copyLabels[key] + ' 항목은 필수입니다.'];
+    if (key.endsWith('Url') && value && !safeDestination(value)) return [groupOf(key), copyLabels[key] + '에 /로 시작하는 경로나 HTTPS 주소를 입력해 주세요.'];
+  }
+  for (const items of [draft.header_links, draft.footer_links]) {
+    if (items.some(row => !row.label.trim() || !safeDestination(row.href)) || new Set(items.map(item => item.href)).size !== items.length) {
+      return ['navigation', '메뉴 이름과 주소를 모두 입력하고 같은 메뉴 안의 주소가 겹치지 않는지 확인해 주세요.'];
+    }
+  }
+  const sources = new Set(draft.technology_aliases.map(row => row.from.trim().toLowerCase()));
+  if (sources.size !== draft.technology_aliases.length || draft.technology_aliases.some(
+    row => !row.from.trim() || !row.to.trim() || sources.has(row.to.trim().toLowerCase()))) {
+    return ['aliases', '이전 이름이 중복되거나 현재 이름과 겹치지 않도록 두 이름을 모두 입력해 주세요.'];
+  }
+  const mail = draft.mail_settings;
+  if (!mail.senderName.trim() || [mail.owner, mail.sender].some(address =>
+    (mail.enabled || address) && !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(address))) {
+    return ['mail', '발신자 이름과 이메일 주소를 확인해 주세요.'];
+  }
+  if (!mail.noSubject.trim() || /[{}\r\n]/.test(mail.noSubject)) return ['mail', '제목이 없을 때 사용할 문구를 한 줄로 입력해 주세요.'];
+  for (const field of ['visitorSubject', 'visitorBody', 'ownerSubject', 'ownerBody'] as const) {
+    const template = mail[field];
+    if (!template.trim() || /[{}]/.test(template.replace(/\{\{(name|email|subject|message|id)\}\}/g, '')) ||
+        (field.endsWith('Subject') && /[\r\n]|\{\{message\}\}/.test(template))) {
+      return ['mail', '제목과 본문을 모두 입력하고 치환 항목을 확인해 주세요. 제목에는 문의 본문을 넣을 수 없습니다.'];
+    }
+  }
+  const ai = draft.ai_settings;
+  if (!validNumber(ai.summaryLength, 30, 500) || !validNumber(ai.keywordCount, 1, defaults.keywordCeiling)) {
+    return ['ai', '요약 길이와 키워드 수를 허용 범위 내의 정수로 입력해 주세요.'];
+  }
+  if (ai.model && !/^[a-zA-Z0-9][\w.:-]{0,99}$/.test(ai.model)) return ['ai', '모델 식별자 형식을 확인해 주세요.'];
+  if (ai.priorityKeywords.length > 100 || ai.priorityKeywords.some(item => item.length > 40)) {
+    return ['ai', '우선 단어는 40자씩 100개까지 입력할 수 있습니다.'];
+  }
+  if (ai.techTerms.length > 200 || ai.techTerms.some(item => item.length > 80) ||
+    ai.fallbackKeywords.length > 20 || ai.fallbackKeywords.some(item => item.length > 20)) {
+    return ['ai', '기술명은 80자씩 200개, 대체 키워드는 20자씩 20개까지 입력할 수 있습니다.'];
+  }
+}
+
+export function cleanDraft(input: Draft, previous?: Draft): Draft {
+  const cleanMenu = (items: MenuItem[]) => items.map(row => ({ ...row, label: row.label.trim(), href: row.href.trim() }));
+  const words = (items: string[]) => [...new Set(items.map(word => word.trim()).filter(Boolean))];
+  const ai = input.ai_settings;
+  const mail = input.mail_settings;
+  const result = {
+    ...input,
+    page_content: Object.fromEntries(copyKeys.map(key => [key, input.page_content[key].trim()])) as PageCopy,
+    header_links: cleanMenu(input.header_links),
+    footer_links: cleanMenu(input.footer_links),
+    hero_image_light: input.hero_image_light.trim(),
+    hero_image_dark: input.hero_image_dark.trim(),
+    technology_aliases: input.technology_aliases.map(row => ({ from: row.from.trim(), to: row.to.trim() })),
+    ai_settings: { ...ai, model: ai.model.trim(), techTerms: words(ai.techTerms),
+      priorityKeywords: words(ai.priorityKeywords), fallbackKeywords: words(ai.fallbackKeywords) },
+    mail_settings: { ...mail, noSubject: mail.noSubject.trim(), owner: mail.owner.trim(), sender: mail.sender.trim(), senderName: mail.senderName.trim() },
+  };
+  if (!previous) return result;
+  const changed = changedSettings(input, previous);
+  return { ...previous, ...Object.fromEntries(changed.map(key => [key, result[key]])) };
+}

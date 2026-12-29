@@ -118,16 +118,17 @@ for (const kind of ['projects', 'blog']) {
   });
 }
 
-test('운영 중인 이 사이트에는 첫 버전을 만든 기간을 표시한다', async t => {
+test('프로젝트 주소와 무관하게 개발 상태, 운영 여부와 기간명을 각각 표시한다', async t => {
   const { tree } = await detail(t, 'projects', {
-    demo_url: 'https://noonday.io/', status: 'completed', is_ongoing: false,
+    demo_url: 'https://other.example/', status: 'completed', is_ongoing: false,
+    is_operating: 1, period_label: '첫 버전 제작 기간',
     start_date: '2025-08-13', end_date: '2025-09-12',
   });
   const text = textContent(tree);
   assert.match(text, /첫 버전 제작 기간/);
   assert.match(text, /2025년 8월 ~ 2025년 9월/);
   assert.match(text, /운영 중/);
-  assert.doesNotMatch(text, /개발 완료/);
+  assert.match(text, /개발 완료/);
 });
 
 for (const [start_date, end_date, is_ongoing, expected] of [

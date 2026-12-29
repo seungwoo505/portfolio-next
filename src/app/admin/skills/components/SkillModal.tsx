@@ -17,6 +17,7 @@ interface SkillModalProps {
 function initialSkillFields(skill?: Skill | null): Partial<Skill> {
   return {
     name: skill?.name ?? '',
+    usage_example: skill?.usage_example ?? '',
     category_id: skill?.category_id ?? '',
     proficiency_level: skill ? skill.proficiency_level : 50,
     display_order: skill?.display_order ?? 0,
@@ -65,8 +66,8 @@ export default function SkillModal({ isOpen, onClose, skill, onSave, categories,
     if (formData.proficiency_level != null && !isProficiency(formData.proficiency_level)) {
       newErrors.proficiency_level = '숙련도는 0부터 100까지의 정수로 입력해 주세요.';
     }
-    if (formData.is_featured && (formData.display_order === undefined || formData.display_order < 1 || formData.display_order > 12)) {
-      newErrors.display_order = '추천 기술 스택의 표시 순서는 1~12 사이여야 합니다.';
+    if (formData.is_featured && (formData.display_order === undefined || formData.display_order < 1 || !Number.isInteger(formData.display_order) || formData.display_order > 2147483647)) {
+      newErrors.display_order = '추천 기술 스택의 표시 순서는 1 이상의 정수여야 합니다.';
     }
     const isValid = Object.keys(newErrors).length === 0;
     focusErrorRef.current = !isValid;
@@ -92,6 +93,7 @@ export default function SkillModal({ isOpen, onClose, skill, onSave, categories,
         name: formData.name || '',
         category_id: formData.category_id || '',
         ...(formData.proficiency_level != null && { proficiency_level: formData.proficiency_level }),
+        usage_example: formData.usage_example?.trim() || '',
         display_order: formData.display_order || 0,
         is_featured: formData.is_featured || false
       };
@@ -173,6 +175,12 @@ export default function SkillModal({ isOpen, onClose, skill, onSave, categories,
                 <p id="skill-name-error" className="text-sm text-red-500 dark:text-red-400">{errors.name}</p>
               )}
             </div>
+            <label className="block text-sm font-medium">
+              소개 페이지 활용 사례
+              <textarea className="mt-2 w-full rounded-lg border px-3 py-2" rows={3} maxLength={1000}
+                placeholder="직접 적용한 작업을 적어 주세요. 비우면 기술명만 표시됩니다."
+                value={formData.usage_example ?? ''} onChange={event => handleChange('usage_example', event.target.value)} />
+            </label>
             <div className="space-y-1.5">
               <label htmlFor="skill-category" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
                 카테고리 <span aria-hidden="true">*</span>
@@ -262,24 +270,12 @@ export default function SkillModal({ isOpen, onClose, skill, onSave, categories,
                   <label htmlFor="skill-display-order" className="text-sm font-medium text-slate-700 dark:text-slate-300">
                     표시 순서
                   </label>
-                  <select
-                    id="skill-display-order"
+                  <input type="number" id="skill-display-order" min={1} max={2147483647} step={1}
                     aria-invalid={Boolean(errors.display_order)}
                     aria-describedby={errors.display_order ? 'skill-display-order-error' : undefined}
                     value={formData.display_order || ''}
-                    onChange={(e) => handleChange('display_order', parseInt(e.target.value) || 1)}
-                    className={`w-20 px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors ${
-                      errors.display_order 
-                        ? 'border-red-500 dark:border-red-400' 
-                        : 'border-slate-300 dark:border-slate-600'
-                    } bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100`}
-                  >
-                    {[...Array(12)].map((_, i) => (
-                      <option key={i + 1} value={i + 1}>
-                        {i + 1}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={event => handleChange('display_order', Number(event.target.value))}
+                    className="w-28 rounded-lg border px-3 py-2.5" />
                 </div>
               )}
             </div>

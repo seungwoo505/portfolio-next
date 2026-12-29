@@ -38,7 +38,11 @@ const initialFormData: AdminProjectForm = {
   end_date: "",
   is_featured: false,
   is_published: false,
-  is_ongoing: false,
+  status: "completed",
+  is_operating: false,
+  period_label: "",
+  legacy_cover_file: "",
+  display_order: 0,
   meta_keywords: "",
 };
 
@@ -109,7 +113,12 @@ function EditProjectContent() {
         end_date: project.end_date ? project.end_date.split("T")[0] : "",
         is_featured: Boolean(project.featured),
         is_published: isProjectFlagEnabled(project.is_published),
-        is_ongoing: project.is_ongoing == null ? project.status === 'in_progress' : isProjectFlagEnabled(project.is_ongoing),
+        status: project.status === 'planned' || project.status === 'planning' ? 'planned'
+          : project.status === 'in_progress' || isProjectFlagEnabled(project.is_ongoing) ? 'in_progress' : 'completed',
+        is_operating: isProjectFlagEnabled(project.is_operating),
+        period_label: project.period_label ?? '',
+        legacy_cover_file: project.legacy_cover_file ?? '',
+        display_order: project.display_order ?? 0,
         meta_keywords: project.meta_keywords || "",
       });
 
@@ -199,12 +208,12 @@ function EditProjectContent() {
       return;
     }
 
-    if (!formData.start_date) {
+    if (formData.status !== 'planned' && !formData.start_date) {
       toast.error("시작일을 입력해주세요.");
       return;
     }
 
-    if (!formData.is_ongoing && !formData.end_date) {
+    if (formData.status === 'completed' && !formData.end_date) {
       toast.error("종료일을 입력해주세요.");
       return;
     }
@@ -234,10 +243,15 @@ function EditProjectContent() {
         github_url: formData.github_url || null,
         tags: selectedTags.map((tag) => tag.name),
         start_date: formData.start_date || null,
-        end_date: formData.end_date || null,
+        end_date: formData.status === 'in_progress' ? null : formData.end_date || null,
         is_featured: formData.is_featured,
         is_published: formData.is_published,
-        is_ongoing: formData.is_ongoing,
+        status: formData.status,
+        is_ongoing: formData.status === 'in_progress',
+        is_operating: formData.is_operating,
+        period_label: formData.period_label.trim() || null,
+        legacy_cover_file: formData.legacy_cover_file.trim() || null,
+        display_order: formData.display_order,
         meta_keywords: formData.meta_keywords || null,
       };
 

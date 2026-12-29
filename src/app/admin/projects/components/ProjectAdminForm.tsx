@@ -298,9 +298,9 @@ export default function ProjectAdminForm({
                       : "일반 프로젝트로 저장됩니다.",
                   },
                   {
-                    key: "is_ongoing" as const,
-                    label: "진행 중 프로젝트",
-                    description: "현재 진행 중인 프로젝트인지 설정합니다.",
+                    key: "is_operating" as const,
+                    label: "서비스 운영 중",
+                    description: "개발 상태와 별도로 운영 중임을 표시합니다.",
                   },
                 ].map((item) => (
                   <div key={item.key} className="flex items-center justify-between">
@@ -333,6 +333,36 @@ export default function ProjectAdminForm({
                     </button>
                   </div>
                 ))}
+                <label className="block text-sm font-medium">
+                  개발 상태
+                  <select className="field-input mt-2 w-full" value={formData.status} onChange={event =>
+                    setFormData(prev => ({ ...prev, status: event.target.value as AdminProjectForm['status'] }))}>
+                    <option value="planned">기획 단계</option>
+                    <option value="in_progress">진행 중</option>
+                    <option value="completed">개발 완료</option>
+                  </select>
+                </label>
+                <label className="block text-sm font-medium">
+                  기간 표시명
+                  <input className="field-input mt-2 w-full" maxLength={80} value={formData.period_label} placeholder="개발 기간"
+                    onChange={event => setFormData(prev => ({ ...prev, period_label: event.target.value }))} />
+                </label>
+                <label className="block text-sm font-medium">
+                  대표 프로젝트 표시 순서
+                  <input className="field-input mt-2 w-full" type="number" min={0} max={2147483647} step={1}
+                    value={formData.display_order} onChange={event => setFormData(prev => ({ ...prev, display_order: Number(event.target.value) }))} />
+                  <span className="muted-text mt-1 block text-xs">작은 수부터 표시하며 같은 값이면 최근 등록한 프로젝트가 먼저 나옵니다.</span>
+                </label>
+                <details className="text-sm">
+                  <summary className="cursor-pointer font-medium">이전 GIF 표지 주소 관리</summary>
+                  <label className="mt-3 block">
+                    이전 GIF 파일명
+                    <input className="field-input mt-2 w-full" maxLength={68} value={formData.legacy_cover_file}
+                      pattern="[a-f0-9]{64}[.]gif" placeholder="64자리 파일명.gif"
+                      onChange={event => setFormData(prev => ({ ...prev, legacy_cover_file: event.target.value.trim() }))} />
+                  </label>
+                  <p className="muted-text mt-2 break-words text-xs leading-5">/api/project-covers/ 뒤의 파일명을 입력하세요. 현재 공개된 표지와 같은 이미지일 때만 연결하며, 비우면 연결을 해제합니다.</p>
+                </details>
               </div>
             </div>
             <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-800">
@@ -566,12 +596,12 @@ export default function ProjectAdminForm({
               <div className="space-y-4">
                 <div>
                   <label htmlFor="project-start-date" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                    시작일 <span aria-hidden="true">*</span>
+                    시작일 {formData.status !== 'planned' && <span aria-hidden="true">*</span>}
                   </label>
                   <input
                     id="project-start-date"
                     type="date"
-                    required
+                    required={formData.status !== 'planned'}
                     value={formData.start_date}
                     onChange={(event) =>
                       setFormData((prev) => ({
@@ -584,20 +614,20 @@ export default function ProjectAdminForm({
                 </div>
                 <div>
                   <label htmlFor="project-end-date" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                    종료일 {!formData.is_ongoing && <span aria-hidden="true">*</span>}
+                    종료일 {formData.status === 'completed' && <span aria-hidden="true">*</span>}
                   </label>
                   <input
                     id="project-end-date"
                     type="date"
-                    required={!formData.is_ongoing}
-                    value={formData.end_date}
+                    required={formData.status === 'completed'}
+                    value={formData.status === 'in_progress' ? '' : formData.end_date}
                     onChange={(event) =>
                       setFormData((prev) => ({
                         ...prev,
                         end_date: event.target.value,
                       }))
                     }
-                    disabled={formData.is_ongoing}
+                    disabled={formData.status === 'in_progress'}
                     className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
                   />
                 </div>

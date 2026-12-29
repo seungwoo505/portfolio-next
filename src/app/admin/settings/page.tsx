@@ -4,7 +4,9 @@ import { useAdmin } from '@/contexts/AdminContext';
 import { authApi } from '@/lib/api';
 import { DEFAULT_OG_IMAGE_URL, SITE_URL } from '@/lib/site-config';
 import toast from 'react-hot-toast';
-import { contactNoticeKeys, contactNoticeText, fontLabels, publicAsset, themeLabels, toggleSettings } from '@/lib/public-settings';
+import Link from 'next/link';
+import { contactDefaults, defaultCopy, defaultLimits } from '@/lib/site-content';
+import { canonicalOrigin, contactNoticeKeys, contactNoticeText, fontLabels, publicAsset, themeLabels, toggleSettings } from '@/lib/public-settings';
 import TwoFactorPanel from './TwoFactorPanel';
 import type { AdminSettingEntry, AdminSettingsMap } from '@/types';
 import { ensureApiSuccess, getErrorMessage } from '@/utils/api-response';
@@ -25,9 +27,13 @@ const settingsTabs = [
 type SettingsTab = typeof settingsTabs[number]['id'];
 
 const help: Record<string, string> = {
+  canonical_scope: '전체 적용 시 HTTPS 도메인만 입력하세요. 상세 페이지, RSS와 사이트맵에 같은 도메인을 사용합니다.',
+  rss_item_limit: 'RSS에 실을 최근 공개 글 개수입니다. 1~50편 사이로 설정하세요.',
+  upload_max_mib: '새로 등록하는 이미지 한 장의 최대 용량입니다. 외부 이미지 가져오기에도 적용됩니다.',
+  og_image: '글이나 프로젝트에 별도 이미지가 없을 때 공유 미리보기로 사용합니다.',
   site_title: '메뉴, 푸터와 공개 페이지 제목에 사용합니다. 이름을 등록하지 않은 경우 홈에도 표시합니다.',
   site_logo: '정사각형 이미지를 권장합니다. 비우면 기본 로고를 사용합니다.',
-  personal_bio: '푸터에만 표시합니다. 비우면 개인정보의 한 줄 소개를 사용합니다.',
+  personal_bio: '사이트 콘텐츠에 별도의 푸터 소개를 입력하지 않았을 때 사용합니다. 둘 다 비우면 개인정보의 한 줄 소개를 사용합니다.',
   contact_email: '소개, 푸터와 연락처에 표시하는 대표 주소입니다. 비우면 소개와 푸터에 개인정보의 이메일을 표시합니다.',
   og_title: '비우면 홈의 검색 제목을 사용합니다.',
   og_description: '비우면 홈의 검색 설명을 사용합니다.',
@@ -65,7 +71,7 @@ const tabNotes: Partial<Record<SettingsTab, string>> = {
   security: '로그인과 업로드 정책은 모든 관리자에게 적용됩니다. 아래 2단계 인증은 내 계정에서만 별도로 등록합니다.',
 };
 
-const privateOnly = new Set(['maintenance_mode', 'max_login_attempts', 'session_timeout', 'allowed_file_types']);
+const privateOnly = new Set(['maintenance_mode', 'max_login_attempts', 'session_timeout', 'allowed_file_types', 'upload_max_mib']);
 const imageTypes = { jpeg: 'JPG · JPEG', png: 'PNG', gif: 'GIF', webp: 'WebP' };
 const isVisible = (entry?: AdminSettingEntry) => entry?.is_public === true || entry?.is_public === 1;
 
@@ -94,6 +100,9 @@ const defaults: AdminSettingsMap = {
   google_verification: field('Google Search Console 인증 코드'),
   robots_index: field('검색엔진 인덱싱 허용', true),
   robots_follow: field('검색엔진 링크 팔로우 허용', true),
+  canonical_scope: field('정규 URL 적용 범위', 'home'),
+  rss_item_limit: field('RSS 글 개수', defaultLimits.rss_item_limit),
+  upload_max_mib: field('이미지 최대 용량 (MiB)', 20, false),
   canonical_url: field('정규 URL (Canonical URL)'),
   contact_description: field('연락처 페이지 안내 문구'),
   contact_email: field('연락처 이메일'),
@@ -131,7 +140,7 @@ const defaults: AdminSettingsMap = {
 };
 
 const placeholders: Record<string, string> = {
-  site_title: '포트폴리오',
+  site_title: defaultCopy.siteName,
   site_description: '비우면 한 줄 소개 사용',
   personal_bio: '개인정보의 한 줄 소개 사용',
   seo_title: '사이트 제목 사용',
@@ -143,7 +152,7 @@ const placeholders: Record<string, string> = {
   twitter_title: '홈 검색 제목 사용',
   twitter_description: '홈 검색 설명 사용',
   canonical_url: SITE_URL,
-  contact_form_submit_text: '메시지 보내기',
+  ...contactDefaults,
 };
 
 function previousValue(entry: AdminSettingEntry) {
@@ -154,7 +163,10 @@ function previousValue(entry: AdminSettingEntry) {
   return typeof value === 'object' ? JSON.stringify(value) : String(value);
 }
 
-function settingError(key: string, value: AdminSettingEntry['value']) {
+function settingError(key: string, value: AdminSettingEntry['value'], maxUpload: number) {
+  if (key === 'upload_max_mib' && (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > maxUpload)) {
+    return '1~' + maxUpload + 'MiB 사이의 정수로 입력해 주세요.';
+  }
   if (key === 'max_login_attempts' && (typeof value !== 'number' || !Number.isInteger(value) || value < 3 || value > 10)) return '3~10회로 입력해 주세요.';
   if (key === 'session_timeout' && value !== 0 && (typeof value !== 'number' || !Number.isInteger(value) || value < 5 || value > 720)) return '0 또는 5~720분을 입력해 주세요.';
   if (key === 'allowed_file_types' && (!Array.isArray(value) || value.length === 0)) return '형식을 하나 이상 선택해 주세요.';
@@ -163,7 +175,7 @@ function settingError(key: string, value: AdminSettingEntry['value']) {
     if (key === 'contact_phone' && !/^(?=.*\d)[+\d(). -]{3,40}$/.test(value.trim())) return '전화번호 형식을 확인해 주세요.';
     if (key === 'contact_address' && value.trim().length > 200) return '주소는 200자 이내로 입력해 주세요.';
   }
-  if (key === 'posts_per_page' || key === 'projects_per_page') {
+  if (key === 'posts_per_page' || key === 'projects_per_page' || key === 'rss_item_limit') {
     if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 50) return '1부터 50까지의 정수를 입력해 주세요.';
   }
   if (key === 'contact_email' && typeof value === 'string' && value.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())) {
@@ -180,6 +192,7 @@ function settingError(key: string, value: AdminSettingEntry['value']) {
  */
 export default function SettingsPage() {
   const { isAuthenticated } = useAdmin();
+  const [maxUpload, setMaxUpload] = useState(50);
   const [settings, setSettings] = useState<AdminSettingsMap>({});
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -219,10 +232,13 @@ export default function SettingsPage() {
     try {
       setLoading(true);
       setLoadError(null);
-      const response = await authApi.get<AdminSettingsMap>('/admin/settings');
+      const response = await authApi.get<AdminSettingsMap>('/admin/settings', { defaults: 1 });
+      const policy = (response as { defaults?: { uploadCeiling: number; upload_max_mib: number } }).defaults;
+      setMaxUpload(policy?.uploadCeiling ?? 50);
       ensureApiSuccess(response, '설정을 불러오는데 실패했습니다.');
       const entries = Object.entries(response.data ?? {});
       const initial = { ...defaults, ...Object.fromEntries(entries.filter(([, entry]) => !entry.inactive)) };
+      if (policy && !response.data?.upload_max_mib) initial.upload_max_mib = { ...defaults.upload_max_mib, value: policy.upload_max_mib };
       const inactive = Object.fromEntries(entries.filter(([, entry]) => entry.inactive));
       for (const [key, entry] of Object.entries(inactive)) {
         if (Object.hasOwn(defaults, key) && !isVisible(entry)) {
@@ -254,7 +270,14 @@ export default function SettingsPage() {
 
   const handleSave = async () => {
     if (savingRef.current || !changedKeys.length) return;
-    const invalid = changedKeys.find(key => settingError(key, settings[key].value));
+    if (changedKeys.some(key => key === 'canonical_url' || key === 'canonical_scope') &&
+        settings.canonical_scope.value === 'site' && isVisible(settings.canonical_scope) &&
+        publicAsset(settings.canonical_url.value) && !canonicalOrigin(settings.canonical_url.value)) {
+      setActiveTab('seo');
+      toast.error('전체 적용 시 경로가 없는 HTTPS 도메인을 입력해 주세요.');
+      return;
+    }
+    const invalid = changedKeys.find(key => settingError(key, settings[key].value, maxUpload));
     if (invalid) {
       const tabIndex = settingsTabs.findIndex(tab => Object.hasOwn(getTabSettings(tab.id), invalid));
       if (tabIndex >= 0) {
@@ -299,7 +322,7 @@ export default function SettingsPage() {
 
   function renderSettingInput(key: string, setting: AdminSettingEntry) {
     const id = 'setting-' + key;
-    const invalid = changedKeys.includes(key) && settingError(key, setting.value);
+    const invalid = changedKeys.includes(key) && settingError(key, setting.value, maxUpload);
     const description = [help[key] && id + '-help', invalid && id + '-error'].filter(Boolean).join(' ') || undefined;
     const props = { id, 'aria-describedby': description, 'aria-invalid': Boolean(invalid) };
     if (['site_logo', 'favicon', 'og_image'].includes(key)) {
@@ -323,6 +346,13 @@ export default function SettingsPage() {
           </label>
         ))}
       </div>;
+    }
+    if (key === 'canonical_scope') {
+      return <select {...props} className="field-input" value={String(setting.value)}
+        onChange={event => handleSettingChange(key, event.target.value)}>
+        <option value="home">홈에만 적용</option>
+        <option value="site">사이트 전체에 적용</option>
+      </select>;
     }
     if (key === 'font_family' || key === 'dark_mode') {
       const options = key === 'font_family' ? fontLabels : themeLabels;
@@ -352,7 +382,7 @@ export default function SettingsPage() {
       </label>;
     }
     if (setting.type === 'number' || key === 'posts_per_page' || key === 'projects_per_page') {
-      const [min, max] = key === 'max_login_attempts' ? [3, 10] : key === 'session_timeout' ? [0, 720] : [1, 50];
+      const [min, max] = key === 'max_login_attempts' ? [3, 10] : key === 'session_timeout' ? [0, 720] : [1, key === 'upload_max_mib' ? maxUpload : 50];
       return <input {...props} type="number" className="field-input max-w-28" min={min} max={max} step={1} required
         value={String(setting.value ?? '') === '' ? '' : Number(setting.value)}
         onChange={event => handleSettingChange(key, event.target.value === '' ? '' : Number(event.target.value))} />;
@@ -374,13 +404,13 @@ export default function SettingsPage() {
   const getTabSettings = (tabName: string) => {
     const tabGroups: { [key: string]: string[] } = {
       general: ['site_title', 'site_description', 'site_logo', 'favicon', 'personal_bio'],
-      seo: ['meta_keywords', 'meta_author', 'seo_title', 'seo_description', 'og_title', 'og_description', 'og_image', 'og_alt', 'twitter_title', 'twitter_description', 'twitter_username', 'google_verification', 'robots_index', 'robots_follow', 'canonical_url'],
+      seo: ['meta_keywords', 'meta_author', 'seo_title', 'seo_description', 'og_title', 'og_description', 'og_image', 'og_alt', 'twitter_title', 'twitter_description', 'twitter_username', 'google_verification', 'robots_index', 'robots_follow', 'canonical_url', 'canonical_scope'],
       contact: ['contact_description', 'contact_email', 'contact_phone', 'contact_address', 'business_hours', 'contact_form_name_placeholder', 'contact_form_email_placeholder', 'contact_form_subject_placeholder', 'contact_form_message_placeholder', 'contact_form_submit_text', 'contact_form_success_message', 'contact_form_error_message'],
       social: [settings.social_github ? 'social_github' : 'github_url', settings.social_linkedin ? 'social_linkedin' : 'linkedin_url', 'social_twitter', 'social_instagram'],
       features: ['enable_blog', 'enable_projects', 'enable_contact_form', 'enable_comments', 'maintenance_mode'],
       design: ['primary_color', 'secondary_color', 'font_family', 'dark_mode', 'show_animations'],
-      security: ['max_login_attempts', 'session_timeout', 'allowed_file_types'],
-      other: ['posts_per_page', 'projects_per_page', 'enable_search', 'enable_rss']
+      security: ['max_login_attempts', 'session_timeout', 'allowed_file_types', 'upload_max_mib'],
+      other: ['posts_per_page', 'projects_per_page', 'enable_search', 'enable_rss', 'rss_item_limit']
     };
     const tabSettings: { [key: string]: AdminSettingEntry } = {};
     const keys = tabGroups[tabName] || [];
@@ -420,7 +450,10 @@ export default function SettingsPage() {
   return (
     <section className="admin-section">
       <header className="mb-5">
-        <h1 className="text-2xl font-semibold tracking-tight">사이트 설정</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-2xl font-semibold tracking-tight">사이트 설정</h1>
+          <Link href="/admin/content" className="action-secondary">사이트 콘텐츠 관리 →</Link>
+        </div>
         <p className="muted-text mt-2 text-sm leading-6">‘공개’로 저장한 값은 방문자에게 보입니다. ‘비공개’로 저장하면 사이트에는 기본값이 적용됩니다. 탭을 옮겨도 수정 내용은 유지됩니다.</p>
       </header>
       {tabDirection && (
@@ -465,7 +498,7 @@ export default function SettingsPage() {
               <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
                 {currentSettings.map(([key, setting]) => {
                   const changed = changedKeys.includes(key);
-                  const error = changed && settingError(key, setting.value);
+                  const error = changed && settingError(key, setting.value, maxUpload);
                   const short = setting.type === 'boolean' || setting.type === 'number' || toggleSettings.has(key)
                     || key === 'posts_per_page' || key === 'projects_per_page';
                   const title = key === 'personal_bio' ? '푸터 소개 문구' : setting.description || defaults[key]?.description || key;
@@ -487,7 +520,7 @@ export default function SettingsPage() {
                             </label>}
                           {changed && <span className="text-xs font-medium text-amber-800 dark:text-amber-300">변경됨</span>}
                         </div>
-                        {help[key] && <p id={`setting-${key}-help`} className="muted-text mt-1.5 text-xs leading-5">{help[key]}</p>}
+                        {help[key] && <p id={`setting-${key}-help`} className="muted-text mt-1.5 text-xs leading-5">{help[key]}{key === 'upload_max_mib' && ' 서버 상한은 ' + maxUpload + 'MiB입니다.'}</p>}
                         {inactiveSettings[key] && (
                           <details className="muted-text mt-2 text-xs leading-5">
                             <summary className="w-fit cursor-pointer">이전 저장값 보기 (미적용)</summary>

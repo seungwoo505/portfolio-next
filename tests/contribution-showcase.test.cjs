@@ -26,7 +26,7 @@ async function mount(t, showcase = null, save = async data => ({ success: true, 
   const inputs = () => nodes(harness.tree(), node => node.type === 'select' || node.type === 'input');
   return {
     calls, saved, tree: harness.tree, flush: harness.flush,
-    selections: () => inputs().filter(n => n.type === 'select').map(n => Number(n.props.value)),
+    selections: () => inputs().filter(n => n.type === 'select' && n.props.name !== 'limit').map(n => Number(n.props.value)),
     async change(name, value) {
       const input = inputs().find(node => node.props.name === name);
       assert.ok(input, name);
@@ -53,7 +53,7 @@ test('처음에는 최근 세 건을 선택하고 순서를 바꾸거나 다른 
   assert.match(textContent(dialog.tree()), /example\/core · @tester/);
   await dialog.submit();
   await dialog.flush();
-  assert.deepEqual(dialog.calls, [{ featured_ids: [2, 1], project_name: 'Project', pulls_url: url }]);
+  assert.deepEqual(dialog.calls, [{ limit: 3, featured_ids: [2, 1], project_name: 'Project', pulls_url: url }]);
   assert.deepEqual(dialog.saved, dialog.calls);
 });
 
@@ -80,7 +80,7 @@ test('링크만 남긴 설정을 유지하고 잘못된 주소나 저장 실패 
   await dialog.change('featured_1', '1');
   await dialog.submit();
   await dialog.flush();
-  assert.deepEqual(dialog.calls, [{ ...original, featured_ids: [1] }]);
+  assert.deepEqual(dialog.calls, [{ ...original, limit: 3, featured_ids: [1] }]);
   assert.deepEqual(dialog.saved, []);
   assert.deepEqual(dialog.selections(), [1, 0, 0]);
   assert.match(textContent(dialog.tree()), /기여를 다시 선택/);
@@ -97,7 +97,7 @@ test('전체 링크와 대표 목록을 비울 수 있고 연속 저장은 한 �
   await dialog.change('pulls_url', '');
   const saving = [dialog.submit(), dialog.submit()];
   await dialog.flush();
-  assert.deepEqual(dialog.calls, [{ featured_ids: [], project_name: '', pulls_url: '' }]);
+  assert.deepEqual(dialog.calls, [{ limit: 3, featured_ids: [], project_name: '', pulls_url: '' }]);
   release();
   await Promise.all(saving);
   await dialog.flush();

@@ -1,4 +1,5 @@
 export interface Skill {
+  usage_example?: string | null;
   id: string;
   category_id?: string;
   name: string;

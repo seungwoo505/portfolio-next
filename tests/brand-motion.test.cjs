@@ -17,6 +17,7 @@ function setup(t, { reduced = false, customReduced = false } = {}) {
   const media = { matches: reduced, addEventListener: (name, fn) => mediaListeners.set(name, fn), removeEventListener: name => mediaListeners.delete(name) };
   const indicator = { style: {}, animate(frames, options) { const animation = { frames, options, cancelled: false, cancel() { this.cancelled = true; } }; animations.push(animation); return animation; } };
   const nav = {
+    scrollLeft: 0,
     getBoundingClientRect: () => ({ left: 100, width: 400 }),
     querySelector: () => pathname === '/missing' ? null : { getBoundingClientRect: () => ({ left: pathname.startsWith('/projects') ? 180 + offset : 108 + offset, width: pathname.startsWith('/projects') ? 90 : 60 }) },
   };
@@ -49,7 +50,7 @@ function setup(t, { reduced = false, customReduced = false } = {}) {
     return tree;
   };
   t.after(() => { harness.cleanup(); Object.assign(global, previous); });
-  return { harness, indicator, animations, media, classes, listeners, mediaListeners, fontListeners, resize: () => resized?.(), mutate: () => mutated?.(), offset(value) { offset = value; }, async render(route = pathname) { pathname = route; harness.mount(render); await harness.flush(); } };
+  return { harness, nav, indicator, animations, media, classes, listeners, mediaListeners, fontListeners, resize: () => resized?.(), mutate: () => mutated?.(), offset(value) { offset = value; }, async render(route = pathname) { pathname = route; harness.mount(render); await harness.flush(); } };
 }
 
 test('메뉴 표시는 첫 위치를 즉시 맞추고 실제 경로 변경과 뒤로 이동을 연결한다', async t => {
@@ -68,6 +69,15 @@ test('메뉴 표시는 첫 위치를 즉시 맞추고 실제 경로 변경과 �
   await env.render('/');
   assert.equal(env.indicator.style.transform, 'translateX(8px)');
   assert.equal(env.animations.length, 2);
+});
+
+test('긴 상단 메뉴를 가로로 스크롤한 채 너비가 달라져도 밑줄을 활성 링크에 맞춘다', async t => {
+  const env = setup(t);
+  await env.render('/projects');
+  env.nav.scrollLeft = 200;
+  env.offset(-200);
+  env.resize();
+  assert.equal(env.indicator.style.transform, 'translateX(80px)');
 });
 
 test('크기와 글꼴 변경은 활성 항목으로 즉시 보정하고 활성 항목이 없으면 표시를 지운다', async t => {

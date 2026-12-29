@@ -25,5 +25,6 @@ export const adminRoutes: Record<string, AdminPageInfo> = {
   '/admin/comments': { title: '댓글 관리' },
   '/admin/contacts': { title: '연락처 관리', useHeaderHeading: true },
   '/admin/logs': { title: '활동 로그' },
+  '/admin/content': { title: '사이트 콘텐츠' },
   '/admin/settings': { title: '사이트 설정' },
 };

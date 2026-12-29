@@ -5,6 +5,7 @@ import ContentTitle from "@/components/site/ContentTitle";
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { isProjectFlagEnabled, projectLinks, projectTechnologyNames } from '@/utils/project-state';
 import { contentDate, compareCards, isViewCount, projectSearchFields, projectSummary, textMatcher, type ProjectSummary } from "@/lib/content-summary";
+import { pageCopy, resolveTechnologyFilters } from "@/lib/site-content";
 import { listSize, profileGithub, searchEnabled } from "@/lib/public-settings";
 import ScrollProgress from "@/components/ScrollProgress";
 import { projectPreview } from "@/lib/project-preview";
@@ -22,7 +23,6 @@ import { listDetailLink, listenForListHistory, pushListPage, replaceListQuery, r
 import { PROJECT_DEFAULT_SORT, PROJECT_SORT_LABELS } from './list-sort';
 
 const RESULTS_ID = 'project-list-results';
-const SEARCH_HINT = '제목·설명·본문·기술 검색 (초성 가능)';
 
 interface ProjectsListProps {
   initialList?: ListSeed<ProjectSummary> | null;
@@ -37,12 +37,13 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
   const [remaining, setRemaining] = useState(Boolean(initialList?.remaining.length));
   const [remainingError, setRemainingError] = useState(false);
   const [settings, setSettings] = useState<SiteSettings>(initialSettings ?? {});
+  const copy = pageCopy(settings);
   const hasSearch = searchEnabled(settings);
   const pageSize = listSize(settings.projects_per_page);
   const [startQuery] = useState(() => restoredListQuery('/projects', PROJECT_SORT_LABELS, PROJECT_DEFAULT_SORT) ?? initialQuery);
   const [searchInput, setSearchQuery] = useState(startQuery?.search ?? '');
   const searchQuery = hasSearch ? searchInput : '';
-  const [selectedTechs, setSelectedTechs] = useState<string[]>(startQuery?.filters ?? []);
+  const [selectedTechs, setSelectedTechs] = useState<string[]>(() => resolveTechnologyFilters(startQuery?.filters ?? [], settings.technology_aliases));
   const [sortOrder, setSortOrder] = useState((startQuery?.sort ?? PROJECT_DEFAULT_SORT) as keyof typeof PROJECT_SORT_LABELS);
   const sortLabel = PROJECT_SORT_LABELS[sortOrder];
   const githubUrl = initialGithubUrl || profileGithub(settings);
@@ -190,10 +191,10 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
 
   useEffect(() => listenForListHistory('/projects', PROJECT_SORT_LABELS, PROJECT_DEFAULT_SORT, restored => {
     setSearchQuery(restored.search);
-    setSelectedTechs(restored.filters);
+    setSelectedTechs(resolveTechnologyFilters(restored.filters, settings.technology_aliases));
     setSortOrder(restored.sort as keyof typeof PROJECT_SORT_LABELS);
     setCurrentPage(restored.page);
-  }), []);
+  }), [settings.technology_aliases]);
 
   const handlePageChange = (page: number, label: string) => {
     if (page === currentPage) return;
@@ -206,8 +207,8 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
       <ScrollProgress />
       <div className="site-container site-section">
         <header className="content-list-header">
-          <h1>프로젝트</h1>
-          <p>직접 운영하는 이 사이트부터 팀으로 만든 서비스까지, 제가 맡은 기능과 만들면서 고친 문제를 정리했습니다.</p>
+          <h1>{copy.projectsTitle}</h1>
+          {copy.projectsIntro && <p className="whitespace-pre-line">{copy.projectsIntro}</p>}
         </header>
         <section aria-label="프로젝트 검색 및 필터" className="mb-6 border-y border-zinc-200 py-4 sm:mb-8 sm:py-5 dark:border-zinc-800">
           <form action={`/projects#${RESULTS_ID}`} method="get" onSubmit={event => { if (!remaining && !error) event.preventDefault(); }}>
@@ -222,10 +223,10 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
                   <circle cx="10.5" cy="10.5" r="7.5" /><path d="m16 16 5 5" />
                 </svg>
                 <input type="search" name="q" value={searchQuery} onChange={e => handleSearch(e.target.value)}
-                  placeholder={SEARCH_HINT} className="field-input w-full" />
+                  placeholder={copy.projectsSearch} className="field-input w-full" />
               </label>
             )}
-            {hasSearch && <span className="field-hint" aria-hidden="true">{SEARCH_HINT}</span>}
+            {hasSearch && <span className="field-hint" aria-hidden="true">{copy.projectsSearch}</span>}
             </div>
             <label className="block md:w-40">
               <span className="sr-only">정렬</span>
@@ -275,7 +276,7 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
                     <div className="flex min-w-0 flex-1 flex-col p-5 sm:p-6">
                       {(date || featured) && <div className="muted-text mb-3 flex items-center justify-between gap-3 text-xs">
                         {date && <span>등록일 <time dateTime={date}>{new Date(date).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' })}</time></span>}
-                        {featured && <span className="font-medium text-teal-700 dark:text-teal-400">대표 프로젝트</span>}
+                        {featured && copy.projectFeatured && <span className="font-medium text-teal-700 dark:text-teal-400">{copy.projectFeatured}</span>}
                       </div>}
                       <h3 className="text-balance text-xl font-semibold tracking-tight sm:text-2xl">
                         <Link data-project-link={project.slug} {...listDetailLink(href, 'title')} className="transition-colors hover:text-teal-700 dark:hover:text-teal-400">
@@ -285,12 +286,12 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
                       <p className="muted-text mt-3 line-clamp-3 text-sm leading-7">{project.excerpt || project.description || project.content_text?.slice(0, 160)}</p>
                       {techList.length > 0 && <div className="mt-5 flex flex-wrap gap-2">{techList.map((tech, techIndex) => <span key={`${tech}-${techIndex}`} className="tag">{tech}</span>)}</div>}
                       <div className="flex-1 min-h-5" /><div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 pt-2 text-sm dark:border-zinc-800">
-                        <Link data-project-link={project.slug} {...listDetailLink(href, 'action')} aria-label={`프로젝트 살펴보기: ${project.title}`} className="inline-flex min-h-11 items-center gap-1 font-semibold text-teal-700 hover:underline dark:text-teal-400">프로젝트 살펴보기 <span aria-hidden="true">→</span></Link>
+                        <Link data-project-link={project.slug} {...listDetailLink(href, 'action')} aria-label={`${copy.projectAction}: ${project.title}`} className="inline-flex min-h-11 items-center gap-1 font-semibold text-teal-700 hover:underline dark:text-teal-400">{copy.projectAction} <span aria-hidden="true">→</span></Link>
                         {isViewCount(project.view_count) && <span className="muted-text text-xs">조회 {project.view_count}</span>}
                       </div>
                       {(projectUrl || githubUrl) && <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm">
-                        {projectUrl && <a href={projectUrl} target="_blank" rel="noopener noreferrer" aria-label={`프로젝트 링크: ${project.title}`} className="muted-text hover:text-teal-700 dark:hover:text-teal-400">프로젝트 링크 ↗</a>}
-                        {githubUrl && <a href={githubUrl} target="_blank" rel="noopener noreferrer" aria-label={`GitHub: ${project.title}`} className="muted-text hover:text-teal-700 dark:hover:text-teal-400">GitHub ↗</a>}
+                        {projectUrl && <a href={projectUrl} target="_blank" rel="noopener noreferrer" aria-label={`${copy.projectLink}: ${project.title}`} className="muted-text hover:text-teal-700 dark:hover:text-teal-400">{copy.projectLink} ↗</a>}
+                        {githubUrl && <a href={githubUrl} target="_blank" rel="noopener noreferrer" aria-label={`${copy.projectSource}: ${project.title}`} className="muted-text hover:text-teal-700 dark:hover:text-teal-400">{copy.projectSource} ↗</a>}
                       </div>}
                     </div>
                   </article>
@@ -300,10 +301,17 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
           )}
           {!loading && !error && totalPages > 1 && <div className="mt-12"><Pagination currentPage={currentPage} totalPages={totalPages} getPageHref={getPageHref} onPageChange={remaining ? undefined : handlePageChange} /><p className="muted-text mt-4 text-center text-sm">총 {resultCount}개의 프로젝트 중 {(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, resultCount)}번째 프로젝트</p></div>}
         </section>
-        <section className="mt-20 flex flex-col gap-6 border-t border-zinc-200 pt-10 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-800">
-          <div><p className="section-label">함께 일하기</p><h2 className="mt-3 text-2xl font-semibold tracking-tight">함께 만들고 싶은 서비스가 있으신가요?</h2><p className="muted-text mt-3">어떤 문제를 해결하고 싶은지 간단히 들려주세요.</p></div>
-          <div className="flex flex-wrap gap-3"><Link href="/contact" prefetch={false} className="action-primary">연락하기</Link>{githubUrl && <a href={githubUrl} target="_blank" rel="noopener noreferrer" className="action-secondary">GitHub 보기 ↗</a>}</div>
-        </section>
+        {copy.projectsContactTitle && <section className="mt-20 flex flex-col gap-6 border-t border-zinc-200 pt-10 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-800">
+          <div>
+            {copy.projectsContactLabel && <p className="section-label">{copy.projectsContactLabel}</p>}
+            <h2 className="mt-3 text-2xl font-semibold tracking-tight">{copy.projectsContactTitle}</h2>
+            {copy.projectsContactDescription && <p className="muted-text mt-3 whitespace-pre-line">{copy.projectsContactDescription}</p>}
+          </div>
+          <div className="flex flex-wrap gap-3">
+            {copy.projectsContactLink && copy.projectsContactUrl && <Link href={copy.projectsContactUrl} prefetch={false} className="action-primary">{copy.projectsContactLink}</Link>}
+            {githubUrl && copy.projectsGithub && <a href={githubUrl} target="_blank" rel="noopener noreferrer" className="action-secondary">{copy.projectsGithub}</a>}
+          </div>
+        </section>}
       </div>
     </>
   );

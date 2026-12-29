@@ -8,7 +8,7 @@ import ConfirmModal from '@/components/ConfirmModal';
 import { Button } from '@/components/ui/button';
 import { usePermission } from '@/contexts/AdminContext';
 import { authApi } from '@/lib/api';
-import { featuredIds, MAX_FEATURED_CONTRIBUTIONS, pullRequestLink } from '@/lib/contribution-showcase';
+import { featuredIds, DEFAULT_FEATURED_CONTRIBUTIONS, pullRequestLink } from '@/lib/contribution-showcase';
 import { ContributionState, pullNumber } from '@/app/components/home/ContributionState';
 import { contributionStatusLabels, type Contribution, type ContributionShowcase } from '@/types/contribution';
 import type { ApiResponse } from '@/types';
@@ -111,7 +111,7 @@ export default function ContributionsPage() {
         </div>
       </div>
       {!loading && !loadError && <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl bg-zinc-50 px-4 py-3 text-sm leading-6 dark:bg-zinc-800">
-        <p>{!showcase ? `설정 전에는 최근 등록한 PR을 최대 ${MAX_FEATURED_CONTRIBUTIONS}개까지 표시합니다.`
+        <p>{!showcase ? `설정 전에는 최근 등록한 PR을 최대 ${DEFAULT_FEATURED_CONTRIBUTIONS}개까지 표시합니다.`
           : featured.length ? '새 PR을 등록해도 선택한 대표 PR은 유지됩니다.'
           : link ? '홈에는 전체 PR 링크만 표시됩니다.' : '홈에서 오픈소스 기여 섹션이 숨겨져 있습니다.'}</p>
         {link && <a href={link.href} target="_blank" rel="noopener noreferrer" className="text-link min-h-11 max-w-full [overflow-wrap:anywhere]">

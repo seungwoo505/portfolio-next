@@ -32,6 +32,8 @@ const initialFormData: AdminBlogPostForm = {
   featured_image: "",
   is_published: false,
   is_featured: false,
+  home_order: 0,
+  heading_mode: "auto",
   tags: [],
 };
 
@@ -91,6 +93,8 @@ function EditBlogPostContent() {
         is_published: boolean;
         published_at?: string | null;
         featured: boolean;
+        home_order?: number;
+        heading_mode?: AdminBlogPostForm['heading_mode'];
         tags: {
           id: string | number;
           name: string;
@@ -114,6 +118,8 @@ function EditBlogPostContent() {
         featured_image: post.featured_image || "",
         is_published: post.is_published || false,
         is_featured: Boolean(post.featured),
+        home_order: post.home_order ?? 0,
+        heading_mode: post.heading_mode ?? "auto",
         tags: [],
       });
 
@@ -217,6 +223,8 @@ function EditBlogPostContent() {
         meta_description: formData.meta_description || "",
         meta_keywords: formData.meta_keywords || "",
         is_published: publish,
+        heading_mode: formData.heading_mode,
+        home_order: formData.home_order,
         is_featured: formData.is_featured || false,
         tags: selectedTags.map((tag) => tag.name),
         category_id: null,

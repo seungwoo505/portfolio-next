@@ -16,6 +16,7 @@ import {
   Mail,
   MessageSquare,
   Settings,
+  PanelsTopLeft,
   Tag,
   User,
   Users,
@@ -37,6 +38,7 @@ const navigation = [
   { name: '사용자 관리', href: '/admin/users', icon: Users },
   { name: '연락처 관리', href: '/admin/contacts', icon: Mail },
   { name: '활동 로그', href: '/admin/logs', icon: BarChart3 },
+  { name: '사이트 콘텐츠', href: '/admin/content', icon: PanelsTopLeft },
   { name: '설정', href: '/admin/settings', icon: Settings },
 ];
 interface AdminSidebarProps {
@@ -46,6 +48,7 @@ interface AdminSidebarProps {
 
 export default function AdminSidebar({ isOpen = true, onClose }: AdminSidebarProps) {
   const pathname = usePathname() ?? '';
+  const canReadSettings = usePermission('settings.read');
   const canViewAnalytics = usePermission('dashboard.read');
   const [isDesktop, setIsDesktop] = useState<boolean | null>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -76,6 +79,7 @@ export default function AdminSidebar({ isOpen = true, onClose }: AdminSidebarPro
     <nav className="p-4 lg:px-5 lg:py-6" aria-label="관리자 메뉴">
       <p className="mb-4 px-3 text-xs font-semibold tracking-wide text-zinc-400 dark:text-zinc-500">콘텐츠 관리</p>
       <ul className="space-y-1">{navigation.map(item => {
+        if (item.href === '/admin/content' && !canReadSettings) return null;
         if (item.href === '/admin/analytics' && !canViewAnalytics) return null;
         const isActive = item.href === '/admin' ? pathname === '/admin' || pathname === '/admin/' : pathname === item.href || pathname === item.href + '/' || pathname.startsWith(item.href);
         return <li key={item.name}><Link href={item.href} onClick={onClose} aria-current={isActive ? 'page' : undefined} className={`flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${isActive ? 'bg-teal-50 font-semibold text-teal-800 dark:bg-teal-950/40 dark:text-teal-300' : 'font-medium text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-100'}`}><item.icon className={`h-[18px] w-[18px] shrink-0 ${isActive ? 'text-teal-600 dark:text-teal-400' : 'text-zinc-400 dark:text-zinc-500'}`} /><span>{item.name}</span></Link></li>;

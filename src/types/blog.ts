@@ -1,4 +1,6 @@
 export interface BlogPost {
+  home_order?: number;
+  heading_mode?: 'auto' | 'hide' | 'keep';
   id: string;
   title: string;
   content: string;

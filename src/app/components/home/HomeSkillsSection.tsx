@@ -1,3 +1,4 @@
+import { defaultCopy, type PageCopy } from '@/lib/site-content';
 import Link from "next/link";
 import type { Dispatch, SetStateAction } from "react";
 import { ArrowUpRight } from "lucide-react";
@@ -6,6 +7,7 @@ import { SkeletonSkill } from "./HomeStateViews";
 import type { HomeSkill } from "./homeTypes";
 
 interface HomeSkillsSectionProps {
+  copy?: PageCopy;
   loading: boolean;
   activeSkillTab: string;
   setActiveSkillTab: Dispatch<SetStateAction<string>>;
@@ -13,14 +15,14 @@ interface HomeSkillsSectionProps {
   currentSkills: HomeSkill[];
 }
 
-export default function HomeSkillsSection({ loading, activeSkillTab, setActiveSkillTab, categorizedSkills, currentSkills }: HomeSkillsSectionProps) {
+export default function HomeSkillsSection({ copy = defaultCopy, loading, activeSkillTab, setActiveSkillTab, categorizedSkills, currentSkills }: HomeSkillsSectionProps) {
   if (!loading && Object.keys(categorizedSkills).length === 0) return null;
   return <Container className="border-t border-zinc-200 py-10 sm:py-14 max-lg:pt-7 dark:border-zinc-800">
     <div className="grid gap-6 lg:grid-cols-[0.8fr_1.4fr] lg:gap-16">
       <div data-reveal className="home-section-intro">
-        <h2 className="text-2xl font-bold leading-snug tracking-tight sm:text-3xl">사용 기술</h2>
-        <p className="muted-text mt-3 max-w-sm text-sm leading-6">소개 페이지에 Node.js와 Next.js, MariaDB를 어디에 썼는지 적었습니다.</p>
-        <Link href="/about#about-skills" prefetch={false} className="text-link mt-2 min-h-11">활용 사례 보기<ArrowUpRight size={15} aria-hidden="true" /></Link>
+        <h2 className="text-2xl font-bold leading-snug tracking-tight sm:text-3xl">{copy.homeSkillsTitle}</h2>
+        {copy.homeSkillsDescription && <p className="muted-text mt-3 max-w-sm whitespace-pre-line text-sm leading-6">{copy.homeSkillsDescription}</p>}
+        {copy.homeSkillsLink && <Link href="/about#about-skills" prefetch={false} className="text-link mt-2 min-h-11">{copy.homeSkillsLink}<ArrowUpRight size={15} aria-hidden="true" /></Link>}
       </div>
       <div className="min-w-0">
         <div className="mb-6 flex flex-wrap gap-2" role="group" aria-label="기술 분류">

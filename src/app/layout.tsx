@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { ThemeSync } from '@/components/SiteTheme';
+import { defaultCopy } from '@/lib/site-content';
 import { SITE_URL } from '@/lib/site-config';
 import { siteIcons } from '@/lib/site-icons';
 
@@ -40,7 +41,7 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: '포트폴리오',
+  title: defaultCopy.siteName,
   icons: siteIcons(),
 };
 /**

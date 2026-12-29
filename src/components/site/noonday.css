@@ -140,6 +140,7 @@ html:has(.site-masthead) {
   .noon-brand img { width: min(2rem, 9vw); height: min(2rem, 9vw); }
   .site-masthead .icon-button { width: 44px; height: 44px; }
   .noon-bar .site-header-actions { padding-inline-end: 44px; margin-inline: 0 -10px; }
+  .noon-bar:only-child .site-header-actions { padding-inline-end: 0; }
   .site-masthead .mobile-menu-toggle {
     inset-block-start: calc((var(--masthead-height) - 44px) / 2);
     inset-inline-end: calc(var(--site-container-gutter) - 10px);

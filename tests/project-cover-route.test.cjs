@@ -255,16 +255,16 @@ test('동영상은 전체 무결성과 공개 여부 확인 후에만 단일 바
   assert.equal((await ctx.get({}, sha256 + '.png.motion.mp4')).status, 404);
 });
 
-test('기존 공유 주소도 공개 상태와 현재 대표 이미지가 일치할 때만 연결한다', async () => {
+test('기존 공유 주소도 공개 상태와 현재 대표 이미지가 일치할 때만 연결한다', async t => {
   const file = '6ca43dc84521a7caf137270e5fc049af5b46c4394d5a87ce9deb1bf2b3c884bf.gif';
   let current = true;
   const { default: share } = loadWithMocks(path.resolve(__dirname, '../src/pages/api/project-covers/[file].ts'), {
     '@/lib/api-config': { getServerApiBaseUrl: () => 'https://api.noonday.test' },
-    '@/lib/project-preview': { isCurrentProjectCover: async (_api, slug, url) => {
-      assert.equal(slug, '데이터-거래-플랫폼');
-      assert.equal(url, 'https://noonday.io/api/media/' + file);
-      return current;
-    } },
+  });
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, 'https://api.noonday.test/public/projects/covers/' + file);
+    assert.equal(options.cache, 'no-store');
+    return current ? Response.json({ success: true, data: { file } }) : new Response(null, { status: 404 });
   });
   const res = {
     setHeader(name, value) { this[name] = value; },

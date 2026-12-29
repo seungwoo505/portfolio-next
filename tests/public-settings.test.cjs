@@ -56,6 +56,15 @@ test('헤더는 데스크톱과 모바일에서 소개, 프로젝트, 블로그,
   assert.deepEqual(links('모바일 메뉴'), [['홈', '/'], ...sections]);
 });
 
+test('표시할 메뉴가 없을 때 빈 내비게이션과 모바일 열기 버튼을 숨긴다', () => {
+  const Header = loadWithMocks(source('components/Header.tsx'), { 'next/navigation': { usePathname: () => '/' } }).default;
+  for (const header_links of [[], [{ label: '숨긴 블로그', href: '/blog' }]]) {
+    const header = JSDOM.fragment(renderToStaticMarkup(React.createElement(Header, { settings: { ...settings, header_links } })));
+    assert.equal(header.querySelector('nav, .mobile-menu-toggle'), null);
+    assert.ok(header.querySelector('a[href="/"]'));
+  }
+});
+
 test('사이트 메뉴, 푸터와 사이트맵은 숨긴 섹션을 제외하고 브랜드명을 반영한다', async () => {
   const Header = loadWithMocks(source('components/Header.tsx'), { 'next/navigation': { usePathname: () => '/' } }).default;
   const Footer = loadWithMocks(source('components/Footer.tsx'), { '@/lib/public-site-data': mocked }).default;

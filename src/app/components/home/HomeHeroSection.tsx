@@ -1,17 +1,18 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import Image from "next/image";
+import Image from "@/components/SiteImage";
+import { publicAsset } from "@/lib/public-settings";
+import { shouldBypassImageOptimization } from "@/lib/image-policy";
+import { defaultCopy, defaultHeroImages, hasBrandStory, type PageCopy } from "@/lib/site-content";
 import Link from "next/link";
 import { ArrowDown, ArrowUpRight } from "lucide-react";
 import { startGlassMotion } from "./glass-motion";
 
-const glassImages = [
-  { theme: 'light', src: '/images/noonday-glass-light.webp' },
-  { theme: 'dark', src: '/images/noonday-glass.webp' },
-];
-
 interface HomeHeroSectionProps {
+  copy?: PageCopy;
+  lightImage?: string;
+  darkImage?: string;
   siteTitle?: string;
   displayName: string;
   displayDescription: string;
@@ -32,10 +33,17 @@ function Statement({ text }: { text: string }) {
 }
 
 export default function HomeHeroSection({
-  siteTitle, displayName, displayDescription, titleWords, githubUrl,
+  copy = defaultCopy, lightImage, darkImage, siteTitle, displayName, displayDescription, titleWords, githubUrl,
   hasContributions, hasFeaturedProjects, showProjects = true,
 }: HomeHeroSectionProps) {
-  const heading = displayName || siteTitle || '포트폴리오';
+  const heading = displayName || siteTitle || copy.siteName;
+  const glassImages = [
+    { theme: 'light', src: publicAsset(lightImage) || defaultHeroImages.light },
+    { theme: 'dark', src: publicAsset(darkImage) || defaultHeroImages.dark },
+  ];
+  const primary = copy.heroPrimaryLabel || (showProjects ? copy.heroProject : copy.heroAbout);
+  const secondary = copy.heroSecondaryLabel || (githubUrl ? copy.heroGithub : hasContributions
+    ? copy.heroContributions : showProjects ? copy.heroAbout : copy.heroContact);
   const useStatement = Boolean(displayName && displayDescription && displayDescription.length <= 72);
   const connection = useRef<SVGPathElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -81,36 +89,36 @@ export default function HomeHeroSection({
           {useStatement ? <Statement text={displayDescription} />
             : displayDescription && <p className="noon-bio">{displayDescription}</p>}
           <div className="noon-actions">
-            {showProjects && hasFeaturedProjects ? (
-              <a href="#selected-work" className="action-primary">프로젝트 보기<ArrowDown size={17} aria-hidden="true" /></a>
+            {!copy.heroPrimaryUrl && showProjects && hasFeaturedProjects ? (
+              <a href="#selected-work" className="action-primary">{primary}<ArrowDown size={17} aria-hidden="true" /></a>
             ) : (
-              <Link href={showProjects ? '/projects' : '/about'} prefetch={false} className="action-primary">
-                {showProjects ? '프로젝트 보기' : '소개 보기'}<ArrowUpRight size={17} aria-hidden="true" />
+              <Link href={copy.heroPrimaryUrl || (showProjects ? '/projects' : '/about')} prefetch={false} className="action-primary">
+                {primary}<ArrowUpRight size={17} aria-hidden="true" />
               </Link>
             )}
-            {githubUrl ? (
+            {!copy.heroSecondaryUrl && githubUrl ? (
               <a href={githubUrl} target="_blank" rel="noopener noreferrer" className="noon-link">
-                GitHub<ArrowUpRight size={17} aria-hidden="true" /><span className="sr-only">새 탭에서 열기</span>
+                {secondary}<ArrowUpRight size={17} aria-hidden="true" /><span className="sr-only">새 탭에서 열기</span>
               </a>
-            ) : hasContributions ? (
-              <a href="#open-source" className="noon-link">오픈소스 기여<ArrowDown size={17} aria-hidden="true" /></a>
+            ) : !copy.heroSecondaryUrl && hasContributions ? (
+              <a href="#open-source" className="noon-link">{secondary}<ArrowDown size={17} aria-hidden="true" /></a>
             ) : (
-              <Link href={showProjects ? '/about' : '/contact'} prefetch={false} className="noon-link">
-                {showProjects ? '소개 보기' : '연락하기'}<ArrowUpRight size={17} aria-hidden="true" />
+              <Link href={copy.heroSecondaryUrl || (showProjects ? '/about' : '/contact')} prefetch={false} className="noon-link">
+                {secondary}<ArrowUpRight size={17} aria-hidden="true" />
               </Link>
             )}
           </div>
         </div>
         <div className="noon-art">
           {glassImages.map(({ theme, src }) => (
-            <Image key={theme} data-glass={theme} src={src} alt="" width={2180} height={1635}
+            <Image key={theme} data-glass={theme} src={src} unoptimized={shouldBypassImageOptimization(src)} alt="" width={2180} height={1635}
               sizes="(max-width: 767px) 100vw, (min-width: 1440px) 958px, (min-width: 1024px) 67vw, 70vw"
               loading="lazy" fetchPriority="high" />
           ))}
           <canvas aria-hidden="true" width={0} height={0} />
-          <Link href="/about#noonday" prefetch={false} className="noon-meaning" title="왜 Noonday인가요?">
-            <span className="sr-only">Noonday 이름에 담긴 뜻</span>
-          </Link>
+          {hasBrandStory(copy) && <Link href="/about#noonday" prefetch={false} className="noon-meaning" title={copy.brandHeading}>
+            <span className="sr-only">{copy.brandName} {copy.brandLink || copy.brandHeading}</span>
+          </Link>}
         </div>
       </div>
     </section>

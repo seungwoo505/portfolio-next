@@ -1,3 +1,4 @@
+import { pageCopy } from '@/lib/site-content';
 import { notFound } from "next/navigation";
 import { getPublicSettings, getPublicSite } from "@/lib/public-site-data";
 import type { Metadata } from "next";
@@ -6,9 +7,10 @@ import { generateMetadata as createMetadata } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
   const site = await getPublicSite();
+  const copy = pageCopy(site.settings);
   return createMetadata({
-    title: '프로젝트',
-    description: '프로젝트 목록과 상세 기록을 살펴보세요.',
+    title: copy.projectsTitle,
+    description: copy.projectsMeta,
     url: '/projects',
   }, site);
 }

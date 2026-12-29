@@ -51,6 +51,9 @@ export interface Project {
   is_featured?: boolean | 0 | 1;
   is_published?: boolean | 0 | 1;
   is_ongoing?: boolean | 0 | 1;
+  is_operating?: boolean | 0 | 1;
+  period_label?: string | null;
+  legacy_cover_file?: string | null;
   start_date?: string;
   end_date?: string;
   view_count?: number;

@@ -1,10 +1,16 @@
 import type { ApiResponse, Contribution, ContributionShowcase } from '@/types';
 import { publicText } from './public-settings';
 
-export const MAX_FEATURED_CONTRIBUTIONS = 3;
+export const DEFAULT_FEATURED_CONTRIBUTIONS = 3;
+export const MAX_FEATURED_CONTRIBUTIONS = 20;
+
+export function contributionLimit(value?: number) {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0 && value <= MAX_FEATURED_CONTRIBUTIONS
+    ? value : DEFAULT_FEATURED_CONTRIBUTIONS;
+}
 
 export function featuredIds(items: Contribution[], showcase: ContributionShowcase | null) {
-  return showcase?.featured_ids ?? items.slice(0, MAX_FEATURED_CONTRIBUTIONS).map(item => item.id);
+  return showcase?.featured_ids ?? items.slice(0, DEFAULT_FEATURED_CONTRIBUTIONS).map(item => item.id);
 }
 
 export function pullRequestTarget(value: string) {
@@ -21,7 +27,7 @@ export function pullRequestTarget(value: string) {
   }
 }
 
-type LinkSettings = Pick<ContributionShowcase, 'pulls_url' | 'project_name'>;
+type LinkSettings = Pick<ContributionShowcase, 'pulls_url' | 'project_name' | 'limit'>;
 
 export function pullRequestLink(settings?: LinkSettings | null) {
   const href = publicText(settings?.pulls_url);
@@ -35,7 +41,7 @@ export function homeContributions(response: (ApiResponse<Contribution[]> & { sho
   if (!response?.success || !Array.isArray(response.data)) return;
   const link = pullRequestLink(response.showcase);
   return {
-    contributions: response.data.slice(0, MAX_FEATURED_CONTRIBUTIONS),
+    contributions: response.data.slice(0, contributionLimit(response.showcase?.limit)),
     allPullRequests: link && { href: link.href, label: link.label },
   };
 }

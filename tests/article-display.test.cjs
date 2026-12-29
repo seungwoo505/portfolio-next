@@ -23,7 +23,11 @@ test('글 제목과 같은 첫 대제목만 생략하고 실제 소제목과 본
   const { withoutRepeatedTitle } = require('@/lib/article-title');
   const body = '<h2>문제 상황</h2><p>본문</p><h1>후속 제목</h1>';
   assert.equal(withoutRepeatedTitle('  <h1>카드 게임</h1>\n' + body, '카드  게임'), body);
-  assert.equal(withoutRepeatedTitle('<h1>Vite 로딩 성능 개선</h1>' + body, 'Vite 로딩 속도 개선'), body);
+  const different = '<h1>Vite 로딩 성능 개선</h1>' + body;
+  assert.equal(withoutRepeatedTitle(different, 'Vite 로딩 속도 개선'), different);
+  assert.equal(withoutRepeatedTitle(different, 'Vite 로딩 속도 개선', 'hide'), body);
+  assert.equal(withoutRepeatedTitle(different, 'Vite 로딩 성능 개선', 'keep'), different);
+  assert.equal(withoutRepeatedTitle('<h1 id="a">제목</h1>', '제목', 'hide'), '<h1 id="a">제목</h1>');
   assert.equal(withoutRepeatedTitle('<h1>A &amp; B</h1>' + body, 'A & B'), body);
   for (const first of ['<h1>카드 게임 2</h1>', '<h2>카드 게임</h2>', '<h1 id="ref">카드 게임</h1>',
     '<h1><a href="/">카드 게임</a></h1>', '<p>시작</p><h1>카드 게임</h1>']) {

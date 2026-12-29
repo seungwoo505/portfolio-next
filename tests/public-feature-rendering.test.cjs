@@ -108,3 +108,18 @@ test('공개 디자인은 지정된 색상과 글꼴만 사용하고 기본 상�
   assert.equal(result['--site-on-primary'], '#000');
   assert.match(result.fontFamily, /serif/);
 });
+
+test('점검 안내는 설정한 본문을 그대로 사용하고 공개 페이지 내용을 렌더링하지 않는다', async () => {
+  const site = require('./helpers/public-site.cjs')({
+    maintenance_mode: true,
+    page_content: { maintenanceTitle: '잠시 중단', maintenanceDescription: '오후에 다시 엽니다.' },
+  });
+  const layout = loadWithMocks(source('app/(site)/layout.tsx'), {
+    '@/lib/public-site-data': site, '@/components/Header': () => null, '@/components/Footer': () => null,
+    '@/components/site/ProjectTransitions': {}, '@/components/site/SiteMotion': {}, '@/components/site/VisitTracker': {},
+  }).default;
+  const html = require('react-dom/server').renderToStaticMarkup(await layout({ children: '숨김 내용' }));
+  assert.match(html, /잠시 중단/);
+  assert.match(html, /오후에 다시 엽니다/);
+  assert.doesNotMatch(html, /숨김 내용/);
+});

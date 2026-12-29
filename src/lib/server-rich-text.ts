@@ -9,7 +9,7 @@ import { renderRichText, RICH_TEXT_SANITIZER_OPTIONS } from '@/utils/markdown';
 
 const window = new JSDOM('').window;
 const purifier = createDOMPurify(window);
-type Content = Parameters<typeof renderRichText>[0] & { is_published?: boolean | number };
+type Content = Parameters<typeof renderRichText>[0] & { is_published?: boolean | number; heading_mode?: 'auto' | 'hide' | 'keep' };
 type Rendered = { html: string; items: ArticleContentsItem[] };
 const rendered = new Map<string, Rendered>();
 const MAX_ENTRIES = 32;
@@ -17,7 +17,7 @@ const MAX_BYTES = 128 * 1024;
 
 function render(content: Content, title?: string): Rendered {
   if (!purifier.isSupported) return { html: '', items: [] };
-  const source = JSON.stringify([title ?? null, content.content_html, content.content]);
+  const source = JSON.stringify([title ?? null, content.heading_mode, content.content_html, content.content]);
   // 공개 여부는 요청마다 API에서 확인한다. 프로세스 안에서는 동일 본문의 변환 결과만 재사용한다.
   const key = (content.is_published === true || content.is_published === 1) && source.length <= MAX_BYTES
     ? createHash('sha256').update(source).digest('hex') : undefined;
@@ -30,7 +30,7 @@ function render(content: Content, title?: string): Rendered {
   const html = prepareBodyGifs(
     renderRichText(content, value => purifier.sanitize(value, RICH_TEXT_SANITIZER_OPTIONS)), window.document
   );
-  const result: Rendered = { html: title === undefined ? html : withoutRepeatedTitle(html, title), items: [] };
+  const result: Rendered = { html: title === undefined ? html : withoutRepeatedTitle(html, title, content.heading_mode), items: [] };
   if (title !== undefined && result.html.length >= 1200 && /<h[23]\b/i.test(result.html)) {
     const body = window.document.implementation.createHTMLDocument().body;
     body.innerHTML = result.html;

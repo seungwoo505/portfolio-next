@@ -1,4 +1,5 @@
 "use client";
+import { defaultCopy, type PageCopy } from "@/lib/site-content";
 import Link from "next/link";
 import Image, { GifPlayer } from "@/components/SiteImage";
 import { shouldBypassImageOptimization } from "@/lib/image-policy";
@@ -13,6 +14,7 @@ import { getReadingTimeMinutes } from "@/lib/blog-reading-time";
 import { BlogPost as BlogPostType } from "@/types";
 
 interface BlogPostClientProps {
+  copy?: PageCopy;
   slug: string;
   showRelated?: boolean;
   comments?: ReactNode;
@@ -25,13 +27,13 @@ interface BlogPostClientProps {
  * @description 블로그 상세 데이터를 로딩하고 렌더링하는 클라이언트 컴포넌트.
  * @returns {JSX.Element} 블로그 포스트 상세 콘텐츠.
  */
-function BlogPostContent({ slug, showRelated = true, comments, initialPost, initialContentHtml, initialContents }: BlogPostClientProps) {
+function BlogPostContent({ slug, copy = defaultCopy, showRelated = true, comments, initialPost, initialContentHtml, initialContents }: BlogPostClientProps) {
   const [post, setPost] = useState<BlogPostType | null>(initialPost ?? null);
   const [loading, setLoading] = useState(!initialPost);
   const [loadFailed, setLoadFailed] = useState(false);
   const [clientContentHtml, setPostContentHtml] = useState<string | null>(null);
   const postContentHtml = initialContentHtml ?? (
-    post && clientContentHtml ? withoutRepeatedTitle(clientContentHtml, post.title) : clientContentHtml
+    post && clientContentHtml ? withoutRepeatedTitle(clientContentHtml, post.title, post.heading_mode) : clientContentHtml
   );
   const storedHtml = post?.content_html;
   const markdown = post?.content;
@@ -114,7 +116,7 @@ function BlogPostContent({ slug, showRelated = true, comments, initialPost, init
     return <div className="site-container site-section" role="status"><div className="mx-auto max-w-[720px] space-y-5 motion-safe:animate-pulse"><div className="h-4 w-28 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-12 w-3/4 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-5 w-full rounded bg-zinc-100 dark:bg-zinc-800" /><p className="muted-text">글을 불러오는 중...</p></div></div>;
   }
   if (!post) {
-    return <div className="site-container site-section"><div className="surface-card mx-auto max-w-[720px] p-8 sm:p-12"><p className="section-label">개발 기록</p><h1 role="alert" className="mt-4 text-3xl font-semibold tracking-tight">{loadFailed ? '지금은 글을 불러올 수 없습니다.' : '글을 찾을 수 없습니다.'}</h1><p className="muted-text mt-4">{loadFailed ? '잠시 후 이 페이지를 다시 열어 주세요.' : '주소를 확인하거나 글 목록에서 다시 찾아보세요.'}</p><Link href="/blog" prefetch={false} className="action-secondary mt-8">모든 글 보기</Link></div></div>;
+    return <div className="site-container site-section"><div className="surface-card mx-auto max-w-[720px] p-8 sm:p-12"><p className="section-label">{copy.blogTitle}</p><h1 role="alert" className="mt-4 text-3xl font-semibold tracking-tight">{loadFailed ? '지금은 글을 불러올 수 없습니다.' : '글을 찾을 수 없습니다.'}</h1><p className="muted-text mt-4">{loadFailed ? '잠시 후 이 페이지를 다시 열어 주세요.' : '주소를 확인하거나 글 목록에서 다시 찾아보세요.'}</p><Link href="/blog" prefetch={false} className="action-secondary mt-8">모든 글 보기</Link></div></div>;
   }
 
   const publishedAt = postDate(post);
@@ -138,7 +140,7 @@ function BlogPostContent({ slug, showRelated = true, comments, initialPost, init
   return (
     <div className="site-container site-section">
       <div className="mx-auto max-w-[720px]">
-        <nav aria-label="현재 위치" className="muted-text mb-6 flex min-w-0 items-baseline gap-2 text-sm sm:mb-8"><Link href="/" prefetch={false} className="shrink-0 hover:text-teal-700 dark:hover:text-teal-400">홈</Link><span aria-hidden="true">/</span><Link href="/blog" prefetch={false} className="shrink-0 hover:text-teal-700 dark:hover:text-teal-400">블로그</Link><span aria-hidden="true">/</span><span aria-current="page" className="min-w-0 truncate">{post.title}</span></nav>
+        <nav aria-label="현재 위치" className="muted-text mb-6 flex min-w-0 items-baseline gap-2 text-sm sm:mb-8"><Link href="/" prefetch={false} className="shrink-0 hover:text-teal-700 dark:hover:text-teal-400">홈</Link><span aria-hidden="true">/</span><Link href="/blog" prefetch={false} className="shrink-0 hover:text-teal-700 dark:hover:text-teal-400">{copy.blogMetaTitle}</Link><span aria-hidden="true">/</span><span aria-current="page" className="min-w-0 truncate">{post.title}</span></nav>
         <header className="border-b border-zinc-200 pb-7 sm:pb-9 dark:border-zinc-800">
           <h1 className="page-heading break-words"><ContentTitle>{post.title}</ContentTitle></h1>
           {(post.excerpt || post.meta_description) && <p className="page-intro mt-4">{post.excerpt || post.meta_description}</p>}
@@ -162,7 +164,7 @@ function BlogPostContent({ slug, showRelated = true, comments, initialPost, init
           )}
         </article>
         {comments}
-        <footer className="flex flex-wrap items-center justify-between gap-5 border-t border-zinc-200 pt-8 dark:border-zinc-800"><Link href="/blog" prefetch={false} className="action-secondary">← 모든 글 보기</Link>{showRelated && <Link href="/projects" prefetch={false} className="text-link min-h-11">프로젝트 살펴보기 →</Link>}</footer>
+        <footer className="flex flex-wrap items-center justify-between gap-5 border-t border-zinc-200 pt-8 dark:border-zinc-800">{copy.blogBack && <Link href="/blog" prefetch={false} className="action-secondary">{copy.blogBack}</Link>}{showRelated && copy.blogRelated && <Link href="/projects" prefetch={false} className="text-link min-h-11">{copy.blogRelated}</Link>}</footer>
       </div>
     </div>
   );

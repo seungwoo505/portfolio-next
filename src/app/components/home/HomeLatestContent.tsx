@@ -1,3 +1,4 @@
+import { defaultCopy, defaultLimits, type PageCopy } from '@/lib/site-content';
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import ProjectCoverImage from "@/components/ProjectCoverImage";
@@ -8,16 +9,18 @@ import { Container } from "@/components/site/Container";
 import type { HomePost, HomeProject } from "./homeTypes";
 import { SkeletonCard } from "./HomeStateViews";
 
-export function HomeFeaturedProjects({ loading, projects }: { loading: boolean; projects: HomeProject[] }) {
+export function HomeFeaturedProjects({ loading, projects, copy = defaultCopy, technologyLimit = defaultLimits.home_technology_limit }: {
+  technologyLimit?: number; copy?: PageCopy; loading: boolean; projects: HomeProject[] }) {
   if (!loading && !projects.length) return null;
   return <Container id="selected-work" tabIndex={-1} role="region" aria-labelledby="selected-work-heading" className="noon-work section-anchor">
     <div className="work-heading">
-      <h2 id="selected-work-heading">대표 프로젝트</h2>
-      <Link href="/projects" prefetch={false} className="text-link">전체 보기<ArrowRight size={16} aria-hidden="true" /></Link>
+      <h2 id="selected-work-heading">{copy.homeProjectsTitle}</h2>
+      {copy.homeProjectsLink && <Link href="/projects" prefetch={false} className="text-link">{copy.homeProjectsLink}<ArrowRight size={16} aria-hidden="true" /></Link>}
     </div>
+    {copy.homeProjectsDescription && <p className="muted-text mb-4 whitespace-pre-line">{copy.homeProjectsDescription}</p>}
     {loading ? <SkeletonCard /> : <div className="work-list">
       {projects.map((project, index) => {
-        const technologies = technologyNames(project.skills?.length ? project.skills : project.tags).slice(0, 4);
+        const technologies = technologyNames(project.skills?.length ? project.skills : project.tags).slice(0, technologyLimit);
         const summary = project.excerpt?.trim() || project.description?.trim();
         return <article key={project.id} className="project-card" data-project-card={project.slug} data-reveal>
           <Link data-project-link={project.slug} href={`/projects/${encodeURIComponent(project.slug)}`}
@@ -43,14 +46,14 @@ export function HomeFeaturedProjects({ loading, projects }: { loading: boolean; 
   </Container>;
 }
 
-export function HomeLatestArticles({ loading, posts }: { loading: boolean; posts: HomePost[] }) {
+export function HomeLatestArticles({ loading, posts, copy = defaultCopy }: { copy?: PageCopy; loading: boolean; posts: HomePost[] }) {
   if (!loading && !posts.length) return null;
   return <Container className="border-t border-zinc-200 py-10 sm:py-14 max-lg:pt-7 dark:border-zinc-800">
     <div className="grid gap-6 lg:grid-cols-[0.8fr_1.4fr] lg:gap-16">
       <div data-reveal className="home-section-intro">
-        <h2 className="text-2xl font-bold leading-snug tracking-tight sm:text-3xl">개발 기록</h2>
-        <p className="muted-text mt-3 max-w-sm text-sm leading-6">화면이 늦게 뜨거나 조회 응답이 오지 않을 때 어디부터 살펴봤는지 적었습니다.</p>
-        <Link href="/blog" prefetch={false} className="text-link mt-2 min-h-11">모든 글 보기<ArrowRight size={15} aria-hidden="true" /></Link>
+        <h2 className="text-2xl font-bold leading-snug tracking-tight sm:text-3xl">{copy.homeBlogTitle}</h2>
+        {copy.homeBlogDescription && <p className="muted-text mt-3 max-w-sm whitespace-pre-line text-sm leading-6">{copy.homeBlogDescription}</p>}
+        {copy.homeBlogLink && <Link href="/blog" prefetch={false} className="text-link mt-2 min-h-11">{copy.homeBlogLink}<ArrowRight size={15} aria-hidden="true" /></Link>}
       </div>
       <div>{loading ? <SkeletonCard /> : posts.map(post => {
         const date = postDate(post);
@@ -63,7 +66,7 @@ export function HomeLatestArticles({ loading, posts }: { loading: boolean; posts
             <Link href={`/blog/${encodeURIComponent(post.slug)}`} prefetch={false} className="hover:text-teal-700 dark:hover:text-teal-300">{post.title}</Link>
           </h3>
           {post.excerpt && <p className="muted-text mt-3 line-clamp-2 text-sm leading-7">{post.excerpt}</p>}
-          <Link href={`/blog/${encodeURIComponent(post.slug)}`} prefetch={false} className="text-link mt-1 min-h-11" aria-label={`글 읽기 · ${post.title}`}>글 읽기<ArrowUpRight size={14} aria-hidden="true" /></Link>
+          <Link href={`/blog/${encodeURIComponent(post.slug)}`} prefetch={false} className="text-link mt-1 min-h-11" aria-label={`${copy.readPost} · ${post.title}`}>{copy.readPost}<ArrowUpRight size={14} aria-hidden="true" /></Link>
         </article>;
       })}</div>
     </div>

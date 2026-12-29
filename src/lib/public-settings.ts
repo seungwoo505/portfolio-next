@@ -1,3 +1,5 @@
+import { SITE_URL } from './site-config';
+import { pageCopy, contactDefaults } from './site-content';
 import type { SiteSettings } from '@/types';
 
 export function publicText(value: unknown) {
@@ -5,11 +7,11 @@ export function publicText(value: unknown) {
 }
 
 export function siteLabel(settings?: SiteSettings) {
-  return publicText(settings?.site_title) || '포트폴리오';
+  return publicText(settings?.site_title) || pageCopy(settings).siteName;
 }
 
 export function contactDescription(settings?: SiteSettings) {
-  return publicText(settings?.contact_description) || '궁금한 점이나 협업하고 싶은 일이 있다면 메시지를 남겨주세요.';
+  return publicText(settings?.contact_description) || contactDefaults.contact_description;
 }
 
 export const contactNoticeKeys = new Set(['contact_form_success_message', 'contact_form_error_message']);
@@ -72,4 +74,20 @@ export function publicAsset(value?: unknown) {
   } catch {
     return;
   }
+}
+
+export function canonicalOrigin(value: unknown) {
+  const input = publicText(value);
+  if (!/^https:\/\/[^/\\?#\s]+\/?$/i.test(input)) return;
+  try {
+    const url = new URL(input);
+    if (!url.username && !url.password && url.protocol === 'https:') return url.origin;
+  } catch {
+    return;
+  }
+}
+
+// 검색용 주소는 공개 링크에만 적용한다. API와 이미지 저장소의 신뢰 기준은 배포 설정을 유지한다.
+export function publicOrigin(settings?: Pick<SiteSettings, 'canonical_url' | 'canonical_scope'>) {
+  return (settings?.canonical_scope === 'site' && canonicalOrigin(settings.canonical_url)) || SITE_URL;
 }

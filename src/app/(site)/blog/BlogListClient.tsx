@@ -1,4 +1,5 @@
 "use client";
+import { pageCopy, readLimit } from '@/lib/site-content';
 import Link from "next/link";
 import ContentTitle from "@/components/site/ContentTitle";
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
@@ -18,22 +19,24 @@ import { listDetailLink, listenForListHistory, pushListPage, replaceListQuery, r
 import { BLOG_DEFAULT_SORT, POST_SORT_LABELS } from './list-sort';
 
 const RESULTS_ID = 'blog-list-results';
-const SEARCH_HINT = '제목·본문 검색 (초성 가능)';
 
 interface BlogListProps {
+  featured?: { title: string; slug: string }[];
   initialList?: ListSeed<PostSummary> | null;
   initialQuery?: ListQuery;
   initialTags?: BlogTag[];
   initialSettings?: SiteSettings;
 }
 
-export default function BlogListClient({ initialList, initialQuery, initialTags, initialSettings }: BlogListProps) {
+export default function BlogListClient({ featured = [], initialList, initialQuery, initialTags, initialSettings }: BlogListProps) {
   const [tagOptions, setTagOptions] = useState<BlogTag[]>(initialTags ?? []);
   const [loadingList, setLoading] = useState(initialList === undefined);
   const [listError, setError] = useState<string | null>(initialList === null ? '서버와의 연결에 문제가 발생했습니다.' : null);
   const [remaining, setRemaining] = useState(Boolean(initialList?.remaining.length));
   const [remainingError, setRemainingError] = useState(false);
   const [settings, setSettings] = useState<SiteSettings>(initialSettings ?? {});
+  const copy = pageCopy(settings);
+  const tagLimit = readLimit('blog_tag_limit', settings.blog_tag_limit);
   const hasSearch = searchEnabled(settings);
   const pageSize = listSize(settings.posts_per_page);
   const [startQuery] = useState(() => restoredListQuery('/blog', POST_SORT_LABELS, BLOG_DEFAULT_SORT) ?? initialQuery);
@@ -222,9 +225,17 @@ export default function BlogListClient({ initialList, initialQuery, initialTags,
       <ScrollProgress />
       <div className="site-container site-section">
         <header className="content-list-header">
-          <h1>개발 기록</h1>
-          <p>버튼은 한 번 눌렀는데 서버에는 요청이 두 번 왔습니다. 이런 문제를 만날 때마다 어디부터 확인했고 무엇을 고쳤는지 적었습니다.</p>
+          <h1>{copy.blogTitle}</h1>
+          {copy.blogIntro && <p className="whitespace-pre-line">{copy.blogIntro}</p>}
         </header>
+        {featured.length > 0 && !searchQuery && !selectedTags.length && currentPage === 1 && (
+          <section className="mb-8 rounded-2xl border border-zinc-200 p-5 dark:border-zinc-800" aria-labelledby="featured-posts">
+            <h2 id="featured-posts" className="mb-3 text-sm font-semibold muted-text">{copy.blogFeatured}</h2>
+            <ul className="space-y-2">{featured.map(({ title, slug }) => (
+              <li key={slug}><Link prefetch={false} href={'/blog/' + encodeURIComponent(slug)} className="text-link">{title}</Link></li>
+            ))}</ul>
+          </section>
+        )}
         <section aria-label="블로그 검색 및 필터" className="mb-6 border-y border-zinc-200 py-4 sm:mb-8 sm:py-5 dark:border-zinc-800">
           <form action={`/blog#${RESULTS_ID}`} method="get" onSubmit={event => { if (!remaining && !error) event.preventDefault(); }}>
           <button type="submit" hidden />
@@ -238,10 +249,10 @@ export default function BlogListClient({ initialList, initialQuery, initialTags,
                   <circle cx="10.5" cy="10.5" r="7.5" /><path d="m16 16 5 5" />
                 </svg>
                 <input type="search" name="q" value={searchQuery} onChange={e => handleSearch(e.target.value)}
-                  placeholder={SEARCH_HINT} className="field-input w-full" />
+                  placeholder={copy.blogSearch} className="field-input w-full" />
               </label>
             )}
-            {hasSearch && <span className="field-hint" aria-hidden="true">{SEARCH_HINT}</span>}
+            {hasSearch && <span className="field-hint" aria-hidden="true">{copy.blogSearch}</span>}
             </div>
             <label className="block md:w-40"><span className="sr-only">정렬</span><select name="sort" value={sortOrder} onChange={e => { setSortOrder(e.target.value as typeof sortOrder); setCurrentPage(1); }} aria-label="블로그 정렬 방식 선택" className="field-input w-full">{Object.entries(POST_SORT_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
           <div className="flex flex-wrap gap-2" role="group" aria-label="블로그 태그 필터"><button type="submit" name="reset" value="1" onClick={event => { event?.preventDefault(); clearAllTags(); }} data-all-posts="true" aria-pressed={selectedTags.length === 0} className="filter-chip">모든 글</button>{tags.map(tag => <button type="submit" name="toggle" value={tag.slug} key={tag.id} onClick={event => { event?.preventDefault(); handleTagToggle(tag.slug); }} data-blog-tag="true" aria-pressed={selectedTags.includes(tag.slug)} className="filter-chip">{tag.name}{!remaining && tag.post_count ? ` (${tag.post_count})` : ''}</button>)}</div>
@@ -272,8 +283,8 @@ export default function BlogListClient({ initialList, initialQuery, initialTags,
                         </Link>
                       </h3>
                       <p className="muted-text mt-3 line-clamp-3 text-sm leading-7">{post.excerpt || post.meta_description || contentText(post).slice(0, 180)}</p>
-                      {post.tags && post.tags.length > 0 && <div className="mt-4 flex flex-wrap gap-2">{post.tags.slice(0, 3).map(tag => <span key={`${post.id}-${tag.id}`} className="tag">{tag.name}</span>)}</div>}
-                      <div className="mt-2 flex flex-wrap items-center justify-between gap-3"><Link {...listDetailLink(href, 'action')} aria-label={`글 읽기: ${post.title}`} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-teal-700 hover:underline dark:text-teal-400">글 읽기 <span aria-hidden="true">→</span></Link>{stats && <span className="muted-text text-xs">{stats}</span>}</div>
+                      {tagLimit > 0 && post.tags && post.tags.length > 0 && <div className="mt-4 flex flex-wrap gap-2">{post.tags.slice(0, tagLimit).map(tag => <span key={`${post.id}-${tag.id}`} className="tag">{tag.name}</span>)}</div>}
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-3"><Link {...listDetailLink(href, 'action')} aria-label={`${copy.readPost}: ${post.title}`} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-teal-700 hover:underline dark:text-teal-400">{copy.readPost} <span aria-hidden="true">→</span></Link>{stats && <span className="muted-text text-xs">{stats}</span>}</div>
                     </div>
                   </article>
                 );

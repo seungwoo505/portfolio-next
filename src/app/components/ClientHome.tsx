@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ScrollProgress from "@/components/ScrollProgress";
 import { Container } from "@/components/site/Container";
 import { blogApi, personalApi, projectApi } from "@/lib/public-api";
@@ -11,19 +11,29 @@ import HomeContributionsSection from "./home/HomeContributionsSection";
 import { HomeFeaturedProjects, HomeLatestArticles } from "./home/HomeLatestContent";
 import HomeSkillsSection from "./home/HomeSkillsSection";
 import { HomeErrorState, HomeLoadingState } from "./home/HomeStateViews";
+import { pageCopy, readLayout, readLimit, type SectionId } from '@/lib/site-content';
 import { publicText } from "@/lib/public-settings";
 import type { Contribution } from '@/types';
 import type { ClientHomeProps, HomePost, HomeProject, HomeSection, HomeSkill } from "./home/homeTypes";
 
 const VIEW_COUNT_REFRESH_INTERVAL_MS = 60_000;
-const FEATURED = { limit: 2, featured: true, view: 'list', projection: 'home' } as const;
+const featuredQuery = (limit: number) => ({ limit, featured: true, view: 'list', projection: 'home' } as const);
 const SECTION_LABELS = { profile: '프로필을', blog: '개발 기록을', projects: '프로젝트를', skills: '기술 정보를' };
 
 export default function ClientHome({
   blogPosts: initialBlogPosts, projects: initialProjects, skills: initialSkills,
   contributions, allPullRequests, personalInfo: initialPersonalInfo, loading = false, error,
-  siteTitle, settingsUnavailable, failedSections, showBlog = true, showProjects = true,
+  siteTitle, homeSettings, settingsUnavailable, failedSections, showBlog: blogEnabled = true, showProjects: projectsEnabled = true,
 }: ClientHomeProps) {
+  const copy = pageCopy(homeSettings);
+  const sections = readLayout(homeSettings?.home_layout);
+  const visible = (id: SectionId) => sections.some(section => section.visible && section.id === id);
+  const showBlog = blogEnabled && visible('blog');
+  const showProjects = projectsEnabled && visible('projects');
+  const showSkills = visible('skills');
+  const showProfile = visible('hero');
+  const postsLimit = readLimit('home_post_limit', homeSettings?.home_post_limit);
+  const projectsLimit = readLimit('home_project_limit', homeSettings?.home_project_limit);
   const [activeSkillTab, setActiveSkillTab] = useState('all');
   const [personalInfo, setPersonalInfo] = useState(() => toHomePersonalInfo(initialPersonalInfo));
   const [blogPosts, setBlogPosts] = useState<HomePost[]>(() => initialBlogPosts?.map(toHomePost) ?? []);
@@ -44,11 +54,11 @@ export default function ClientHome({
         if (!response.success) throw new Error();
         if (active()) setPersonalInfo(toHomePersonalInfo({ ...initialPersonalInfo, ...response.data }));
       } else if (section === 'projects') {
-        const response = await projectApi.getProjects(FEATURED);
+        const response = await projectApi.getProjects(featuredQuery(projectsLimit));
         if (!response.success || !Array.isArray(response.data)) throw new Error();
         if (active()) setProjects(response.data.map(toHomeProject));
       } else if (section === 'blog') {
-        const response = await blogApi.getPosts(FEATURED);
+        const response = await blogApi.getPosts(featuredQuery(postsLimit));
         if (!response.success || !Array.isArray(response.data)) throw new Error();
         if (active()) setBlogPosts(response.data.map(toHomePost));
       } else {
@@ -62,7 +72,7 @@ export default function ClientHome({
     } finally {
       if (active()) setPending(previous => previous.filter(item => item !== section));
     }
-  }, [initialPersonalInfo]);
+  }, [initialPersonalInfo, postsLimit, projectsLimit]);
 
   useEffect(() => {
     let active = true;
@@ -70,12 +80,12 @@ export default function ClientHome({
     const missing: HomeSection[] = [];
     if (!initialBlogPosts && showBlog) missing.push('blog');
     if (!initialProjects && showProjects) missing.push('projects');
-    if (!initialSkills) missing.push('skills');
-    if (!failedSections && !Object.values(initialPersonalInfo ?? {}).some(Boolean)) missing.push('profile');
+    if (showSkills && !initialSkills) missing.push('skills');
+    if (showProfile && !failedSections && !Object.values(initialPersonalInfo ?? {}).some(Boolean)) missing.push('profile');
     const requests = [...new Set([...sections, ...missing])].map(section => retry(section, () => active));
     Promise.all(requests).then(() => { if (active) setIsDataLoading(false); });
     return () => { active = false; };
-  }, [failedSections, initialBlogPosts, initialProjects, initialSkills, initialPersonalInfo, retry, showBlog, showProjects]);
+  }, [failedSections, initialBlogPosts, initialProjects, initialSkills, initialPersonalInfo, retry, showBlog, showProjects, showSkills, showProfile]);
 
   useEffect(() => {
     let active = true;
@@ -86,8 +96,8 @@ export default function ClientHome({
       lastRefreshAt.current = Date.now();
       try {
         const [blogs, work] = await Promise.all([
-          showBlog ? blogApi.getPosts(FEATURED).catch(() => null) : null,
-          showProjects ? projectApi.getProjects(FEATURED).catch(() => null) : null,
+          showBlog ? blogApi.getPosts(featuredQuery(postsLimit)).catch(() => null) : null,
+          showProjects ? projectApi.getProjects(featuredQuery(projectsLimit)).catch(() => null) : null,
         ]);
         if (!active) return;
         if (blogs?.success && Array.isArray(blogs.data)) {
@@ -115,7 +125,7 @@ export default function ClientHome({
       document.removeEventListener('visibilitychange', scheduleRefresh);
       window.removeEventListener('focus', scheduleRefresh);
     };
-  }, [showBlog, showProjects]);
+  }, [showBlog, showProjects, postsLimit, projectsLimit]);
 
   const categorizedSkills = useMemo(() => skills.reduce<Record<string, HomeSkill[]>>((groups, skill) => {
     const category = skill.category_name || '기타';
@@ -137,42 +147,57 @@ export default function ClientHome({
   }
 
   if (error) return <HomeErrorState />;
+  const waiting = isDataLoading && !contributions?.length && !allPullRequests;
+  const content = {
+    hero: <>
+      <HomeHeroSection
+        copy={copy}
+        lightImage={homeSettings?.hero_image_light}
+        darkImage={homeSettings?.hero_image_dark}
+        siteTitle={siteTitle}
+        displayName={copy.heroName || publicText(personalInfo?.full_name) || publicText(personalInfo?.name)}
+        displayDescription={copy.heroDescription || publicText(personalInfo?.bio) || publicText(personalInfo?.about)}
+        titleWords={[copy.heroRole || publicText(personalInfo?.title)].filter(Boolean)}
+        githubUrl={personalInfo?.github_url}
+        showProjects={projectsEnabled}
+        hasFeaturedProjects={showProjects && !isDataLoading && !failed.includes('projects') && featuredProjects.length > 0}
+        hasContributions={visible('contributions') && Boolean((contributions ?? recovered)?.length)}
+      />
+      {failed.includes('profile') && notice('profile')}
+    </>,
+    projects: showProjects && (failed.includes('projects') ? notice('projects') :
+      <HomeFeaturedProjects copy={copy} technologyLimit={readLimit('home_technology_limit', homeSettings?.home_technology_limit)}
+        loading={loading} projects={featuredProjects.slice(0, projectsLimit)} />),
+    contributions: <HomeContributionsSection copy={copy} contributions={contributions} allPullRequests={allPullRequests} onRecovered={setRecovered} />,
+    skills: failed.includes('skills') ? notice('skills') : <HomeSkillsSection
+      copy={copy} loading={loading} activeSkillTab={activeSkillTab} setActiveSkillTab={setActiveSkillTab}
+      categorizedSkills={categorizedSkills} currentSkills={currentSkills}
+    />,
+    blog: showBlog && (failed.includes('blog') ? notice('blog') :
+      <HomeLatestArticles copy={copy} loading={loading} posts={blogPosts.slice(0, postsLimit)} />),
+    contact: <Container className="pb-12 sm:pb-16">
+      <div className="noon-contact flex flex-col items-start justify-between gap-6 p-6 sm:flex-row sm:items-center sm:p-9">
+        <div>
+          <h2 className="text-2xl font-semibold tracking-tight">{copy.homeContactTitle}</h2>
+          {copy.homeContactDescription && <p className="muted-text mt-2 whitespace-pre-line text-sm leading-7">{copy.homeContactDescription}</p>}
+        </div>
+        {copy.homeContactLink && copy.homeContactUrl && <Link href={copy.homeContactUrl} prefetch={false} className="action-primary shrink-0">
+          {copy.homeContactLink}<ArrowUpRight size={16} aria-hidden="true" />
+        </Link>}
+      </div>
+    </Container>,
+  };
   return <>
     <ScrollProgress />
-    <HomeHeroSection
-      siteTitle={siteTitle}
-      displayName={publicText(personalInfo?.full_name) || publicText(personalInfo?.name)}
-      displayDescription={publicText(personalInfo?.bio) || publicText(personalInfo?.about)}
-      titleWords={[publicText(personalInfo?.title)].filter(Boolean)}
-      githubUrl={personalInfo?.github_url}
-      showProjects={showProjects}
-      hasFeaturedProjects={!isDataLoading && !failed.includes('projects') && featuredProjects.length > 0}
-      hasContributions={Boolean((contributions ?? recovered)?.length)}
-    />
+    {!showProfile && <h1 className="sr-only">{siteTitle || copy.siteName}</h1>}
     {settingsUnavailable && <Container className="py-6">
       <div role="alert" className="surface-card flex flex-wrap items-center justify-between gap-3 p-5 text-sm">
         사이트 설정을 불러오지 못했습니다.
         <button type="button" className="action-secondary" onClick={() => window.location.reload()}>다시 시도</button>
       </div>
     </Container>}
-    {failed.includes('profile') && notice('profile')}
-    {isDataLoading && !contributions?.length && !allPullRequests ? <HomeLoadingState /> : <>
-      {showProjects && (failed.includes('projects') ? notice('projects') : <HomeFeaturedProjects loading={loading} projects={featuredProjects} />)}
-      <HomeContributionsSection contributions={contributions} allPullRequests={allPullRequests} onRecovered={setRecovered} />
-      {failed.includes('skills') ? notice('skills') : <HomeSkillsSection
-        loading={loading} activeSkillTab={activeSkillTab} setActiveSkillTab={setActiveSkillTab}
-        categorizedSkills={categorizedSkills} currentSkills={currentSkills}
-      />}
-      {showBlog && (failed.includes('blog') ? notice('blog') : <HomeLatestArticles loading={loading} posts={blogPosts} />)}
-    </>}
-    <Container className="pb-12 sm:pb-16">
-      <div className="noon-contact flex flex-col items-start justify-between gap-6 p-6 sm:flex-row sm:items-center sm:p-9">
-        <div>
-          <h2 className="text-2xl font-semibold tracking-tight">프로젝트를 보다가 궁금한 점이 생기셨나요?</h2>
-          <p className="muted-text mt-2 text-sm leading-7">프로젝트 이름을 함께 보내 주시면 답변드리겠습니다.</p>
-        </div>
-        <Link href="/contact" prefetch={false} className="action-primary shrink-0">연락하기<ArrowUpRight size={16} aria-hidden="true" /></Link>
-      </div>
-    </Container>
+    {waiting && <HomeLoadingState />}
+    {sections.map(({ id, visible }) => visible && (!waiting || id === 'hero' || id === 'contact') &&
+      <Fragment key={id}>{content[id]}</Fragment>)}
   </>;
 }

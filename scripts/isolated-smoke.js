@@ -511,9 +511,10 @@ async function adminInteractions() {
     await page.locator('form button[type="submit"]').click();
     await page.waitForURL(`${baseUrl}/admin`, { timeout: 30000 });
   });
-  for (const pathname of ['/admin', '/admin/analytics', '/admin/projects', '/admin/blog', '/admin/tags', '/admin/skills', '/admin/personal-info', '/admin/experiences', '/admin/interests', '/admin/contacts', '/admin/comments', '/admin/users', '/admin/logs', '/admin/settings']) await check(`admin read ${pathname}`, async () => {
+  for (const pathname of ['/admin', '/admin/analytics', '/admin/projects', '/admin/blog', '/admin/tags', '/admin/skills', '/admin/personal-info', '/admin/experiences', '/admin/interests', '/admin/contacts', '/admin/comments', '/admin/users', '/admin/logs', '/admin/settings', '/admin/content']) await check(`admin read ${pathname}`, async () => {
     await goto(page, pathname);
     assert.equal(new URL(page.url()).pathname, pathname);
+    if (pathname === '/admin/content') await page.getByRole('heading', { name: '표시 순서' }).waitFor();
     if (pathname === '/admin/analytics') {
       await page.getByText('선택한 조건에 해당하는 방문 기록이 없습니다.').waitFor();
       await page.getByRole('button', { name: '접속 IP' }).click();
@@ -537,6 +538,62 @@ async function adminInteractions() {
     }
     await noOverflow(page, pathname);
     await page.screenshot({ path: path.join(output, `${pathname.replace(/\//g, '_')}.png`), fullPage: true });
+  });
+  await check('콘텐츠 분류 사이의 입력을 유지하고 새 문구, 순서와 비공개 설정을 저장한 뒤 복원한다', async () => {
+    const open = async () => {
+      await goto(page, '/admin/content');
+      await page.locator('#copy-homeProjectsTitle').waitFor();
+    };
+    const panel = name => page.getByRole('navigation', { name: '콘텐츠 분류' }).getByRole('button', { name, exact: true }).click();
+    const save = async () => {
+      const pending = page.waitForResponse(r => r.url() === apiUrl + '/admin/settings' && r.request().method() === 'PUT');
+      await page.getByRole('button', { name: '변경 저장', exact: true }).click();
+      assert.equal((await pending).status(), 200);
+      await page.getByText('설정을 저장했습니다.', { exact: true }).waitFor();
+    };
+    await open();
+    const title = page.locator('#copy-homeProjectsTitle');
+    const original = await title.inputValue();
+    const edited = '검증용 대표 작업';
+    await title.fill(edited);
+    await page.getByRole('button', { name: '대표 프로젝트 위로' }).click();
+    await panel('문의 메일');
+    const sender = page.getByLabel('발신자 이름');
+    const initialName = await sender.inputValue();
+    await sender.fill('비공개 발신자');
+    await panel('메뉴·푸터');
+    const menu = page.getByLabel('상단 메뉴 2 이름');
+    const originalMenu = await menu.inputValue();
+    const longMenu = 'LongNavigationLabel'.repeat(2);
+    await menu.fill(longMenu);
+    await panel('홈');
+    assert.equal(await title.inputValue(), edited);
+    await save();
+    const settings = (await (await context.request.get(apiUrl + '/public/settings')).json()).data;
+    assert.equal(settings.mail_settings, undefined);
+    assert.equal(settings.home_layout[0].id, 'projects');
+    await goto(page, '/');
+    await page.getByRole('heading', { name: edited, exact: true }).waitFor();
+    const viewport = page.viewportSize();
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.locator('.mobile-menu-toggle').click();
+    const navigation = page.locator('#mobile-navigation');
+    await navigation.getByText(longMenu, { exact: true }).waitFor();
+    assert.ok(await navigation.evaluate(node => node.scrollWidth <= node.clientWidth + 1));
+    await page.setViewportSize(viewport);
+    await open();
+    await panel('메뉴·푸터');
+    await menu.fill(originalMenu);
+    await panel('홈');
+    assert.equal(await title.inputValue(), edited);
+    await title.fill(original);
+    await page.getByRole('button', { name: '대표 프로젝트 아래로' }).click();
+    await panel('문의 메일');
+    assert.equal(await sender.inputValue(), '비공개 발신자');
+    await sender.fill(initialName);
+    await save();
+    await goto(page, '/');
+    await page.getByRole('heading', { name: original, exact: true }).waitFor();
   });
   await check('설정에서 비공개 연락처를 저장한 뒤 공개 여부만 바꿔 적용한다', async () => {
     await goto(page, '/admin/settings');

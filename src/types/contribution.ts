@@ -7,6 +7,7 @@ export const contributionStatusLabels = {
 export type ContributionStatus = keyof typeof contributionStatusLabels;
 
 export interface ContributionShowcase {
+  limit?: number;
   featured_ids: number[];
   pulls_url: string;
   project_name: string;

@@ -3,7 +3,7 @@ import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from '@headlessui/re
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { authApi } from '@/lib/api';
-import { featuredIds, MAX_FEATURED_CONTRIBUTIONS, pullRequestLink } from '@/lib/contribution-showcase';
+import { contributionLimit, featuredIds, MAX_FEATURED_CONTRIBUTIONS, pullRequestLink } from '@/lib/contribution-showcase';
 import { pullNumber } from '@/app/components/home/ContributionState';
 import type { Contribution, ContributionShowcase } from '@/types/contribution';
 import { ensureApiSuccess, getErrorMessage } from '@/utils/api-response';
@@ -20,7 +20,7 @@ const field = 'block min-h-11 w-full min-w-0 truncate border px-3 py-2 text-base
 export default function ShowcaseDialog({ items, showcase, onClose, onSaved }: Props) {
   const [slots, setSlots] = useState(() => {
     const ids = featuredIds(items, showcase);
-    return Array.from({ length: MAX_FEATURED_CONTRIBUTIONS }, (_, index) => ids[index] ?? 0);
+    return Array.from({ length: contributionLimit(showcase?.limit) }, (_, index) => ids[index] ?? 0);
   });
   const [url, setUrl] = useState(showcase?.pulls_url ?? '');
   const [project, setProject] = useState(showcase?.project_name ?? '');
@@ -48,6 +48,7 @@ export default function ShowcaseDialog({ items, showcase, onClose, onSaved }: Pr
     setError('');
     try {
       const data = {
+        limit: slots.length,
         featured_ids: slots.filter(Boolean),
         pulls_url: url.trim(),
         project_name: link ? project.trim() : '',
@@ -74,8 +75,23 @@ export default function ShowcaseDialog({ items, showcase, onClose, onSaved }: Pr
             <fieldset disabled={saving} className="mt-5 min-w-0 space-y-5 text-sm">
               <div>
                 <h3 className="font-semibold">대표 PR</h3>
+                <label className="mt-3 flex items-center justify-between gap-4">
+                  표시할 최대 개수
+                  <select name="limit" className="rounded-lg border px-3 py-2" value={slots.length} onChange={event => {
+                    const count = Number(event.target.value);
+                    if (slots.slice(count).some(Boolean)) {
+                      setError('줄일 순위에 선택된 PR을 먼저 해제하거나 위로 옮겨 주세요.');
+                      return;
+                    }
+                    setSlots(Array.from({ length: count }, (_, index) => slots[index] || 0));
+                    setError('');
+                  }}>
+                    {Array.from({ length: MAX_FEATURED_CONTRIBUTIONS }, (_, index) =>
+                      <option value={index + 1} key={index}>{index + 1}개</option>)}
+                  </select>
+                </label>
                 <p className="muted-text mt-1 leading-6">
-                  최대 {MAX_FEATURED_CONTRIBUTIONS}개까지 선택할 수 있습니다. 이미 선택한 PR을 고르면 두 항목의 순서가 바뀝니다.
+                  이미 선택한 PR을 고르면 두 항목의 순서가 바뀝니다.
                 </p>
                 <div className="mt-3 space-y-2">
                   {slots.map((id, index) => (

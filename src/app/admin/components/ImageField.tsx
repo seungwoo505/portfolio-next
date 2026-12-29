@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { Check, Copy, ImagePlus } from "lucide-react";
+import { SITE_URL } from "@/lib/site-config";
 import { managedImage } from "@/lib/media";
 import toast from "react-hot-toast";
-import { acceptImages, adminImageUrl, imageFiles, uploadAdminImage, uploadLimit } from "./media-upload";
+import { adminImageUrl, formatNames, imageFiles, uploadAdminImage, useUploadPolicy } from "./media-upload";
 
 export function CopyImageAddress({ url, label }: { url: string; label: string }) {
   const [copied, setCopied] = useState("");
@@ -54,6 +55,7 @@ interface PickerProps extends ImageInputProps {
 export function ImagePicker({
   id, label, value, onChange, disabled, maxLength, hideLabel, placeholder, onFiles, insert, multiple, ...aria
 }: PickerProps) {
+  const policy = useUploadPolicy();
   const [dragging, setDragging] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   const receive = (files: File[]) => {
@@ -104,7 +106,7 @@ export function ImagePicker({
         <CopyImageAddress label={label} url={value} />
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-dashed border-slate-300 p-2.5 dark:border-slate-600">
-        <input ref={picker} type="file" accept={acceptImages} aria-label={label + " 파일 선택"}
+        <input ref={picker} type="file" accept={policy?.formats.map(format => 'image/' + format).join(',') || 'image/*'} aria-label={label + " 파일 선택"}
           id={id.replace(/-url$/, "") + "-upload"} hidden multiple={multiple} disabled={disabled}
           onChange={event => {
             const files = Array.from(event.target.files || []);
@@ -117,11 +119,11 @@ export function ImagePicker({
         </button>
         <div className="min-w-0 flex-[1_1_12rem] text-xs leading-5 text-slate-600 dark:text-slate-300">
           <p>{multiple ? "여러 장 선택 · " : ""}여기에 끌어놓거나 붙여넣기</p>
-          <p>JPG, PNG, GIF, WebP · 파일당 {uploadLimit}MiB</p>
+          <p>{policy ? formatNames(policy.formats) + ' · 파일당 ' + policy.maxBytes / 1024 / 1024 + 'MiB' : '파일을 선택할 때 업로드 설정을 확인합니다.'}</p>
         </div>
       </div>
-      {value && !managedImage(value) && /^https?:\/\//i.test(value) && !value.startsWith("https://noonday.io/") &&
-        <p className="mt-2 text-xs leading-5">저장하면 원본을 내려받아 noonday.io 주소로 바꿉니다.</p>}
+      {value && !managedImage(value) && /^https?:\/\//i.test(value) && !value.startsWith(SITE_URL + "/") &&
+        <p className="mt-2 text-xs leading-5">저장하면 원본을 내려받아 사이트의 이미지 주소로 바꿉니다.</p>}
     </div>
   );
 }

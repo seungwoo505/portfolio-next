@@ -2,6 +2,7 @@ import BlogListClient from './BlogListClient';
 import { loadListPage, readListQuery, type FetchListBatch, type ListSearchParams } from '@/lib/public-content-list';
 import { serverFetch } from '@/lib/server-fetch';
 import { postSummary, textMatcher } from '@/lib/content-summary';
+import { readLimit } from '@/lib/site-content';
 import { searchEnabled } from '@/lib/public-settings';
 import { getPublicSettings } from '@/lib/public-site-data';
 import type { BlogTag, RawBlogPost } from '@/types';
@@ -16,6 +17,10 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
   const response = await settingsRequest.catch(() => null);
   if (response?.success && response.data?.maintenance_mode) return null;
   const requested = readListQuery(await searchParams, POST_SORT_LABELS, BLOG_DEFAULT_SORT);
+  const limit = readLimit('blog_featured_limit', response?.success ? response.data?.blog_featured_limit : undefined);
+  const picks = limit > 0 ? serverFetch<RawBlogPost[]>('/public/posts', {
+    searchParams: { limit, featured: true, view: 'list', projection: 'home' },
+  }).catch(() => null) : null;
   const { list, query, settings } = await loadListPage(fetchPosts, requested, BLOG_DEFAULT_SORT, settingsRequest,
     params => serverFetch<RawBlogPost[]>('/public/posts', { searchParams: params }));
   // 구형 API에서는 이름만 내려오므로 태그의 슬러그를 별도로 확인한다.
@@ -28,7 +33,12 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
   const initialSettings = settings && {
     enable_search: searchEnabled(settings),
     posts_per_page: settings.posts_per_page,
+    page_content: settings.page_content,
+    blog_tag_limit: settings.blog_tag_limit,
   };
 
-  return <BlogListClient key={JSON.stringify(query)} initialList={initialList} initialQuery={query} initialTags={initialTags} initialSettings={initialSettings} />;
+  const selected = await picks;
+  const featured = selected?.success && Array.isArray(selected.data)
+    ? selected.data.slice(0, limit).map(({ title, slug }) => ({ title, slug })) : [];
+  return <BlogListClient featured={featured} key={JSON.stringify(query)} initialList={initialList} initialQuery={query} initialTags={initialTags} initialSettings={initialSettings} />;
 }

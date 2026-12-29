@@ -1,9 +1,9 @@
 import { contentText, contentTimestamp, postDate } from '@/lib/content-summary';
 import { fetchAllPages } from '@/lib/paginated-api';
 import { getPublicSettings } from '@/lib/public-site-data';
-import { publicText, siteLabel } from '@/lib/public-settings';
+import { pageCopy, readLimit } from '@/lib/site-content';
+import { publicOrigin, publicText, siteLabel } from '@/lib/public-settings';
 import { serverFetch } from '@/lib/server-fetch';
-import { SITE_URL } from '@/lib/site-config';
 import type { BlogPost } from '@/types';
 
 function escapeXml(text: string) {
@@ -11,8 +11,8 @@ function escapeXml(text: string) {
     .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 }
 
-function item(post: BlogPost) {
-  const url = escapeXml(SITE_URL + '/blog/' + encodeURIComponent(post.slug));
+function item(post: BlogPost, origin: string) {
+  const url = escapeXml(origin + '/blog/' + encodeURIComponent(post.slug));
   const published = postDate(post);
   const summary = publicText(post.excerpt) || publicText(post.meta_description) || contentText(post).slice(0, 240);
   return `<item>
@@ -36,17 +36,19 @@ export async function GET() {
       searchParams: { page, limit, view: 'list', status: 'published' },
     }), { pageSize: 50 });
     if (!posts.success || !posts.data) return unavailable(503);
+    const origin = publicOrigin(settings);
+    const limit = readLimit('rss_item_limit', settings.rss_item_limit);
     const items = posts.data
       .filter(post => post.slug && (post.is_published === true || String(post.is_published) === '1'))
       .sort((a, b) => contentTimestamp(postDate(b)) - contentTimestamp(postDate(a)) || a.slug.localeCompare(b.slug))
-      .slice(0, 20).map(item);
+      .slice(0, limit).map(post => item(post, origin));
     const body = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel>
   <title>${escapeXml(siteLabel(settings))}</title>
-  <link>${SITE_URL}/blog</link>
-  <description>${escapeXml(publicText(settings.site_description) || '최근 블로그 글')}</description>
+  <link>${origin}/blog</link>
+  <description>${escapeXml(publicText(settings.site_description) || pageCopy(settings).rssDescription)}</description>
   <language>ko-KR</language>
-  <atom:link href="${SITE_URL}/rss.xml" rel="self" type="application/rss+xml" />
+  <atom:link href="${origin}/rss.xml" rel="self" type="application/rss+xml" />
   ${items.join('\n  ')}
 </channel></rss>`;
     return new Response(body, { headers: { 'Content-Type': 'application/rss+xml; charset=utf-8', 'Cache-Control': 'no-store' } });

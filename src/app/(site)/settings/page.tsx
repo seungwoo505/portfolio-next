@@ -125,6 +125,13 @@ export default async function SettingsPage() {
       enable_projects: '프로젝트 표시 여부입니다.',
       enable_contact_form: '문의 양식 사용 여부입니다.',
       enable_search: '검색 기능 사용 여부입니다.',
+      rss_item_limit: 'RSS에 제공하는 글 개수입니다.',
+      home_post_limit: '홈에 표시할 추천 글 개수입니다.',
+      home_project_limit: '홈에 표시할 대표 프로젝트 개수입니다.',
+      home_technology_limit: '홈 프로젝트당 기술 표시 개수입니다.',
+      blog_tag_limit: '블로그 목록의 글당 태그 표시 개수입니다.',
+      blog_featured_limit: '블로그에서 먼저 보여 줄 추천 글 개수입니다.',
+      canonical_scope: '검색용 대표 주소의 적용 범위입니다.',
       enable_rss: 'RSS 피드 제공 여부입니다.'
     };
     return descriptions[key] || '설정 정보입니다.';
@@ -142,7 +149,8 @@ export default async function SettingsPage() {
       '기능': {}
     };
     Object.entries(settings).forEach(([key, value]) => {
-      if (['maintenance_mode', 'enable_2fa', 'session_timeout', 'max_login_attempts', 'allowed_file_types'].includes(key)) return;
+      if (['maintenance_mode', 'enable_2fa', 'session_timeout', 'max_login_attempts', 'allowed_file_types',
+        'upload_max_mib', 'mail_settings', 'ai_settings', 'page_content', 'home_layout', 'header_links', 'footer_links', 'technology_aliases'].includes(key)) return;
       if (key.startsWith('site_') || key.startsWith('meta_')) {
         groups['사이트 정보'][key] = value;
       } else if (key.startsWith('contact_') || key.startsWith('social_') || key.includes('email') || key.includes('hours')) {

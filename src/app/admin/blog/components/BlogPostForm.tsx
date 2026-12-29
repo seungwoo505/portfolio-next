@@ -64,7 +64,7 @@ export default function BlogPostForm({
   );
   const aiContent = formData.content_text || formData.content;
   const bodyHtml = formData.content_html ?? "";
-  const repeatsTitle = withoutRepeatedTitle(bodyHtml, formData.title) !== bodyHtml;
+  const repeatsTitle = withoutRepeatedTitle(bodyHtml, formData.title, formData.heading_mode) !== bodyHtml;
   const isAiDisabled = aiContent.trim().length === 0;
   const toggleBaseClass =
     "relative inline-flex h-9 w-14 shrink-0 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 dark:focus:ring-offset-slate-900";
@@ -167,8 +167,17 @@ export default function BlogPostForm({
                   {aiContent.trim().length.toLocaleString("ko-KR")}자
                 </span>
               </div>
+              <label className="mb-3 flex flex-wrap items-center gap-3 text-sm font-medium">
+                본문 첫 제목
+                <select value={formData.heading_mode} className="min-w-0 max-w-full rounded-lg border px-3 py-2"
+                  onChange={event => setFormData(prev => ({ ...prev, heading_mode: event.target.value as AdminBlogPostForm['heading_mode'] }))}>
+                  <option value="auto">글 제목과 같으면 숨기기</option>
+                  <option value="keep">항상 표시</option>
+                  <option value="hide">첫 번째 일반 H1 숨기기</option>
+                </select>
+              </label>
               {repeatsTitle && <p className="mb-3 text-sm leading-6 text-slate-600 dark:text-slate-300">
-                본문 첫 제목이 글 제목과 같습니다. 공개 화면에서는 글 제목만 표시됩니다.
+                공개 화면에서는 본문 맨 앞의 제목을 생략합니다. 편집 원문은 유지됩니다.
               </p>}
               <BlogBlockEditor
                 labelId="blog-post-content-label"
@@ -259,6 +268,12 @@ export default function BlogPostForm({
                     />
                   </button>
                 </div>
+                <label className="block text-sm font-medium">
+                  홈 추천 글 표시 순서
+                  <input type="number" min={0} max={2147483647} step={1} className="field-input mt-2 w-full"
+                    value={formData.home_order} onChange={event => setFormData(prev => ({ ...prev, home_order: Number(event.target.value) }))} />
+                  <span className="muted-text mt-1 block text-xs">작은 수부터 표시하며 같은 값이면 최근 발행한 글이 먼저 나옵니다.</span>
+                </label>
               </div>
             </div>
             <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-800">

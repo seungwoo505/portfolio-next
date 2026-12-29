@@ -1,4 +1,5 @@
 "use client";
+import { defaultCopy, type PageCopy } from "@/lib/site-content";
 import Link from "next/link";
 import { useState, useEffect, useRef } from "react";
 import { GifPlayer } from "@/components/SiteImage";
@@ -8,11 +9,11 @@ import ArticleContents from "@/components/site/ArticleContents";
 import ContentTitle from "@/components/site/ContentTitle";
 import { projectApi } from "@/lib/public-api";
 import { Project } from "@/types";
-import { SITE_URL } from "@/lib/site-config";
 import { contentDate, isViewCount } from "@/lib/content-summary";
 import { isProjectFlagEnabled, projectLinks, projectTechnologyNames } from "@/utils/project-state";
 
 interface ProjectDetailClientProps {
+  copy?: PageCopy;
   slug: string;
   showRelated?: boolean;
   initialProject?: Project | null;
@@ -41,7 +42,7 @@ function projectPeriod(project: Project, isOngoing: boolean) {
  * @description 프로젝트 상세 데이터를 로드하고 렌더링하는 클라이언트 컴포넌트.
  * @returns {JSX.Element} 프로젝트 상세 콘텐츠.
  */
-function ProjectDetailContent({ slug, showRelated = true, initialProject, initialContentHtml, hasInitialContent }: ProjectDetailClientProps) {
+function ProjectDetailContent({ slug, copy = defaultCopy, showRelated = true, initialProject, initialContentHtml, hasInitialContent }: ProjectDetailClientProps) {
   const [project, setProject] = useState<Project | null>(initialProject ?? null);
   const [loading, setLoading] = useState(!initialProject);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -128,7 +129,7 @@ function ProjectDetailContent({ slug, showRelated = true, initialProject, initia
     return <div className="site-container site-section" role="status"><div className="max-w-[720px] space-y-5 motion-safe:animate-pulse"><div className="h-4 w-28 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-12 w-3/4 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-5 w-full rounded bg-zinc-100 dark:bg-zinc-800" /><p className="muted-text">프로젝트를 불러오는 중...</p></div></div>;
   }
   if (!project) {
-    return <div className="site-container site-section"><div className="surface-card max-w-[720px] p-8 sm:p-12"><p className="section-label">프로젝트</p><h1 role="alert" className="mt-4 text-3xl font-semibold tracking-tight">{loadFailed ? '지금은 프로젝트를 불러올 수 없습니다.' : '프로젝트를 찾을 수 없습니다.'}</h1><p className="muted-text mt-4">{loadFailed ? '잠시 후 이 페이지를 다시 열어 주세요.' : '주소를 확인하거나 프로젝트 목록에서 다시 찾아보세요.'}</p><Link href="/projects" prefetch={false} className="action-secondary mt-8">모든 프로젝트 보기</Link></div></div>;
+    return <div className="site-container site-section"><div className="surface-card max-w-[720px] p-8 sm:p-12"><p className="section-label">{copy.projectsTitle}</p><h1 role="alert" className="mt-4 text-3xl font-semibold tracking-tight">{loadFailed ? '지금은 프로젝트를 불러올 수 없습니다.' : '프로젝트를 찾을 수 없습니다.'}</h1><p className="muted-text mt-4">{loadFailed ? '잠시 후 이 페이지를 다시 열어 주세요.' : '주소를 확인하거나 프로젝트 목록에서 다시 찾아보세요.'}</p><Link href="/projects" prefetch={false} className="action-secondary mt-8">모든 프로젝트 보기</Link></div></div>;
   }
 
   const technologies = projectTechnologyNames(project);
@@ -136,19 +137,18 @@ function ProjectDetailContent({ slug, showRelated = true, initialProject, initia
   const displayDescription = project.description?.trim() && project.description.trim() !== summary?.trim();
   const { projectUrl, githubUrl } = projectLinks(project);
   const isOngoing = project.is_ongoing == null ? project.status === 'in_progress' : isProjectFlagEnabled(project.is_ongoing);
-  const isPortfolio = project.status === 'completed' && !isOngoing && projectUrl?.replace(/\/$/, '') === SITE_URL;
+  const operating = isProjectFlagEnabled(project.is_operating);
   const status = isOngoing ? '진행 중'
     : project.status === 'planning' || project.status === 'planned' ? '기획 단계'
     : project.status === 'on_hold' ? '진행 보류'
-    : isPortfolio ? '운영 중'
     : project.status === 'completed' ? '개발 완료' : undefined;
   const period = projectPeriod(project, isOngoing);
-  const showDetails = Boolean(status || period || isViewCount(project.view_count));
+  const showDetails = Boolean(status || operating || period || isViewCount(project.view_count));
   const coverImage = project.featured_image?.trim() || project.image_url?.trim();
 
   return (
     <div className="site-container site-section">
-      <nav aria-label="현재 위치" className="muted-text mb-6 flex min-w-0 items-baseline gap-2 text-sm sm:mb-8"><Link href="/" prefetch={false} className="shrink-0 hover:text-teal-700 dark:hover:text-teal-400">홈</Link><span aria-hidden="true">/</span><Link href="/projects" prefetch={false} className="shrink-0 hover:text-teal-700 dark:hover:text-teal-400">프로젝트</Link><span aria-hidden="true">/</span><span aria-current="page" className="min-w-0 truncate">{project.title}</span></nav>
+      <nav aria-label="현재 위치" className="muted-text mb-6 flex min-w-0 items-baseline gap-2 text-sm sm:mb-8"><Link href="/" prefetch={false} className="shrink-0 hover:text-teal-700 dark:hover:text-teal-400">홈</Link><span aria-hidden="true">/</span><Link href="/projects" prefetch={false} className="shrink-0 hover:text-teal-700 dark:hover:text-teal-400">{copy.projectsTitle}</Link><span aria-hidden="true">/</span><span aria-current="page" className="min-w-0 truncate">{project.title}</span></nav>
       <header className={`mb-7 grid gap-6 sm:mb-9 ${showDetails ? "lg:grid-cols-[minmax(0,1fr)_260px] lg:gap-14" : ""}`}>
         <div className="min-w-0">
           <h1 className="page-heading"><ContentTitle>{project.title}</ContentTitle></h1>
@@ -160,18 +160,22 @@ function ProjectDetailContent({ slug, showRelated = true, initialProject, initia
           )}
           {(projectUrl || githubUrl) && (
             <div className="mt-6 flex flex-wrap items-center gap-2.5">
-              {projectUrl && <a href={projectUrl} target="_blank" rel="noopener noreferrer" className="action-primary">프로젝트 보기 ↗</a>}
-              {githubUrl && <a href={githubUrl} target="_blank" rel="noopener noreferrer" className="action-secondary">GitHub 저장소 ↗</a>}
+              {projectUrl && <a href={projectUrl} target="_blank" rel="noopener noreferrer" className="action-primary">{copy.projectDemo} ↗</a>}
+              {githubUrl && <a href={githubUrl} target="_blank" rel="noopener noreferrer" className="action-secondary">{copy.projectRepository} ↗</a>}
             </div>
           )}
         </div>
         {showDetails && <dl className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 self-start rounded-2xl border border-zinc-200 bg-zinc-50 p-4 text-sm lg:grid lg:gap-y-4 lg:p-5 dark:border-zinc-700 dark:bg-zinc-800/40">
           {status && <div className="flex items-center justify-between gap-3">
-            <dt className="muted-text">상태</dt>
+            <dt className="muted-text">개발 상태</dt>
             <dd className="font-semibold text-teal-700 dark:text-teal-300">{status}</dd>
           </div>}
+          {operating && <div className="flex items-center justify-between gap-3">
+            <dt className="muted-text">운영 상태</dt>
+            <dd className="font-semibold text-teal-700 dark:text-teal-300">운영 중</dd>
+          </div>}
           {period && <div className="order-last flex w-full flex-wrap items-center gap-3 lg:order-none lg:block">
-            <dt className="muted-text lg:mb-1">{isPortfolio ? '첫 버전 제작 기간' : '개발 기간'}</dt>
+            <dt className="muted-text lg:mb-1">{project.period_label?.trim() || copy.projectPeriod}</dt>
             <dd className="leading-6">{period}</dd>
           </div>}
           {isViewCount(project.view_count) && <div className="flex items-center justify-between gap-3"><dt className="muted-text">조회</dt><dd>{project.view_count}</dd></div>}
@@ -184,7 +188,7 @@ function ProjectDetailContent({ slug, showRelated = true, initialProject, initia
       <div className="mx-auto min-w-0 max-w-[760px] space-y-8">
         {displayDescription && (
           <section>
-            <h2 className="text-2xl font-semibold tracking-tight">프로젝트 소개</h2>
+            <h2 className="text-2xl font-semibold tracking-tight">{copy.projectIntroTitle}</h2>
             <p className="mt-4 whitespace-pre-line text-base leading-8">{project.description}</p>
           </section>
         )}
@@ -214,7 +218,7 @@ function ProjectDetailContent({ slug, showRelated = true, initialProject, initia
           </section>
         )}
       </div>
-      <footer className="mt-16 flex flex-wrap items-center justify-between gap-5 border-t border-zinc-200 pt-8 dark:border-zinc-800"><Link href="/projects" prefetch={false} className="action-secondary">← 모든 프로젝트 보기</Link>{showRelated && <Link href="/blog" prefetch={false} className="text-link min-h-11">개발 기록 읽기 →</Link>}</footer>
+      <footer className="mt-16 flex flex-wrap items-center justify-between gap-5 border-t border-zinc-200 pt-8 dark:border-zinc-800">{copy.projectBack && <Link href="/projects" prefetch={false} className="action-secondary">{copy.projectBack}</Link>}{showRelated && copy.projectRelated && <Link href="/blog" prefetch={false} className="text-link min-h-11">{copy.projectRelated}</Link>}</footer>
     </div>
   );
 }

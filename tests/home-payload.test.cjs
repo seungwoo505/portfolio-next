@@ -421,3 +421,20 @@ test('프로필 오류를 복구하면 임시 직책과 소개를 실제 프로�
   assert.deepEqual(recovered.output().hero.titleWords, ['풀스택 개발자']);
   assert.equal(nodes(recovered.harness.tree(), n => n.props?.role === 'alert').length, 0);
 });
+
+test('관리자가 바꾼 순서와 제목·노출 수로 렌더링하고 숨긴 영역의 API는 요청하지 않는다', async () => {
+  const { defaultLayout } = require('@/lib/site-content');
+  const home_layout = [...defaultLayout].reverse().map(s => ({ ...s, visible: ['blog', 'projects', 'contact'].includes(s.id) }));
+  const { props, requests } = await serverProps(fixture(), {
+    '/public/settings': { success: true, data: {
+      home_layout, home_post_limit: 1, home_project_limit: 4,
+      page_content: { homeBlogTitle: '기술 노트', homeProjectsTitle: '작업물', homeContactUrl: '' },
+    } },
+  });
+  assert.deepEqual(requests.map(r => r.url).sort(), ['/public/posts', '/public/projects']);
+  const limits = Object.fromEntries(requests.map(r => [r.url, r.options.searchParams.limit]));
+  assert.deepEqual(limits, { '/public/posts': 1, '/public/projects': 4 });
+  const html = renderToStaticMarkup(React.createElement(RenderHome, props));
+  assert.ok(html.includes('기술 노트') && html.includes('작업물') && html.indexOf('기술 노트') < html.indexOf('작업물'));
+  assert.doesNotMatch(html, /href="\/contact"|href=""|본문으로 요약|오픈소스 기여/);
+});

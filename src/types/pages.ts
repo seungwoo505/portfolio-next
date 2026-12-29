@@ -19,6 +19,7 @@ export interface AboutPersonalInfo {
 }
 
 export interface AboutSkill {
+  usage_example?: string | null;
   id: number;
   name: string;
   proficiency_level?: number | null;

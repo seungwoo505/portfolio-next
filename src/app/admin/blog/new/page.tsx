@@ -30,6 +30,8 @@ const initialFormData: AdminBlogPostForm = {
   featured_image: "",
   is_published: false,
   is_featured: false,
+  home_order: 0,
+  heading_mode: "auto",
   tags: [],
 };
 
@@ -140,6 +142,8 @@ export default function NewBlogPost() {
         meta_description: formData.meta_description || "",
         meta_keywords: formData.meta_keywords || "",
         is_published: publish,
+        heading_mode: formData.heading_mode,
+        home_order: formData.home_order,
         is_featured: formData.is_featured,
         tags: selectedTags.map((tag) => tag.name),
         category_id: null,

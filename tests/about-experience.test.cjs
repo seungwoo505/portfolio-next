@@ -82,15 +82,15 @@ test('프로필 사진이 없으면 괄호나 공백을 건너뛰고 이름의 �
 });
 
 test('소개는 숙련도 수치 대신 실제 기술 활용을 보여 주고 나머지 기술명도 보존한다', async () => {
-  const skills = ['Node.js', 'Next.js', 'MariaDB', 'TypeScript'].map((name, id) =>
-    ({ id, name, proficiency_level: 70, category_name: '사용 기술' }));
+  const skills = ['서버 런타임', '유형 A', 'SQL', 'Node.js'].map((name, id) =>
+    ({ id, name, usage_example: ['파일 핸들', '글 목록', '문의 저장', null][id], proficiency_level: 70, category_name: '사용 기술' }));
   const dom = await about({ skills });
   const section = dom.querySelector('[aria-labelledby="about-skills"]');
   const rows = Array.from(section.querySelectorAll('li'), row => row.textContent);
   assert.equal(rows.length, skills.length);
   assert.doesNotMatch(section.textContent, /%/);
-  assert.match(rows[0], /Node\.js.*파일 핸들/);
-  assert.match(rows[1], /Next\.js.*글/);
-  assert.match(rows[2], /MariaDB.*문의/);
-  assert.equal(rows[3], 'TypeScript');
+  assert.match(rows[0], /서버 런타임.*파일 핸들/);
+  assert.match(rows[1], /유형 A.*글/);
+  assert.match(rows[2], /SQL.*문의/);
+  assert.equal(rows[3], 'Node.js');
 });

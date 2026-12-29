@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Image from '@/components/SiteImage';
 import { shouldBypassImageOptimization } from '@/lib/image-policy';
+import { hasBrandStory, pageCopy } from '@/lib/site-content';
 import { publicAsset, publicLink, publicText } from '@/lib/public-settings';
 import { getPublicData, getPublicProfile, getPublicSettings, mergePublicProfile } from '@/lib/public-site-data';
 import { serverFetch } from '@/lib/server-fetch';
@@ -8,16 +9,11 @@ import { experienceLabel, experiencePeriod } from '@/lib/experience';
 import ScrollProgress from '@/components/ScrollProgress';
 import type { AboutSkill, AboutExperience, AboutInterest, AboutCategory } from '@/types';
 
-const skillExamples = new Map([
-  ['Next.js', '글이 없을 때와 잠시 읽을 수 없을 때를 구분해 안내합니다.'],
-  ['Node.js', '스트림 생성에 실패하면 파일 핸들이 닫히지 않던 문제를 고치고 회귀 테스트를 추가했습니다.'],
-  ['MariaDB', '문의가 저장되면 사본 메일 발송에 실패해도 접수 기록은 남도록 했습니다.'],
-]);
-
 export default async function AboutPage() {
   const response = await getPublicSettings().catch(() => null);
   const settings = response?.success ? response.data : undefined;
   if (settings?.maintenance_mode) return null;
+  const copy = pageCopy(settings);
   const [profileResponse, skillsResponse, experiencesResponse, interestsResponse] = await Promise.allSettled([
     getPublicProfile(),
     serverFetch<{ skills?: AboutSkill[]; categories?: AboutCategory[] }>('/public/skills'),
@@ -57,18 +53,18 @@ export default async function AboutPage() {
   const finalCategoryOrder = [...new Set([...orderedCategories, ...Object.keys(skillsByCategory)])]
     .filter(category => skillsByCategory[category]);
   const socialLinks = [
-    { label: '이력서 보기', href: personalInfo.resume_url },
+    { label: copy.aboutResume, href: personalInfo.resume_url },
     { label: 'GitHub', href: personalInfo.github_url },
     { label: 'LinkedIn', href: personalInfo.linkedin_url },
     { label: 'Twitter', href: personalInfo.twitter_url },
     { label: 'Instagram', href: personalInfo.instagram_url },
-  ].map(link => ({ ...link, href: publicLink(link.href) || publicAsset(link.href) })).filter(link => link.href);
+  ].map(link => ({ ...link, href: publicLink(link.href) || publicAsset(link.href) })).filter(link => link.href && link.label);
   return (
     <>
       <ScrollProgress />
       <div className="site-container site-section">
         <header className="max-w-3xl [overflow-wrap:anywhere]">
-          {displayName && <p className="section-label mb-5">소개</p>}
+          {displayName && <p className="section-label mb-5">{copy.aboutTitle}</p>}
           <div className="flex flex-wrap items-center gap-6">
             {(avatar || initial) && (
               <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-100 text-3xl font-semibold text-teal-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-teal-400">
@@ -77,7 +73,7 @@ export default async function AboutPage() {
             )}
             <div className="min-w-0">
               {personalInfo.title && <p className="mb-2 text-sm font-medium text-teal-700 dark:text-teal-400">{personalInfo.title}</p>}
-              <h1 className="page-heading break-words">{displayName || '소개'}</h1>
+              <h1 className="page-heading break-words">{displayName || copy.aboutTitle}</h1>
             </div>
           </div>
           {personalInfo.bio && <p className="page-intro mt-7 whitespace-pre-wrap">{personalInfo.bio}</p>}
@@ -99,11 +95,11 @@ export default async function AboutPage() {
         {(showMain || showAside) && <div className={`mt-16 grid gap-14 [overflow-wrap:anywhere] ${showMain && showAside ? 'lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-16' : 'max-w-3xl'}`}>
           {showMain && <div className="min-w-0 space-y-14">
             {story && <section aria-labelledby="about-story">
-              <h2 id="about-story" className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">일하는 방식</h2>
+              <h2 id="about-story" className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">{copy.aboutStory}</h2>
               <p className="mt-5 whitespace-pre-wrap text-base leading-8 text-zinc-600 dark:text-zinc-400">{story}</p>
             </section>}
             {showExperience && <section aria-labelledby="about-experience">
-              <h2 id="about-experience" className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">경력과 경험</h2>
+              <h2 id="about-experience" className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">{copy.aboutExperience}</h2>
               {experiences.length ? <ol className="mt-7 space-y-9 border-l border-zinc-200 pl-6 dark:border-zinc-800">
                 {experiences.map(experience => <li key={experience.id} className="relative">
                   <span className="absolute -left-[29px] top-2 h-2.5 w-2.5 rounded-full border-2 border-white bg-teal-600 dark:border-zinc-950 dark:bg-teal-400" aria-hidden="true" />
@@ -119,12 +115,12 @@ export default async function AboutPage() {
           </div>}
           {showAside && <aside className="min-w-0 space-y-8">
             {showSkills && <section className="surface-card p-6" aria-labelledby="about-skills">
-              <h2 id="about-skills" className="text-base font-semibold text-zinc-900 dark:text-zinc-100">기술 스택</h2>
+              <h2 id="about-skills" className="text-base font-semibold text-zinc-900 dark:text-zinc-100">{copy.aboutSkills}</h2>
               {skills.length ? <div className="mt-6 space-y-6">{finalCategoryOrder.map(category => <div key={category}>
                 <h3 className="text-xs font-medium muted-text">{category}</h3>
                 <ul className="mt-3 space-y-3">
                   {skillsByCategory[category].map(skill => {
-                    const example = skillExamples.get(skill.name);
+                    const example = publicText(skill.usage_example);
                     return <li key={skill.id} className="text-sm">
                       <span className="font-medium text-zinc-700 dark:text-zinc-300">{skill.name}</span>
                       {example && <p className="mt-1 leading-6 muted-text">{example}</p>}
@@ -134,7 +130,7 @@ export default async function AboutPage() {
               </div>)}</div> : <p className="mt-4 text-sm muted-text">기술 정보를 불러오지 못했습니다.</p>}
             </section>}
             {showInterests && <section className="surface-card p-6" aria-labelledby="about-interests">
-              <h2 id="about-interests" className="text-base font-semibold text-zinc-900 dark:text-zinc-100">관심사</h2>
+              <h2 id="about-interests" className="text-base font-semibold text-zinc-900 dark:text-zinc-100">{copy.aboutInterests}</h2>
               {!interestData && <p className="mt-3 text-sm muted-text">관심사를 불러오지 못했습니다.</p>}
               {(['technical', 'personal', 'other'] as const).map(category => {
                 const items = interests.filter(interest => category === 'other'
@@ -142,21 +138,28 @@ export default async function AboutPage() {
                   : interest.category === category);
                 if (!items.length) return null;
                 return <div key={category} className="mt-6">
-                  {category !== 'other' && <h3 className="text-xs font-medium muted-text">{category === 'technical' ? '기술적 관심사' : '개인적 관심사'}</h3>}
+                  {category !== 'other' && <h3 className="text-xs font-medium muted-text">{category === 'technical' ? copy.aboutTechnical : copy.aboutPersonal}</h3>}
                   <ul className="mt-3 space-y-4">{items.map(interest => <li key={interest.id}><p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">{interest.title}</p>{interest.description && <p className="mt-1 text-sm leading-6 muted-text">{interest.description}</p>}</li>)}</ul>
                 </div>;
               })}
             </section>}
           </aside>}
         </div>}
-        <section id="noonday" tabIndex={-1} aria-labelledby="noonday-heading" className="noon-story section-anchor">
+        {hasBrandStory(copy) && <section id="noonday" tabIndex={-1} aria-labelledby="noonday-heading" className="noon-story section-anchor">
           <span className="noon-mark" aria-hidden="true" />
           <div>
-            <h2 id="noonday-heading">왜 Noonday인가요?</h2>
-            <p>Noonday는 정오라는 뜻입니다. 정오에 사물의 윤곽이 또렷하게 보이듯, 제가 무엇을 만들었고 왜 그렇게 만들었는지 보여 주고 싶었습니다.</p>
+            <h2 id="noonday-heading">{copy.brandHeading}</h2>
+            <p className="whitespace-pre-line">{copy.brandStory}</p>
           </div>
-        </section>
-        <section className="mt-16 border-t border-zinc-200 pt-10 dark:border-zinc-800"><h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">제 작업에 관해 궁금한 점이 있으신가요?</h2><p className="mt-3 muted-text">관심 있게 보신 글이나 프로젝트 이름을 함께 알려 주시면 답변드리겠습니다.</p><div className="mt-6 flex flex-wrap gap-3"><Link href="/contact" prefetch={false} className="action-primary">연락하기</Link>{settings?.enable_projects !== false && <Link href="/projects" prefetch={false} className="action-secondary">프로젝트 보기</Link>}</div></section>
+        </section>}
+        {copy.aboutContactTitle && <section className="mt-16 border-t border-zinc-200 pt-10 dark:border-zinc-800">
+          <h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">{copy.aboutContactTitle}</h2>
+          {copy.aboutContactDescription && <p className="mt-3 whitespace-pre-line muted-text">{copy.aboutContactDescription}</p>}
+          <div className="mt-6 flex flex-wrap gap-3">
+            {copy.aboutContactLink && copy.aboutContactUrl && <Link href={copy.aboutContactUrl} prefetch={false} className="action-primary">{copy.aboutContactLink}</Link>}
+            {settings?.enable_projects !== false && copy.aboutProjectsLink && <Link href="/projects" prefetch={false} className="action-secondary">{copy.aboutProjectsLink}</Link>}
+          </div>
+        </section>}
       </div>
     </>
   );
