@@ -1,5 +1,6 @@
 "use client";
 import { displayOptions } from '@/lib/display-options';
+import { keepCountsTogether } from '@/lib/article-contents';
 import { summaryText } from '@/lib/content-summary';
 import Link from "next/link";
 
@@ -277,6 +278,7 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
             <AnimatedList items={paginatedProjects.map(project => project.id)} className="grid gap-8 md:grid-cols-2">
               {paginatedProjects.map((project, index) => {
                 const techList = projectTechnologyNames(project);
+                const summary = project.excerpt?.trim() || project.description?.trim() || summaryText(project.content_text || '', display.projectLength);
                 const { projectUrl, githubUrl } = projectLinks(project);
                 const date = display.showDate && contentDate(project.created_at);
                 const featured = isProjectFlagEnabled(project.is_featured ?? project.featured);
@@ -291,7 +293,7 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
                           <ContentTitle>{project.title}</ContentTitle>
                         </Link>
                       </h3>
-                      <p className="muted-text mt-3 line-clamp-3 text-balance text-sm leading-7">{project.excerpt?.trim() || project.description?.trim() || summaryText(project.content_text || '', display.projectLength)}</p>
+                      <p className="muted-text mt-3 line-clamp-3 text-balance text-sm leading-7">{keepCountsTogether(summary)}</p>
                     </div>
                     <Link data-project-link={project.slug} {...listDetailLink(href, 'cover')} aria-label={`${project.title} ${copy.projectsCoverAction}`} className="block overflow-hidden border-y border-zinc-200 dark:border-zinc-800">
                       <ProjectCoverImage transitionKey={project.slug} src={projectPreview(project.thumbnail_image, original)} alt=""

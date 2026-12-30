@@ -173,6 +173,13 @@ test('50건 안의 글은 한 번만 요청하고 긴 본문의 지연 검색 �
   assert.match(renderToStaticMarkup(element), /\/blog\/test/);
 });
 
+test('프로젝트 카드 요약은 한 번과 두 번을 줄 끝에서 둘로 나누지 않는다', async () => {
+  const excerpt = '계정 연결을 한 번 해제할 때 요청이 두 번 가던 문제를 고쳤습니다.';
+  const html = await renderList('projects', {}, listFixture([{ ...entries[0], excerpt }]));
+  const card = html.match(/<article[\s\S]*?<\/article>/)[0];
+  assert.match(card, /한\u00a0번 해제할 때 요청이 두\u00a0번/);
+});
+
 test('프로젝트 카드에서 이름과 맡은 일을 표지 링크보다 먼저 읽을 수 있다', async () => {
   const html = await renderList('projects', {}, listFixture([{ ...entries[0], title: '연습 앱', excerpt: '검색을 구현했습니다.' }]));
   const card = html.match(/<article[\s\S]*?<\/article>/)[0];
