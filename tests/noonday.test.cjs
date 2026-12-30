@@ -216,3 +216,25 @@ test('표지를 불러오지 못하면 대체 표지를 보여주고 새 이미�
   assert.equal(image().props.src, '/covers/two.jpg');
   assert.equal(nodes(harness.tree(), node => node.props?.['data-artwork']).length, 0);
 });
+
+test('공유 이미지에 글자 단위 제목·배치·색상을 반영하고 잘못된 속성은 무시한다', async () => {
+  const read = async display_options => {
+    const route = loadWithMocks(require.resolve('@/app/og-image.svg/route'), {
+      '@/lib/public-site-data': require('./helpers/public-site.cjs')({ site_title: '문🌤️자테스트<&', display_options }),
+    });
+    return new JSDOM(await (await route.GET()).text(), { contentType: 'image/svg+xml' }).window.document;
+  };
+  for (const ogLayout of ['left', 'center', 'right']) {
+    const doc = await read({ ogTitleLength: 3, ogLayout, ogForeground: '#112233', ogBackground: '#abcdef', ogAccent: '#222ccc' });
+    const label = doc.querySelector('text');
+    assert.equal(label.textContent, '문🌤️…');
+    assert.equal(label.getAttribute('fill'), '#112233');
+    assert.equal(doc.querySelector('rect').getAttribute('fill'), '#abcdef');
+    assert.ok(doc.querySelector('[fill="#222ccc"]'));
+    const x = Number(label.getAttribute('x'));
+    assert.ok(ogLayout === 'right' ? x > 600 : ogLayout === 'left' ? x < 200 : x > 200 && x < 600);
+  }
+  const doc = await read({ ogForeground: '" onload="bad', ogLayout: 'bad', ogTitleLength: 0 });
+  assert.equal(doc.querySelector('[onload]'), null);
+  assert.equal(doc.querySelector('text').textContent, '문🌤️자테스트<&');
+});

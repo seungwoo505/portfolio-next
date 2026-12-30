@@ -14,7 +14,8 @@ import type { SiteSettings } from "@/types";
 export default function Header({ settings = {} }: { settings?: SiteSettings } = {}) {
   const [failedLogo, setFailedLogo] = useState<string>();
   const logo = publicAsset(settings.site_logo);
-  const brand = publicText(settings.site_title) || pageCopy(settings).headerName;
+  const copy = pageCopy(settings);
+  const brand = publicText(settings.site_title) || copy.headerName;
   const items = menuItems(settings, 'header');
   const desktopItems = items.filter(item => item.href !== '/');
   const mobileMenu = useRef<HTMLDetailsElement>(null);
@@ -124,13 +125,13 @@ export default function Header({ settings = {} }: { settings?: SiteSettings } = 
     <header className="site-masthead sticky top-0 z-50">
       <div className="site-container relative">
         <div className="noon-bar">
-          <Link href="/" prefetch={false} aria-current={currentLocation('/')} aria-label={`${brand} 홈`} className="noon-brand">
+          <Link href="/" prefetch={false} aria-current={currentLocation('/')} aria-label={`${brand} ${copy.navHome}`} className="noon-brand">
             {logo && failedLogo !== logo ? (
               <Image src={logo} alt="" width={32} height={32} unoptimized onError={() => setFailedLogo(logo)} className="size-8 shrink-0 rounded-lg object-contain" />
             ) : <span className="noon-mark" aria-hidden="true" />}
             <span className="min-w-0 line-clamp-2 break-keep [overflow-wrap:anywhere] md:truncate md:block" title={brand}>{brand}</span>
           </Link>
-          {desktopItems.length > 0 && <nav ref={desktopNavigation} aria-label="주요 메뉴" className="brand-navigation hidden min-w-0 max-w-[60vw] items-center overflow-x-auto whitespace-nowrap md:flex">
+          {desktopItems.length > 0 && <nav ref={desktopNavigation} aria-label={copy.navDesktop} className="brand-navigation hidden min-w-0 max-w-[60vw] items-center overflow-x-auto whitespace-nowrap md:flex">
             <span ref={activeIndicator} data-nav-indicator aria-hidden="true" className="brand-navigation-indicator" />
             {desktopItems.map(item => (
               <Link key={item.href} href={item.href} prefetch={false} aria-current={currentLocation(item.href)}
@@ -140,17 +141,17 @@ export default function Header({ settings = {} }: { settings?: SiteSettings } = 
             ))}
           </nav>}
           <div className="site-header-actions flex shrink-0 items-center gap-2">
-            <button type="button" onClick={toggleTheme} className="icon-button" title="테마 전환">
-              <ThemeToggleContent size={21} />
+            <button type="button" onClick={toggleTheme} className="icon-button" title={copy.navTheme}>
+              <ThemeToggleContent size={21} copy={copy} />
             </button>
           </div>
         </div>
         {items.length > 0 && <details ref={mobileMenu} className="mobile-menu md:hidden">
           <summary ref={menuToggle} className="icon-button mobile-menu-toggle" aria-controls="mobile-navigation">
-            <span className="mobile-menu-closed"><Menu size={22} aria-hidden="true" /><span className="sr-only">메뉴 열기</span></span>
-            <span className="mobile-menu-open"><X size={22} aria-hidden="true" /><span className="sr-only">메뉴 닫기</span></span>
+            <span className="mobile-menu-closed"><Menu size={22} aria-hidden="true" /><span className="sr-only">{copy.navOpen}</span></span>
+            <span className="mobile-menu-open"><X size={22} aria-hidden="true" /><span className="sr-only">{copy.navClose}</span></span>
           </summary>
-          <nav id="mobile-navigation" aria-label="모바일 메뉴" className="mobile-menu-content grid grid-cols-1 gap-1 [overflow-wrap:anywhere] border-t border-zinc-200 py-4 dark:border-zinc-800">
+          <nav id="mobile-navigation" aria-label={copy.navMobile} className="mobile-menu-content grid grid-cols-1 gap-1 [overflow-wrap:anywhere] border-t border-zinc-200 py-4 dark:border-zinc-800">
             {items.map(item => <Link key={item.href} href={item.href} prefetch={false} onClick={event => {
               if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) mobileMenu.current?.removeAttribute('open');
             }} aria-current={currentLocation(item.href)} className={`rounded-xl px-4 py-3 text-sm ${currentLocation(item.href) ? 'bg-teal-50 font-semibold text-teal-800 dark:bg-teal-950 dark:text-teal-200' : 'font-medium text-zinc-600 hover:bg-zinc-50 dark:text-zinc-300 dark:hover:bg-zinc-800'}`}>{item.label}</Link>)}

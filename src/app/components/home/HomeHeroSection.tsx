@@ -98,7 +98,7 @@ export default function HomeHeroSection({
             )}
             {!copy.heroSecondaryUrl && githubUrl ? (
               <a href={githubUrl} target="_blank" rel="noopener noreferrer" className="noon-link">
-                {secondary}<ArrowUpRight size={17} aria-hidden="true" /><span className="sr-only">새 탭에서 열기</span>
+                {secondary}<ArrowUpRight size={17} aria-hidden="true" /><span className="sr-only">{copy.newTab}</span>
               </a>
             ) : !copy.heroSecondaryUrl && hasContributions ? (
               <a href="#open-source" className="noon-link">{secondary}<ArrowDown size={17} aria-hidden="true" /></a>

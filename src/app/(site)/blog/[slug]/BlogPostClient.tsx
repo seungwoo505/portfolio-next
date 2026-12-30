@@ -115,7 +115,7 @@ function BlogPostContent({ slug, display = defaultDisplay, copy = defaultCopy, s
     };
   }, [initialContentHtml, storedHtml, markdown]);
   if (loading) {
-    return <div className="site-container site-section" role="status"><div className="mx-auto max-w-[720px] space-y-5 motion-safe:animate-pulse"><div className="h-4 w-28 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-12 w-3/4 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-5 w-full rounded bg-zinc-100 dark:bg-zinc-800" /><p className="muted-text">글을 불러오는 중...</p></div></div>;
+    return <div className="site-container site-section" role="status"><div className="mx-auto max-w-[720px] space-y-5 motion-safe:animate-pulse"><div className="h-4 w-28 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-12 w-3/4 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-5 w-full rounded bg-zinc-100 dark:bg-zinc-800" /><p className="muted-text">{copy.blogDetailLoading}</p></div></div>;
   }
   if (!post) {
     return <div className="site-container site-section"><div className="surface-card mx-auto max-w-[720px] p-8 sm:p-12"><p className="section-label">{copy.blogTitle}</p><h1 role="alert" className="mt-4 text-3xl font-semibold tracking-tight">{loadFailed ? copy.detailBlogFailure : copy.notFoundBlog}</h1><p className="muted-text mt-4">{loadFailed ? copy.detailRetryHint : copy.detailMissingHint}</p><Link href="/blog" prefetch={false} className="action-secondary mt-8">{copy.detailBlogBack}</Link></div></div>;
@@ -142,7 +142,7 @@ function BlogPostContent({ slug, display = defaultDisplay, copy = defaultCopy, s
   return (
     <div className="site-container site-section">
       <div className="mx-auto max-w-[720px]">
-        <nav aria-label="현재 위치" className="muted-text mb-6 flex min-w-0 items-baseline gap-2 text-sm sm:mb-8"><Link href="/" prefetch={false} className="shrink-0 hover:text-teal-700 dark:hover:text-teal-400">{copy.breadcrumbHome}</Link><span aria-hidden="true">/</span><Link href="/blog" prefetch={false} className="shrink-0 hover:text-teal-700 dark:hover:text-teal-400">{copy.blogMetaTitle}</Link><span aria-hidden="true">/</span><span aria-current="page" className="min-w-0 truncate">{post.title}</span></nav>
+        <nav aria-label={copy.breadcrumbLabel} className="muted-text mb-6 flex min-w-0 items-baseline gap-2 text-sm sm:mb-8"><Link href="/" prefetch={false} className="shrink-0 hover:text-teal-700 dark:hover:text-teal-400">{copy.breadcrumbHome}</Link><span aria-hidden="true">/</span><Link href="/blog" prefetch={false} className="shrink-0 hover:text-teal-700 dark:hover:text-teal-400">{copy.blogMetaTitle}</Link><span aria-hidden="true">/</span><span aria-current="page" className="min-w-0 truncate">{post.title}</span></nav>
         <header className="border-b border-zinc-200 pb-7 sm:pb-9 dark:border-zinc-800">
           <h1 className="page-heading break-words"><ContentTitle>{post.title}</ContentTitle></h1>
           {(post.excerpt || post.meta_description) && <p className="page-intro mt-4">{post.excerpt || post.meta_description}</p>}
@@ -154,11 +154,11 @@ function BlogPostContent({ slug, display = defaultDisplay, copy = defaultCopy, s
           {tagList.length > 0 && <div className="mt-5 flex flex-wrap gap-2">{tagList.map(tag => <span key={tag} className="tag">{tag}</span>)}</div>}
         </header>
           {post.featured_image && <div className="relative mt-7 aspect-[16/9] overflow-hidden rounded-[20px] border border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900"><Image src={post.featured_image} unoptimized={shouldBypassImageOptimization(post.featured_image)} alt={post.title} fill loading="eager" fetchPriority="high" sizes="(min-width: 800px) 720px, (min-width: 480px) 90vw, calc(100vw - 3rem)" className="object-cover" /></div>}
-        <article className="py-7 sm:py-10" aria-label="글 본문">
-          <ArticleContents initialItems={initialContents} contentRef={contentRef} contentKey={`${slug}:${postContentHtml}`} />
+        <article className="py-7 sm:py-10" aria-label={copy.blogBodyLabel}>
+          <ArticleContents copy={copy} display={display} initialItems={initialContents} contentRef={contentRef} contentKey={`${slug}:${postContentHtml}`} />
           {postContentHtml?.includes('<noonday-gif') && <GifPlayer />}
           {postContentHtml === null ? (
-            <p className="muted-text" role="status">본문을 불러오는 중입니다.</p>
+            <p className="muted-text" role="status">{copy.blogBodyLoading}</p>
           ) : postContentHtml.trim() ? (
             <div ref={contentRef} className="prose-content blog-post-block-content" dangerouslySetInnerHTML={{ __html: postContentHtml }} />
           ) : (

@@ -60,6 +60,24 @@ test('헤더는 데스크톱과 모바일에서 소개, 프로젝트, 블로그,
   assert.deepEqual(links('모바일 메뉴'), [['홈', '/'], ...sections]);
 });
 
+test('메뉴와 테마 동작 이름을 공개 설정에서 읽고 공백 입력은 기본값으로 대체한다', () => {
+  const Header = loadWithMocks(source('components/Header.tsx'), { 'next/navigation': { usePathname: () => '/' } }).default;
+  const { SiteFooter } = require('@/components/Footer');
+  const page_content = {
+    navHome: '첫 화면', navDesktop: '윗 메뉴', navMobile: '작은 화면 메뉴', navOpen: '펼치기', navClose: '접기',
+    navTheme: '색상 바꾸기', navDark: '어둡게', navLight: '밝게', navFooter: '하단 탐색',
+  };
+  const props = { settings: { ...settings, page_content } };
+  const header = JSDOM.fragment(renderToStaticMarkup(React.createElement(Header, props)));
+  assert.equal(header.querySelector('.noon-brand').getAttribute('aria-label'), '개발자 노트 첫 화면');
+  assert.deepEqual([...header.querySelectorAll('nav')].map(el => el.getAttribute('aria-label')), ['윗 메뉴', '작은 화면 메뉴']);
+  assert.equal(header.querySelector('summary').textContent, '펼치기접기');
+  assert.equal(header.querySelector('button[title="색상 바꾸기"]').textContent, '어둡게밝게');
+  const footer = JSDOM.fragment(renderToStaticMarkup(React.createElement(SiteFooter, props)));
+  assert.equal(footer.querySelector('nav').getAttribute('aria-label'), '하단 탐색');
+  assert.equal(require('@/lib/site-content').pageCopy({ page_content: { navSkip: '  ' } }).navSkip, '본문으로 바로가기');
+});
+
 test('표시할 메뉴가 없을 때 빈 내비게이션과 모바일 열기 버튼을 숨긴다', () => {
   const Header = loadWithMocks(source('components/Header.tsx'), { 'next/navigation': { usePathname: () => '/' } }).default;
   for (const header_links of [[], [{ label: '숨긴 블로그', href: '/blog' }]]) {
@@ -179,4 +197,19 @@ test('공개 설정에서 RSS와 기본 화면 모드를 표시하고 내부 보
   assert.match(html, />활성화</);
   assert.match(html, /다크/);
   assert.doesNotMatch(html, /미지원|session_timeout|720/);
+});
+
+test('공개 설정 화면은 편집한 제목·상태·설명을 사용하되 같은 제목을 구분하고 비공개 필드는 표시하지 않는다', async () => {
+  const current = { site_title: '기록', enable_blog: true, ai_settings: { summaryPrompt: '기밀지침' }, page_content: {
+    settingsTitle: '지금 적용된 설정', settingsInfo: '동일 제목', settingsFeatures: '동일 제목',
+    setting_enable_blog: '글 영역', setting_site_title: '공개 이름', settingsOn: '사용 중',
+  } };
+  const page = loadWithMocks(source('app/(site)/settings/page.tsx'), {
+    '@/lib/public-site-data': require('./helpers/public-site.cjs')(current),
+  });
+  const html = renderToStaticMarkup(await page.default());
+  assert.equal((html.match(/동일 제목/g) || []).length, 2);
+  for (const phrase of ['공개 이름', '글 영역', '사용 중', '지금 적용된 설정']) assert.ok(html.includes(phrase));
+  assert.doesNotMatch(html, /기밀지침|ai_settings/);
+  assert.match((await page.generateMetadata()).title, /지금 적용된 설정/);
 });

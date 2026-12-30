@@ -17,7 +17,7 @@ import {
   type Draft, type Revisions, type EditorDefaults, type EditorResponse, type Panel, type SetField,
 } from './content-model';
 
-type Loaded = { draft: Draft; previous: Draft; defaults: EditorDefaults; revisions: Revisions };
+type Loaded = { siteTitle?: string; draft: Draft; previous: Draft; defaults: EditorDefaults; revisions: Revisions };
 const panels = Object.keys(sections) as Panel[];
 const isPrivate = (panel: Panel) => panel === 'mail' || panel === 'ai';
 
@@ -43,12 +43,15 @@ export default function ContentPage() {
       const response: EditorResponse = await authApi.get<AdminSettingsMap>('/admin/settings', { defaults: 1 });
       if (attempt !== request.current) return;
       ensureApiSuccess(response, '콘텐츠 설정을 읽지 못했습니다.');
-      if (!response.data || !response.defaults?.mail_settings || !response.defaults.ai_settings) {
+      if (!response.data || !response.defaults?.mail_settings || !response.defaults.ai_settings?.summaryPrompt ||
+          !response.defaults.ai_settings.keywordPrompt) {
         throw new Error('서버에서 콘텐츠 기본값을 가져오지 못했습니다. API 버전을 확인해 주세요.');
       }
       const draft = readDraft(response.data, response.defaults);
       const revisions = Object.fromEntries(Object.entries(response.data).map(([key, entry]) => [key, entry.revision ?? null]));
-      setLoaded({ previous: draft, draft, defaults: response.defaults, revisions });
+      const title = response.data.site_title;
+      const siteTitle = title?.is_public && typeof title.value === 'string' ? title.value.trim() : undefined;
+      setLoaded({ siteTitle, previous: draft, draft, defaults: response.defaults, revisions });
     } catch (cause) {
       if (attempt === request.current) setLoadError(getErrorMessage(cause, '콘텐츠 설정을 읽지 못했습니다.'));
     }
@@ -101,7 +104,7 @@ export default function ContentPage() {
           if (typeof image === 'string') draft[key] = image;
         }
       }
-      setLoaded({ draft, previous: draft, defaults, revisions });
+      setLoaded({ siteTitle: loaded.siteTitle, draft, previous: draft, defaults, revisions });
       setSaved(true);
     } catch (cause) {
       setError(getErrorMessage(cause, '콘텐츠 저장에 실패했습니다.'));
@@ -137,7 +140,7 @@ export default function ContentPage() {
       </p>
       <fieldset className="min-w-0 space-y-5" disabled={!canUpdate || saving} aria-label={sections[panel]}>
         {panel === 'mail' ? <MailControls {...props} /> : panel === 'ai' ? <AiControls {...props} /> :
-          <ContentControls panel={panel} draft={loaded.draft} set={set} disabled={!canUpdate || saving} />}
+          <ContentControls siteTitle={loaded.siteTitle} panel={panel} draft={loaded.draft} set={set} disabled={!canUpdate || saving} />}
       </fieldset>
       <div className="sticky bottom-0 z-20 mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-200 bg-white py-3 dark:border-zinc-700 dark:bg-zinc-950">
         {error ? <p role="alert" className="min-w-0 flex-1 basis-48 text-sm text-red-700 dark:text-red-400">{error}</p> :

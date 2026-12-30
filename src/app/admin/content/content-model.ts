@@ -1,18 +1,62 @@
 import type { AdminSettingsMap, ApiResponse } from '@/types';
-import { displayOptions, type DisplayOptions } from '@/lib/display-options';
+import { displayNumbers, displayOptions, type DisplayNumber, type DisplayOptions } from '@/lib/display-options';
+import { settingFields, settingDescriptions } from '@/lib/setting-descriptions';
 import { publicAsset } from '@/lib/public-settings';
 import {
-  defaultCopy, defaultFooter, defaultHeader, limitMinimum, pageCopy, readLayout, readLimit, requiredText, safeDestination,
+  copyTokens, validCopyTokens, defaultCopy, defaultFooter, defaultHeader, limitMinimum, pageCopy, readLayout, readLimit, requiredText, safeDestination,
   type CopyKey, type HomeLayout, type MenuItem, type PageCopy, type TechnologyAlias,
 } from '@/lib/site-content';
 
 export const sections = {
-  home: '홈', about: '소개·브랜드', lists: '프로젝트·블로그', messages: '화면 안내', contact: '연락처',
+  home: '홈', about: '소개·브랜드', lists: '프로젝트·블로그', sharing: '검색·공유 이미지', messages: '화면 안내', settings: '공개 설정 화면', contact: '연락처',
   navigation: '메뉴·푸터', aliases: '기술 별칭', mail: '문의 메일', ai: 'AI 작성 도구',
 };
 export type Panel = keyof typeof sections;
 
+export const settingsFields: CopyKey[] = [
+  'settingsLabel', 'settingsTitle', 'settingsMeta', 'settingsIntro',
+  'settingsInfo', 'settingsContact', 'settingsDesign', 'settingsFeatures',
+  'settingsUnset', 'settingsOn', 'settingsOff', 'settingsLoadFailure',
+  'settingsReload', 'settingsEmpty', 'settingsNote',
+];
+
 export const messageFields: { title: string; fields: CopyKey[] }[] = [
+  { title: '필터와 페이지 이동', fields: [
+    'filtersLabel', 'filtersOpen', 'filtersClose', 'filtersSelection',
+    'filtersCount', 'filtersSelectedLabel', 'filterAll', 'listSort',
+    'pageUnit', 'pageNavigation',
+  ] },
+  { title: '블로그 목록과 검색', fields: [
+    'blogAll', 'blogItem', 'blogUnit', 'blogRange',
+    'blogFilters', 'blogSearchLabel', 'blogSortLabel', 'blogTagsLabel',
+    'blogListLabel', 'blogLoading',
+  ] },
+  { title: '프로젝트 목록과 검색', fields: [
+    'projectsAll', 'projectsItem', 'projectsUnit', 'projectsRange',
+    'projectsFilters', 'projectsSearchLabel', 'projectsSortLabel', 'projectsTechLabel',
+    'projectsListLabel', 'projectsLoading', 'projectsCoverAction',
+  ] },
+  { title: '목차와 상세 페이지', fields: [
+    'tocTitle', 'tocCount', 'tocLabel', 'breadcrumbLabel',
+    'blogBodyLabel', 'blogBodyLoading', 'blogDetailLoading', 'projectDetailLoading',
+    'projectTagsLabel', 'projectBodyLabel', 'projectBodyLoading',
+  ] },
+  { title: '홈 조회와 기술 분류', fields: [
+    'homeProfileFailure', 'homeBlogFailure', 'homeProjectsFailure', 'homeSkillsFailure',
+    'homePrFailure', 'homeFailure', 'homeLoading', 'homeSkillsAll',
+    'homeSkillsCategory', 'skillOther', 'profileAlt', 'newTab',
+  ] },
+  { title: '오픈소스 기여', fields: [
+    'prOpen', 'prMerged', 'prClosed', 'prListLabel',
+    'prLinkLabel', 'prNewTab',
+  ] },
+  { title: '경력 유형과 기간', fields: [
+    'experienceWork', 'experienceEducation', 'experienceVolunteer', 'experienceCertification',
+    'experienceProject', 'experienceOther', 'periodCurrent', 'periodEnded',
+  ] },
+  { title: '문의 입력 제한과 접수 상태', fields: [
+    'contactLength', 'contactDuplicate', 'contactRateLimit', 'contactSuccessFallback',
+  ] },
   { title: '정렬 항목과 페이지 이동', fields: ['sortPublished', 'sortCreated', 'sortRegistered', 'sortTitle', 'sortViews', 'sortOrder', 'listApply', 'listPrev', 'listNext'] },
   { title: '목록과 상세 표시', fields: ['breadcrumbHome', 'viewsLabel', 'registeredLabel', 'readingSuffix', 'tagSelection', 'techSelection', 'listLoading'] },
   { title: '목록과 소개 불러오기 실패', fields: ['listConnection', 'listBodyFailure', 'listMoreFailure', 'listFetchFailure', 'aboutExperienceFailure', 'aboutSkillsFailure', 'aboutInterestsFailure'] },
@@ -26,6 +70,104 @@ export const messageFields: { title: string; fields: CopyKey[] }[] = [
 ];
 
 export const copyLabels = {
+  ...Object.fromEntries(settingFields.map(field => [field, field.slice('setting_'.length)])) as typeof settingDescriptions,
+  navSkip: '본문 이동 링크',
+  navHome: '사이트 이름 뒤의 홈 링크 안내',
+  navDesktop: '상단 메뉴 이름',
+  navMobile: '모바일 메뉴 이름',
+  navOpen: '모바일 메뉴 열기',
+  navClose: '모바일 메뉴 닫기',
+  navTheme: '테마 버튼 설명',
+  navDark: '다크 모드 전환 안내',
+  navLight: '라이트 모드 전환 안내',
+  navFooter: '푸터 메뉴 이름',
+  filtersLabel: '필터 버튼',
+  filtersOpen: '열기 동작',
+  filtersClose: '닫기 동작',
+  filtersSelection: '선택한 필터 수',
+  filtersCount: '필터 버튼의 개수',
+  filtersSelectedLabel: '선택 수 읽기 안내',
+  filterAll: '모바일 전체 표시',
+  listSort: '정렬 제목',
+  pageUnit: '페이지 단위',
+  pageNavigation: '쪽 이동 제목',
+  blogAll: '모든 글 필터',
+  blogItem: '목록 제목과 결과 이름',
+  blogUnit: '글 개수 단위',
+  blogRange: '목록 아래 표시 범위',
+  blogFilters: '검색 및 필터 영역',
+  blogSearchLabel: '검색 입력란 이름',
+  blogSortLabel: '정렬 선택 안내',
+  blogTagsLabel: '태그 필터 이름',
+  blogListLabel: '목록 영역 이름',
+  blogLoading: '목록을 읽는 중',
+  projectsAll: '모든 프로젝트 필터',
+  projectsItem: '목록 제목과 결과 이름',
+  projectsUnit: '프로젝트 개수 단위',
+  projectsRange: '목록 아래 표시 범위',
+  projectsFilters: '검색 및 필터 영역',
+  projectsSearchLabel: '검색 입력란 이름',
+  projectsSortLabel: '정렬 선택 안내',
+  projectsTechLabel: '기술 필터 이름',
+  projectsListLabel: '목록 영역 이름',
+  projectsLoading: '목록을 읽는 중',
+  projectsCoverAction: '표지 링크 동작',
+  tocTitle: '목차 제목',
+  tocCount: '목차 항목 수',
+  tocLabel: '목차 이동 안내',
+  breadcrumbLabel: '현재 위치 안내',
+  blogBodyLabel: '글 본문 이름',
+  blogBodyLoading: '본문 조회 대기',
+  blogDetailLoading: '글 조회 대기',
+  projectDetailLoading: '프로젝트 조회 대기',
+  projectTagsLabel: '기술과 태그 이름',
+  projectBodyLabel: '프로젝트 본문 이름',
+  projectBodyLoading: '프로젝트 본문 표시 대기',
+  homeProfileFailure: '프로필 조회 실패',
+  homeBlogFailure: '추천 글 조회 실패',
+  homeProjectsFailure: '프로젝트 조회 실패',
+  homeSkillsFailure: '기술 조회 실패',
+  homePrFailure: '오픈소스 기여 조회 실패',
+  homeFailure: '홈 전체 조회 실패',
+  homeLoading: '홈 조회 대기',
+  homeSkillsAll: '기술 전체 버튼',
+  homeSkillsCategory: '기술 분류 제목',
+  skillOther: '기술 분류가 없는 경우',
+  profileAlt: '프로필 이미지 설명',
+  newTab: '새 창 링크 안내',
+  prOpen: '열린 PR',
+  prMerged: '병합한 PR',
+  prClosed: '닫힌 PR',
+  prListLabel: '기여 목록 이름',
+  prLinkLabel: '기여 링크 안내',
+  prNewTab: '전체 PR 링크 안내',
+  experienceWork: '직장',
+  experienceEducation: '교육',
+  experienceVolunteer: '봉사활동',
+  experienceCertification: '자격증',
+  experienceProject: '프로젝트',
+  experienceOther: '다른 유형',
+  periodCurrent: '현재까지 진행 중',
+  periodEnded: '종료일만 있는 경우',
+  contactLength: '입력 길이 초과',
+  contactDuplicate: '중복 접수',
+  contactRateLimit: '접수 횟수 초과',
+  contactSuccessFallback: '접수 성공 기본 안내',
+  settingsLabel: '상단 작은 제목',
+  settingsTitle: '페이지 제목',
+  settingsMeta: '검색 설명',
+  settingsIntro: '소개',
+  settingsInfo: '사이트 정보 제목',
+  settingsContact: '연락처 제목',
+  settingsDesign: '디자인 제목',
+  settingsFeatures: '기능 제목',
+  settingsUnset: '값 미입력',
+  settingsOn: '켜진 상태',
+  settingsOff: '꺼진 상태',
+  settingsLoadFailure: '조회 실패',
+  settingsReload: '새로고침',
+  settingsEmpty: '빈 화면',
+  settingsNote: '하단 안내',
   sortPublished: '글 발행일 기준',
   sortCreated: '글 생성일 기준',
   sortRegistered: '프로젝트 등록일 기준',
@@ -162,6 +304,8 @@ interface MailOptions {
 }
 
 interface AiOptions {
+  summaryPrompt: string;
+  keywordPrompt: string;
   summaryLength: number;
   keywordCount: number;
   model: string;
@@ -258,11 +402,12 @@ export function serializeDraft(draft: Draft, previous: Draft, revisions?: Revisi
 }
 
 function groupOf(key: CopyKey): Panel {
+  if (key.startsWith('setting_') || settingsFields.includes(key)) return 'settings';
   if (messageFields.some(group => group.fields.includes(key))) return 'messages';
   if (/^(hero|home)/.test(key)) return 'home';
   if (/^(projects?|blog|rss|read)/.test(key)) return 'lists';
   if (key.startsWith('contact')) return 'contact';
-  if (key.startsWith('footer')) return 'navigation';
+  if (key.startsWith('footer') || key.startsWith('nav')) return 'navigation';
   return 'about';
 }
 
@@ -272,8 +417,14 @@ function validNumber(value: number, min: number, max: number) {
 
 export function validateDraft(draft: Draft, defaults: EditorDefaults): [Panel, string] | undefined {
   const display = displayOptions(draft.display_options);
-  if ((Object.keys(display) as (keyof DisplayOptions)[]).some(key => display[key] !== draft.display_options[key])) {
-    return ['lists', '요약 길이는 30~500자입니다. 정렬과 색상도 확인해 주세요.'];
+  for (const key of Object.keys(display) as (keyof DisplayOptions)[]) {
+    if (display[key] === draft.display_options[key]) continue;
+    const panel = key.startsWith('og') || key === 'seoLength' ? 'sharing' : 'lists';
+    if (Object.hasOwn(displayNumbers, key)) {
+      const [label, min, max] = displayNumbers[key as DisplayNumber];
+      return [panel, `${label} 항목에 ${min}~${max} 사이의 정수를 입력해 주세요.`];
+    }
+    return [panel, '표시 설정과 색상을 확인해 주세요.'];
   }
   if (!draft.home_layout.some(section => section.visible)) return ['home', '홈 섹션을 한 개 이상 표시해 주세요.'];
   for (const key of ['home_project_limit', 'home_post_limit', 'home_technology_limit', 'blog_featured_limit', 'blog_tag_limit'] as const) {
@@ -286,6 +437,7 @@ export function validateDraft(draft: Draft, defaults: EditorDefaults): [Panel, s
   for (const key of copyKeys) {
     const value = draft.page_content[key].trim();
     if (!value && requiredText.has(key)) return [groupOf(key), copyLabels[key] + ' 항목은 필수입니다.'];
+    if (!validCopyTokens(key, value)) return [groupOf(key), `${copyLabels[key]}에 ${copyTokens(key).join(', ')} 표기를 한 번씩 넣어 주세요.`];
     if (key.endsWith('Url') && value && !safeDestination(value)) return [groupOf(key), copyLabels[key] + '에 /로 시작하는 경로나 HTTPS 주소를 입력해 주세요.'];
   }
   for (const items of [draft.header_links, draft.footer_links]) {
@@ -315,6 +467,11 @@ export function validateDraft(draft: Draft, defaults: EditorDefaults): [Panel, s
   if (!validNumber(ai.summaryLength, 30, 500) || !validNumber(ai.keywordCount, 1, defaults.keywordCeiling)) {
     return ['ai', '요약 길이와 키워드 수를 허용 범위 내의 정수로 입력해 주세요.'];
   }
+  for (const prompt of [ai.summaryPrompt, ai.keywordPrompt]) {
+    if (!prompt?.trim() || prompt.length > 2000 || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(prompt)) {
+      return ['ai', '요약과 키워드 지침을 각각 1~2,000자로 입력해 주세요.'];
+    }
+  }
   if (ai.model && !/^[a-zA-Z0-9][\w.:-]{0,99}$/.test(ai.model)) return ['ai', '모델 식별자 형식을 확인해 주세요.'];
   if (ai.priorityKeywords.length > 100 || ai.priorityKeywords.some(item => item.length > 40)) {
     return ['ai', '우선 단어는 40자씩 100개까지 입력할 수 있습니다.'];
@@ -339,6 +496,7 @@ export function cleanDraft(input: Draft, previous?: Draft): Draft {
     hero_image_dark: input.hero_image_dark.trim(),
     technology_aliases: input.technology_aliases.map(row => ({ from: row.from.trim(), to: row.to.trim() })),
     ai_settings: { ...ai, model: ai.model.trim(), techTerms: words(ai.techTerms),
+      summaryPrompt: ai.summaryPrompt.trim(), keywordPrompt: ai.keywordPrompt.trim(),
       priorityKeywords: words(ai.priorityKeywords), fallbackKeywords: words(ai.fallbackKeywords) },
     mail_settings: { ...mail, noSubject: mail.noSubject.trim(), owner: mail.owner.trim(), sender: mail.sender.trim(), senderName: mail.senderName.trim() },
   };

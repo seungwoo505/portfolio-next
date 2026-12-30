@@ -1,5 +1,6 @@
 'use client';
 
+import { defaultCopy, type PageCopy } from '@/lib/site-content';
 import { Moon, Sun } from 'lucide-react';
 import { useEffect, useLayoutEffect } from 'react';
 
@@ -91,16 +92,16 @@ export function toggleTheme() {
   document.cookie = `theme=${preference ?? ''}; path=/; max-age=${preference ? 31536000 : 0}`;
 }
 
-export function ThemeToggleContent({ size }: { size: number }) {
+export function ThemeToggleContent({ size, copy = defaultCopy }: { size: number; copy?: Pick<PageCopy, 'navDark' | 'navLight'> }) {
   return (
     <>
       <span className="inline-flex dark:hidden">
         <Moon size={size} aria-hidden="true" />
-        <span className="sr-only">다크 모드로 전환</span>
+        <span className="sr-only">{copy.navDark}</span>
       </span>
       <span className="hidden dark:inline-flex">
         <Sun size={size} aria-hidden="true" />
-        <span className="sr-only">라이트 모드로 전환</span>
+        <span className="sr-only">{copy.navLight}</span>
       </span>
     </>
   );

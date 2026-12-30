@@ -1,11 +1,15 @@
 "use client";
 
 import { useEffect, useState, type RefObject } from "react";
-import { prepareArticleContents, type ArticleContentsItem } from "@/lib/article-contents";
+import { prepareArticleContents, type ArticleContentsItem, type TocOptions } from "@/lib/article-contents";
+import { defaultCopy, formatCount, type PageCopy } from '@/lib/site-content';
+import { defaultDisplay } from '@/lib/display-options';
 import { watchArticleOverflow } from "@/lib/article-overflow";
 import "./article-contents.css";
 
 interface ArticleContentsProps {
+  copy?: PageCopy;
+  display?: TocOptions;
   initialItems?: ArticleContentsItem[];
   contentRef: RefObject<HTMLElement | null>;
   contentKey: string;
@@ -17,7 +21,8 @@ interface ContentsState {
   expanded: boolean;
 }
 
-export default function ArticleContents({ contentRef, contentKey, initialItems }: ArticleContentsProps) {
+export default function ArticleContents({ contentRef, contentKey, initialItems, copy = defaultCopy, display = defaultDisplay }: ArticleContentsProps) {
+  const { showToc, tocMinLength, tocMinHeadings } = display;
   const [contents, setContents] = useState<ContentsState | null>(null);
   const readyKey = contents?.contentKey;
   const items = contents?.items;
@@ -28,7 +33,7 @@ export default function ArticleContents({ contentRef, contentKey, initialItems }
       setContents(null);
       return;
     }
-    const prepared = prepareArticleContents(content);
+    const prepared = prepareArticleContents(content, { showToc, tocMinLength, tocMinHeadings });
     const stopWatching = watchArticleOverflow(content);
     setContents({
       contentKey,
@@ -40,7 +45,7 @@ export default function ArticleContents({ contentRef, contentKey, initialItems }
       stopWatching();
       prepared.cleanup();
     };
-  }, [contentRef, contentKey]);
+  }, [contentRef, contentKey, showToc, tocMinLength, tocMinHeadings]);
 
   useEffect(() => {
     if (readyKey !== contentKey || !items?.length || typeof window === 'undefined') return;
@@ -65,7 +70,7 @@ export default function ArticleContents({ contentRef, contentKey, initialItems }
 
   const current = contents?.contentKey === contentKey ? contents : undefined;
   const visibleItems = current?.items ?? initialItems;
-  if (!visibleItems?.length) return null;
+  if (!showToc || !visibleItems?.length) return null;
 
   return (
     <details
@@ -80,10 +85,10 @@ export default function ArticleContents({ contentRef, contentKey, initialItems }
       }}
     >
       <summary className="article-contents-toggle" data-article-contents-toggle>
-        <span>목차 <span className="article-contents-count">{visibleItems.length}개 항목</span></span>
+        <span>{copy.tocTitle} <span className="article-contents-count">{formatCount(copy.tocCount, visibleItems.length)}</span></span>
         <svg className="article-contents-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
       </summary>
-      <nav aria-label="이 글의 목차" className="article-contents-navigation">
+      <nav aria-label={copy.tocLabel} className="article-contents-navigation">
         <ol>
           {visibleItems.map(item => (
             <li key={item.id} className={item.level === 3 ? 'article-contents-subsection' : undefined}>

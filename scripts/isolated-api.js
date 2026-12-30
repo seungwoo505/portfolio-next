@@ -178,7 +178,10 @@ function createFixtureRouter() {
           visitorSubject: '문의 접수', visitorBody: '{{name}} 님의 문의입니다.\\n{{message}}',
           ownerSubject: '{{subject}}', ownerBody: '{{message}}',
         },
-        ai_settings: { summaryLength: 160, keywordCount: 10, priorityKeywords: ['개발'], techTerms: ['TypeScript'], fallbackKeywords: ['기술'], model: '' },
+        ai_settings: {
+          summaryPrompt: '검증할 글의 핵심을 간결하게 정리하세요.', keywordPrompt: '글에서 주요 기술과 개념을 찾으세요.',
+          summaryLength: 160, keywordCount: 10, priorityKeywords: ['개발'], techTerms: ['TypeScript'], fallbackKeywords: ['기술'], model: '',
+        },
       };
       return success(Object.fromEntries(Object.entries(settings).map(([key, value]) => [key, {
         value, revision: revisions.get(key) ?? null, type: typeof value === 'object' ? 'json' : typeof value, is_public: !privateKeys.has(key), description: '', updated_at: timestamp,

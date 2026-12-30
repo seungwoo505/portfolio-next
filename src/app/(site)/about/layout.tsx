@@ -1,3 +1,5 @@
+import { displayOptions } from '@/lib/display-options';
+import { summaryText } from '@/lib/content-summary';
 import { pageCopy } from '@/lib/site-content';
 import { getPublicSite } from "@/lib/public-site-data";
 import type { Metadata } from "next";
@@ -9,7 +11,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const copy = pageCopy(site.settings);
   return createMetadata({
     title: copy.aboutTitle,
-    description: site.profile.bio || site.profile.about?.slice(0, 160),
+    description: site.profile.bio || (site.profile.about && summaryText(site.profile.about, displayOptions(site.settings.display_options).seoLength)),
     url: '/about',
     type: 'profile',
   }, site);

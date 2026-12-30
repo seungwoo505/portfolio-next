@@ -156,3 +156,9 @@ test('진행 여부 필드가 없는 이전 프로젝트의 명시적 상태는 
   const { tree } = await detail(t, 'projects', { status: 'in_progress' });
   assert.match(textContent(tree), /진행 중/);
 });
+
+test('보류 상태는 이전 진행 여부 표시가 남아 있어도 보존한다', async t => {
+  const { tree } = await detail(t, 'projects', { status: 'on_hold', is_ongoing: 1 });
+  assert.match(textContent(tree), /진행 보류/);
+  assert.doesNotMatch(textContent(tree), /진행 중/);
+});

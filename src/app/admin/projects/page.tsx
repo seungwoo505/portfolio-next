@@ -28,13 +28,19 @@ import {
   AdminListSkeleton,
   AdminPageLoading,
 } from '../components/AdminState';
+type AdminProject = Project & { auto_summary?: string };
+
+function projectDescription(project: AdminProject) {
+  return project.excerpt?.trim() || project.description?.trim() || project.auto_summary || '설명이 없습니다.';
+}
+
 /**
  * @description 프로젝트를 검색·필터링·관리할 수 있는 관리자 페이지입니다.
  * @returns {JSX.Element} 프로젝트 관리 페이지 컴포넌트.
  */
 export default function ProjectsPage() {
   const { isAuthenticated, isLoading } = useAdmin();
-  const [projects, setProjects] = useState<Project[]>([]);
+  const [projects, setProjects] = useState<AdminProject[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -55,7 +61,7 @@ export default function ProjectsPage() {
     try {
       setLoading(true);
       setLoadError(null);
-      const response = await fetchAllPages<Project>(
+      const response = await fetchAllPages<AdminProject>(
         ({ page, limit }) => authApi.get('/admin/projects', { page, limit }),
         { pageSize: 100 }
       );
@@ -154,7 +160,9 @@ export default function ProjectsPage() {
     const normalizedQuery = searchQuery.toLowerCase();
     const matchesSearch = !searchQuery || 
       project.title.toLowerCase().includes(normalizedQuery) ||
-      project.description.toLowerCase().includes(normalizedQuery) ||
+      project.description?.toLowerCase().includes(normalizedQuery) ||
+      project.excerpt?.toLowerCase().includes(normalizedQuery) ||
+      project.content_text?.toLowerCase().includes(normalizedQuery) ||
       (project.tags?.some(tag => {
         if (typeof tag === 'string') {
           return tag.toLowerCase().includes(normalizedQuery);
@@ -305,7 +313,7 @@ export default function ProjectsPage() {
                   const startDateLabel = formatDate(project.start_date);
                   const endDateLabel = project.end_date ? formatDate(project.end_date) : null;
                   const isPublished = Boolean(project.is_published);
-                  const description = project.excerpt || project.description || project.content_text?.slice(0, 160) || '설명이 없습니다.';
+                  const description = projectDescription(project);
                   return (
                     <article key={project.id} className="p-4">
                       <div className="flex items-center gap-3">
@@ -489,7 +497,7 @@ export default function ProjectsPage() {
                               {project.title}
                             </div>
                             <div className="text-sm text-slate-500 dark:text-slate-400 line-clamp-2">
-                              {project.excerpt || project.description || project.content_text?.slice(0, 160)}
+                              {projectDescription(project)}
                             </div>
                             <div className="flex items-center space-x-2 mt-1">
                               {project.project_url && (

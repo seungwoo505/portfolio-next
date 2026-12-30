@@ -7,7 +7,7 @@ import ContentTitle from "@/components/site/ContentTitle";
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { isProjectFlagEnabled, projectLinks, projectTechnologyNames } from '@/utils/project-state';
 import { contentDate, compareCards, isViewCount, projectSearchFields, projectSummary, textMatcher, type ProjectSummary } from "@/lib/content-summary";
-import { visibleCopy, resolveTechnologyFilters } from "@/lib/site-content";
+import { formatRange, visibleCopy, resolveTechnologyFilters } from "@/lib/site-content";
 import { listSize, profileGithub, searchEnabled } from "@/lib/public-settings";
 import ScrollProgress from "@/components/ScrollProgress";
 import { projectPreview } from "@/lib/project-preview";
@@ -218,15 +218,15 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
           <h1>{copy.projectsTitle}</h1>
           {copy.projectsIntro && <p className="whitespace-pre-line">{copy.projectsIntro}</p>}
         </header>
-        <section aria-label="프로젝트 검색 및 필터" className="mb-6 border-y border-zinc-200 py-4 sm:mb-8 sm:py-5 dark:border-zinc-800">
+        <section aria-label={copy.projectsFilters} className="mb-6 border-y border-zinc-200 py-4 sm:mb-8 sm:py-5 dark:border-zinc-800">
           <form action={`/projects#${RESULTS_ID}`} method="get" onSubmit={event => { if (!remaining && !error) event.preventDefault(); }}>
           <button type="submit" hidden />
           {selectedTechs.map(tech => <input key={tech} type="hidden" name="filter" value={tech} />)}
-          <ResponsiveListFilters id="project-list-filters" hasSearch={hasSearch} selectedCount={selectedTechs.length} sortLabel={sortLabel}>
+          <ResponsiveListFilters copy={copy} id="project-list-filters" hasSearch={hasSearch} selectedCount={selectedTechs.length} sortLabel={sortLabel}>
             <div className="field-with-hint">
             {hasSearch && (
               <label className="block w-full">
-                <span className="sr-only">프로젝트 검색</span>
+                <span className="sr-only">{copy.projectsSearchLabel}</span>
                 <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                   <circle cx="10.5" cy="10.5" r="7.5" /><path d="m16 16 5 5" />
                 </svg>
@@ -237,13 +237,13 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
             {hasSearch && <span className="field-hint" aria-hidden="true">{copy.projectsSearch}</span>}
             </div>
             <label className="block md:w-40">
-              <span className="sr-only">정렬</span>
-              <select name="sort" value={sortOrder} onChange={e => { setSortOrder(e.target.value as typeof sortOrder); setCurrentPage(1); }} className="field-input w-full" aria-label="프로젝트 정렬 방식 선택">
+              <span className="sr-only">{copy.listSort}</span>
+              <select name="sort" value={sortOrder} onChange={e => { setSortOrder(e.target.value as typeof sortOrder); setCurrentPage(1); }} className="field-input w-full" aria-label={copy.projectsSortLabel}>
                 {Object.entries(sortLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
             </label>
-          <div className="flex flex-wrap gap-2" role="group" aria-label="기술 스택 필터">
-            <button type="submit" name="reset" value="1" data-all-projects="true" aria-pressed={selectedTechs.length === 0} onClick={event => { event?.preventDefault(); setSelectedTechs([]); setCurrentPage(1); }} className="filter-chip">전체</button>
+          <div className="flex flex-wrap gap-2" role="group" aria-label={copy.projectsTechLabel}>
+            <button type="submit" name="reset" value="1" data-all-projects="true" aria-pressed={selectedTechs.length === 0} onClick={event => { event?.preventDefault(); setSelectedTechs([]); setCurrentPage(1); }} className="filter-chip">{copy.projectsAll}</button>
             {filterOptions.map(tech => <button type="submit" name="toggle" value={tech} key={tech} aria-pressed={selectedTechs.includes(tech)} onClick={event => { event?.preventDefault(); handleTechFilter(tech); }} className="filter-chip">{tech}</button>)}
           </div>
           </ResponsiveListFilters>
@@ -251,14 +251,14 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
           </form>
         </section>
 
-        <ListResultsStatus ready={!loading && !error} itemLabel="프로젝트" count={resultCount} sortLabel={sortLabel} searchQuery={searchQuery} selectedFilters={selectedTechs} page={currentPage} />
-        <section aria-label="프로젝트 목록" aria-busy={loading}>
+        <ListResultsStatus pageUnit={copy.pageUnit} ready={!loading && !error} itemLabel={copy.projectsItem} unit={copy.projectsUnit} count={resultCount} sortLabel={sortLabel} searchQuery={searchQuery} selectedFilters={selectedTechs} page={currentPage} />
+        <section aria-label={copy.projectsListLabel} aria-busy={loading}>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <h2 id={RESULTS_ID} ref={resultsHeading} tabIndex={-1} className="text-lg font-semibold">프로젝트 <span className="muted-text ml-1 text-sm font-normal">{loading ? copy.listLoading : `${resultCount}개`}</span></h2>
+            <h2 id={RESULTS_ID} ref={resultsHeading} tabIndex={-1} className="text-lg font-semibold">{copy.projectsItem} <span className="muted-text ml-1 text-sm font-normal">{loading ? copy.listLoading : `${resultCount}${copy.projectsUnit}`}</span></h2>
             {selectedTechs.length > 0 && <p className="muted-text text-sm">{copy.techSelection}</p>}
           </div>
           {loading ? (
-            <div className="grid gap-8 md:grid-cols-2"><span className="sr-only">프로젝트를 불러오는 중입니다.</span>{[0, 1].map(index => <div key={index} className="surface-card overflow-hidden motion-safe:animate-pulse"><div className="aspect-[16/10] bg-zinc-100 dark:bg-zinc-800" /><div className="space-y-4 p-6"><div className="h-6 w-2/3 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-4 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-4 w-3/4 rounded bg-zinc-100 dark:bg-zinc-800" /></div></div>)}</div>
+            <div className="grid gap-8 md:grid-cols-2"><span className="sr-only">{copy.projectsLoading}</span>{[0, 1].map(index => <div key={index} className="surface-card overflow-hidden motion-safe:animate-pulse"><div className="aspect-[16/10] bg-zinc-100 dark:bg-zinc-800" /><div className="space-y-4 p-6"><div className="h-6 w-2/3 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-4 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-4 w-3/4 rounded bg-zinc-100 dark:bg-zinc-800" /></div></div>)}</div>
           ) : error ? (
             <div className="surface-card p-8 sm:p-12" role="alert"><h3 className="text-xl font-semibold">{copy.projectListFailure}</h3><p className="muted-text mt-3">{error} {copy.listRetryHint}</p><a href={getPageHref(requestedPage).split('#')[0]} className="action-secondary mt-6">{copy.retryAction}</a></div>
           ) : filteredProjects.length === 0 ? (
@@ -275,7 +275,7 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
                 return (
                   <article data-reveal data-layout-id={project.id} data-project-card={project.slug} key={project.id}
                     className="project-card surface-card group flex min-w-0 flex-col overflow-hidden">
-                    <Link data-project-link={project.slug} {...listDetailLink(href, 'cover')} aria-label={`${project.title} 상세 보기`} className="block overflow-hidden border-b border-zinc-200 dark:border-zinc-800">
+                    <Link data-project-link={project.slug} {...listDetailLink(href, 'cover')} aria-label={`${project.title} ${copy.projectsCoverAction}`} className="block overflow-hidden border-b border-zinc-200 dark:border-zinc-800">
                       <ProjectCoverImage transitionKey={project.slug} src={projectPreview(project.thumbnail_image, original)} alt=""
                         className="project-cover aspect-[16/10] w-full" fitPortrait
                         sizes="(min-width: 1440px) 600px, (min-width: 1024px) calc(43vw - 1rem), (min-width: 768px) calc(45vw - 1rem), 88vw"
@@ -291,7 +291,7 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
                           <ContentTitle>{project.title}</ContentTitle>
                         </Link>
                       </h3>
-                      <p className="muted-text mt-3 line-clamp-3 text-sm leading-7">{project.excerpt || project.description || summaryText(project.content_text || '', display.projectLength)}</p>
+                      <p className="muted-text mt-3 line-clamp-3 text-sm leading-7">{project.excerpt?.trim() || project.description?.trim() || summaryText(project.content_text || '', display.projectLength)}</p>
                       {techList.length > 0 && <div className="mt-5 flex flex-wrap gap-2">{techList.map((tech, techIndex) => <span key={`${tech}-${techIndex}`} className="tag">{tech}</span>)}</div>}
                       <div className="flex-1 min-h-5" /><div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 pt-2 text-sm dark:border-zinc-800">
                         <Link data-project-link={project.slug} {...listDetailLink(href, 'action')} aria-label={`${copy.projectAction}: ${project.title}`} className="inline-flex min-h-11 items-center gap-1 font-semibold text-teal-700 hover:underline dark:text-teal-400">{copy.projectAction} <span aria-hidden="true">→</span></Link>
@@ -307,7 +307,7 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
               })}
             </AnimatedList>
           )}
-          {!loading && !error && totalPages > 1 && <div className="mt-12"><Pagination previousLabel={copy.listPrev} nextLabel={copy.listNext} currentPage={currentPage} totalPages={totalPages} getPageHref={getPageHref} onPageChange={remaining ? undefined : handlePageChange} /><p className="muted-text mt-4 text-center text-sm">총 {resultCount}개의 프로젝트 중 {(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, resultCount)}번째 프로젝트</p></div>}
+          {!loading && !error && totalPages > 1 && <div className="mt-12"><Pagination navigationLabel={copy.pageNavigation} pageUnit={copy.pageUnit} previousLabel={copy.listPrev} nextLabel={copy.listNext} currentPage={currentPage} totalPages={totalPages} getPageHref={getPageHref} onPageChange={remaining ? undefined : handlePageChange} /><p className="muted-text mt-4 text-center text-sm">{formatRange(copy.projectsRange, resultCount, currentPage, pageSize)}</p></div>}
         </section>
         {copy.projectsContactTitle && <section className="mt-20 flex flex-col gap-6 border-t border-zinc-200 pt-10 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-800">
           <div>

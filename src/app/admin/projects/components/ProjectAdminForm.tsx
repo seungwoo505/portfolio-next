@@ -19,6 +19,7 @@ import SummaryLengthHint from "../../components/SummaryLengthHint";
 import SearchMetadataFields from "../../components/SearchMetadataFields";
 import EditorToolbar from "../../components/EditorToolbar";
 import { handleEditorFormKeyDown } from "../../components/editor-form-keyboard";
+import { requiresStartDate } from "./project-form";
 import { preprocessProjectContentForAI } from "./projectFormUtils";
 
 const BlockContentEditor = dynamic(
@@ -166,7 +167,7 @@ export default function ProjectAdminForm({
               </div>
               <div>
                 <label htmlFor="project-description" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                  한 줄 소개 *
+                  한 줄 소개 (선택)
                 </label>
                 <textarea
                   id="project-description"
@@ -342,6 +343,7 @@ export default function ProjectAdminForm({
                     setFormData(prev => ({ ...prev, status: event.target.value as AdminProjectForm['status'] }))}>
                     <option value="planned">기획 단계</option>
                     <option value="in_progress">진행 중</option>
+                    <option value="on_hold">진행 보류</option>
                     <option value="completed">개발 완료</option>
                   </select>
                 </label>
@@ -425,7 +427,7 @@ export default function ProjectAdminForm({
                   />
                   <div className="flex justify-between items-center mt-1">
                     <span className="text-xs text-slate-500 dark:text-slate-400">
-                      프로젝트 목록에 표시됩니다.
+                      요약을 비우면 한 줄 소개를 표시합니다. 둘 다 비우면 사이트 콘텐츠에 설정한 길이로 본문을 자동 요약합니다.
                     </span>
                     <SummaryLengthHint length={formData.excerpt.length} />
                   </div>
@@ -595,12 +597,12 @@ export default function ProjectAdminForm({
               <div className="space-y-4">
                 <div>
                   <label htmlFor="project-start-date" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                    시작일 {formData.status !== 'planned' && <span aria-hidden="true">*</span>}
+                    시작일 {requiresStartDate(formData.status) && <span aria-hidden="true">*</span>}
                   </label>
                   <input
                     id="project-start-date"
                     type="date"
-                    required={formData.status !== 'planned'}
+                    required={requiresStartDate(formData.status)}
                     value={formData.start_date}
                     onChange={(event) =>
                       setFormData((prev) => ({

@@ -472,3 +472,23 @@ test('문의 입력 안내와 통신 실패 문구를 관리자가 바꿀 수 �
   await env.harness.flush();
   assert.deepEqual(env.notices, [['error', '잠시 후 전송해 주세요']]);
 });
+
+for (const [status, key] of [[409, 'contactDuplicate'], [429, 'contactRateLimit']]) {
+  test('문의 입력 제한과 전송 오류에 저장한 안내를 표시한다 ' + status, async t => {
+    const client = new ApiClient('http://127.0.0.1:4319');
+    t.mock.method(globalThis, 'fetch', async () => Response.json({ success: false, code: status === 409 ? 'CONTACT_DUPLICATE' : undefined, message: '이전 서버 안내' }, { status }));
+    const env = await setup(t, {
+      settings: { page_content: { [key]: '설정한 안내', contactLength: '최대 {{limit}}자' } },
+      sendMessage: body => client.post('/contact', body),
+    });
+    await env.change('name', '가'.repeat(121));
+    assert.equal(env.messages.name, '최대 120자');
+    await env.change('name', '테스터');
+    await env.change('email', 'local@example.test');
+    await env.change('message', '다시 전송할 문의');
+    await env.form().props.onSubmit({ preventDefault() {} });
+    await env.harness.flush();
+    assert.equal(env.input('message').props.value, '다시 전송할 문의');
+    assert.deepEqual(env.notices, [['error', '설정한 안내']]);
+  });
+}

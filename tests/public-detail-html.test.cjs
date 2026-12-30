@@ -85,6 +85,17 @@ async function renderDetail(section, content, settings = {}) {
   return renderToStaticMarkup(await route.default({ params: Promise.resolve({ slug: detail.slug }) }));
 }
 
+test('프로젝트 상세도 목록과 같은 이전 본문 열에서 자동 요약과 검색 설명을 만든다', async () => {
+  const { JSDOM } = require('jsdom');
+  for (const field of ['detailed_description', 'long_description']) {
+    const html = await renderDetail('projects', { excerpt: null, description: null, [field]: '<p>' + '이'.repeat(222) + '</p>' },
+      { display_options: { projectLength: 31, seoLength: 49 } });
+    const doc = new JSDOM(html).window.document;
+    assert.equal(doc.querySelector('.page-intro')?.textContent, '이'.repeat(31));
+    assert.equal(JSON.parse(doc.querySelector('script[type="application/ld+json"]').textContent).description, '이'.repeat(49));
+  }
+});
+
 test('블로그 상세는 작성일과 발행일이 다르면 발행일을 서울 시간으로 표시한다', async () => {
   const html = await renderDetail('blog', { published_at: '2026-04-08T22:45:00Z', content: '본문' });
   assert.match(html, /<time dateTime="2026-04-08T22:45:00Z">2026년 4월 9일<\/time>/i);
@@ -175,3 +186,24 @@ test('상세의 경로와 통계 문구는 사이트 콘텐츠를 따른다', as
     if (section === 'blog') assert.ok(html.includes('12분 소요'));
   }
 });
+
+for (const section of ['blog', 'projects']) {
+  test(section + ' 검색 메타데이터와 구조화 데이터는 같은 자동 설명을 쓰고 첫 HTML에도 설정한 목차를 표시한다', async () => {
+    const { JSDOM } = require('jsdom');
+    const data = { id: '1', slug: 'summary', title: '제목', tags: [], skills: [],
+      content_text: '가'.repeat(600), content_html: '<h2>소제목</h2><p>본문</p>' };
+    const display_options = { seoLength: 42, projectLength: 31, tocMinLength: 0, tocMinHeadings: 1 };
+    const route = loadWithMocks(path.resolve(__dirname, '../src/app/(site)/' + section + '/[slug]/page.tsx'), {
+      '@/lib/public-site-data': require('./helpers/public-site.cjs')({ display_options }),
+      '@/lib/server-fetch': { serverFetch: async () => ({ success: true, data }) },
+    });
+    const props = { params: Promise.resolve({ slug: data.slug }) };
+    const meta = await route.generateMetadata(props);
+    assert.equal(meta.description, '가'.repeat(42));
+    assert.equal(meta.openGraph.description, meta.description);
+    const doc = new JSDOM(renderToStaticMarkup(await route.default(props))).window.document;
+    assert.equal(JSON.parse(doc.querySelector('script[type="application/ld+json"]').textContent).description, meta.description);
+    assert.equal(doc.querySelector('details nav a').textContent, '소제목');
+    if (section === 'projects') assert.equal(doc.querySelector('.page-intro').textContent, '가'.repeat(31));
+  });
+}

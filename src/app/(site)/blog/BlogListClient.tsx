@@ -1,5 +1,5 @@
 "use client";
-import { pageCopy, readLimit } from '@/lib/site-content';
+import { formatRange, pageCopy, readLimit } from '@/lib/site-content';
 import { displayOptions } from '@/lib/display-options';
 import { summaryText } from '@/lib/content-summary';
 import Link from "next/link";
@@ -244,15 +244,15 @@ export default function BlogListClient({ featured = [], initialList, initialQuer
             ))}</ul>
           </section>
         )}
-        <section aria-label="블로그 검색 및 필터" className="mb-6 border-y border-zinc-200 py-4 sm:mb-8 sm:py-5 dark:border-zinc-800">
+        <section aria-label={copy.blogFilters} className="mb-6 border-y border-zinc-200 py-4 sm:mb-8 sm:py-5 dark:border-zinc-800">
           <form action={`/blog#${RESULTS_ID}`} method="get" onSubmit={event => { if (!remaining && !error) event.preventDefault(); }}>
           <button type="submit" hidden />
           {selectedTags.map(tag => <input key={tag} type="hidden" name="filter" value={tag} />)}
-          <ResponsiveListFilters id="blog-list-filters" selectedCount={selectedTags.length} hasSearch={hasSearch} sortLabel={sortLabel}>
+          <ResponsiveListFilters copy={copy} id="blog-list-filters" selectedCount={selectedTags.length} hasSearch={hasSearch} sortLabel={sortLabel}>
             <div className="field-with-hint">
             {hasSearch && (
               <label className="block w-full">
-                <span className="sr-only">글 검색</span>
+                <span className="sr-only">{copy.blogSearchLabel}</span>
                 <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                   <circle cx="10.5" cy="10.5" r="7.5" /><path d="m16 16 5 5" />
                 </svg>
@@ -262,16 +262,16 @@ export default function BlogListClient({ featured = [], initialList, initialQuer
             )}
             {hasSearch && <span className="field-hint" aria-hidden="true">{copy.blogSearch}</span>}
             </div>
-            <label className="block md:w-40"><span className="sr-only">정렬</span><select name="sort" value={sortOrder} onChange={e => { setSortOrder(e.target.value as typeof sortOrder); setCurrentPage(1); }} aria-label="블로그 정렬 방식 선택" className="field-input w-full">{Object.entries(sortLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-          <div className="flex flex-wrap gap-2" role="group" aria-label="블로그 태그 필터"><button type="submit" name="reset" value="1" onClick={event => { event?.preventDefault(); clearAllTags(); }} data-all-posts="true" aria-pressed={selectedTags.length === 0} className="filter-chip">모든 글</button>{tags.map(tag => <button type="submit" name="toggle" value={tag.slug} key={tag.id} onClick={event => { event?.preventDefault(); handleTagToggle(tag.slug); }} data-blog-tag="true" aria-pressed={selectedTags.includes(tag.slug)} className="filter-chip">{tag.name}{!remaining && tag.post_count ? ` (${tag.post_count})` : ''}</button>)}</div>
+            <label className="block md:w-40"><span className="sr-only">{copy.listSort}</span><select name="sort" value={sortOrder} onChange={e => { setSortOrder(e.target.value as typeof sortOrder); setCurrentPage(1); }} aria-label={copy.blogSortLabel} className="field-input w-full">{Object.entries(sortLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+          <div className="flex flex-wrap gap-2" role="group" aria-label={copy.blogTagsLabel}><button type="submit" name="reset" value="1" onClick={event => { event?.preventDefault(); clearAllTags(); }} data-all-posts="true" aria-pressed={selectedTags.length === 0} className="filter-chip">{copy.blogAll}</button>{tags.map(tag => <button type="submit" name="toggle" value={tag.slug} key={tag.id} onClick={event => { event?.preventDefault(); handleTagToggle(tag.slug); }} data-blog-tag="true" aria-pressed={selectedTags.includes(tag.slug)} className="filter-chip">{tag.name}{!remaining && tag.post_count ? ` (${tag.post_count})` : ''}</button>)}</div>
           </ResponsiveListFilters>
           <button type="submit" className="list-filter-native-submit filter-chip mt-4">{copy.listApply}</button>
           </form>
         </section>
-        <ListResultsStatus ready={!loading && !error} itemLabel="글" unit="편" count={resultCount} sortLabel={sortLabel} searchQuery={searchQuery} selectedFilters={selectedTags} page={currentPage} />
-        <section aria-label="블로그 목록" aria-busy={loading}>
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 id={RESULTS_ID} ref={resultsHeading} tabIndex={-1} className="text-lg font-semibold">글 <span className="muted-text ml-1 text-sm font-normal">{loading ? copy.listLoading : `${resultCount}편`}</span></h2>{selectedTags.length > 0 && <p className="muted-text text-sm">{copy.tagSelection}</p>}</div>
-          {loading ? <div className="divide-y divide-zinc-200 dark:divide-zinc-800"><span className="sr-only">글을 불러오는 중입니다.</span>{[0, 1, 2].map(index => <div key={index} className="space-y-4 py-9 motion-safe:animate-pulse"><div className="h-3 w-24 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-6 w-2/3 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-4 w-4/5 rounded bg-zinc-100 dark:bg-zinc-800" /></div>)}</div> : error ? <div className="surface-card p-8 sm:p-12" role="alert"><h3 className="text-xl font-semibold">{copy.blogListFailure}</h3><p className="muted-text mt-3">{error} {copy.listRetryHint}</p><a href={getPageHref(requestedPage).split('#')[0]} className="action-secondary mt-6">{copy.retryAction}</a></div> : paginatedPosts.length > 0 ? (
+        <ListResultsStatus pageUnit={copy.pageUnit} ready={!loading && !error} itemLabel={copy.blogItem} unit={copy.blogUnit} count={resultCount} sortLabel={sortLabel} searchQuery={searchQuery} selectedFilters={selectedTags} page={currentPage} />
+        <section aria-label={copy.blogListLabel} aria-busy={loading}>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 id={RESULTS_ID} ref={resultsHeading} tabIndex={-1} className="text-lg font-semibold">{copy.blogItem} <span className="muted-text ml-1 text-sm font-normal">{loading ? copy.listLoading : `${resultCount}${copy.blogUnit}`}</span></h2>{selectedTags.length > 0 && <p className="muted-text text-sm">{copy.tagSelection}</p>}</div>
+          {loading ? <div className="divide-y divide-zinc-200 dark:divide-zinc-800"><span className="sr-only">{copy.blogLoading}</span>{[0, 1, 2].map(index => <div key={index} className="space-y-4 py-9 motion-safe:animate-pulse"><div className="h-3 w-24 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-6 w-2/3 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-4 w-4/5 rounded bg-zinc-100 dark:bg-zinc-800" /></div>)}</div> : error ? <div className="surface-card p-8 sm:p-12" role="alert"><h3 className="text-xl font-semibold">{copy.blogListFailure}</h3><p className="muted-text mt-3">{error} {copy.listRetryHint}</p><a href={getPageHref(requestedPage).split('#')[0]} className="action-secondary mt-6">{copy.retryAction}</a></div> : paginatedPosts.length > 0 ? (
             <AnimatedList items={paginatedPosts.map(post => post.id)} className="divide-y divide-zinc-200 dark:divide-zinc-800">
               {paginatedPosts.map(post => {
                 const href = `/blog/${encodeURIComponent(post.slug)}`;
@@ -299,7 +299,7 @@ export default function BlogListClient({ featured = [], initialList, initialQuer
               })}
             </AnimatedList>
           ) : <EmptyList copy={copy} href="/blog" filtered={Boolean(searchQuery.trim() || selectedTags.length)} hasSearch={hasSearch} />}
-          {!loading && !error && totalPages > 1 && <div className="mt-10 border-t border-zinc-200 pt-10 dark:border-zinc-800"><Pagination previousLabel={copy.listPrev} nextLabel={copy.listNext} currentPage={currentPage} totalPages={totalPages} getPageHref={getPageHref} onPageChange={remaining ? undefined : handlePageChange} /><p className="muted-text mt-4 text-center text-sm">전체 글 {resultCount}편 중 {(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, resultCount)}번째 글</p></div>}
+          {!loading && !error && totalPages > 1 && <div className="mt-10 border-t border-zinc-200 pt-10 dark:border-zinc-800"><Pagination navigationLabel={copy.pageNavigation} pageUnit={copy.pageUnit} previousLabel={copy.listPrev} nextLabel={copy.listNext} currentPage={currentPage} totalPages={totalPages} getPageHref={getPageHref} onPageChange={remaining ? undefined : handlePageChange} /><p className="muted-text mt-4 text-center text-sm">{formatRange(copy.blogRange, resultCount, currentPage, pageSize)}</p></div>}
         </section>
       </div>
     </>

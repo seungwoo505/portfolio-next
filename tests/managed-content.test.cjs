@@ -15,7 +15,7 @@ const defaults = {
     enabled: false, noSubject: '(제목 없음)', senderName: '테스트', owner: '', sender: '',
     visitorSubject: '문의 접수', visitorBody: '{{name}} 님, {{message}}', ownerSubject: '{{subject}}', ownerBody: '{{message}}',
   },
-  ai_settings: { summaryLength: 160, keywordCount: 10, priorityKeywords: ['개발'], model: '', techTerms: ['Node.js'], fallbackKeywords: ['기술'] },
+  ai_settings: { summaryPrompt: '기본 요약', keywordPrompt: '기본 키워드', summaryLength: 160, keywordCount: 10, priorityKeywords: ['개발'], model: '', techTerms: ['Node.js'], fallbackKeywords: ['기술'] },
 };
 const draft = (data = {}) => readDraft(data, defaults);
 
@@ -173,4 +173,46 @@ test('기존 발송 설정은 두 스위치에 반영되고 개별 선택은 비
     switches()[enabled ? 1 : 0].props.onChange({ target: { checked: false } });
     assert.equal(after.mail_settings.enabled, false);
   }
+});
+
+test('화면 문구와 숫자 자리 표시는 복원·검증 후 기준값과 함께 저장한다', () => {
+  const before = draft();
+  const changed = structuredClone(before);
+  changed.page_content.tocCount = '목차 {{count}}곳';
+  changed.page_content.contactLength = '최대 {{limit}}자';
+  changed.page_content.setting_site_title = '포트폴리오 이름';
+  assert.equal(validateDraft(changed, defaults), undefined);
+  const payload = serializeDraft(changed, before);
+  assert.equal(payload.page_content.value.setting_site_title, '포트폴리오 이름');
+  assert.equal(draft(payload).page_content.tocCount, '목차 {{count}}곳');
+  for (const invalid of ['수 없음', '{{limit}}개', '{{count}} {{typo}}']) {
+    changed.page_content.tocCount = invalid;
+    assert.equal(validateDraft(changed, defaults)[0], 'messages');
+  }
+  changed.page_content.tocCount = defaultCopy.tocCount;
+  changed.page_content.setting_site_title = ' ';
+  assert.equal(validateDraft(changed, defaults)[0], 'settings');
+});
+
+test('글 표시 기준과 공유 이미지의 선택값은 분리하여 검증하고 AI 지침은 비공개로 저장한다', () => {
+  const before = draft({ ai_settings: { value: { model: 'legacy' } } });
+  assert.equal(before.ai_settings.model, 'legacy');
+  assert.equal(before.ai_settings.summaryPrompt, defaults.ai_settings.summaryPrompt);
+  for (const [field, value, panel] of [
+    ['tocMinLength', -1, 'lists'], ['tocMinHeadings', 0, 'lists'], ['wordsPerMinute', NaN, 'lists'],
+    ['minReadingTime', 0, 'lists'], ['commentsPerPage', 51, 'lists'], ['seoLength', 501, 'sharing'],
+    ['ogTitleLength', 0, 'sharing'], ['ogLayout', 'bad', 'sharing'], ['ogForeground', 'red', 'sharing'],
+  ]) {
+    const changed = structuredClone(before);
+    changed.display_options[field] = value;
+    assert.equal(validateDraft(changed, defaults)[0], panel);
+  }
+  const changed = structuredClone(before);
+  changed.ai_settings.summaryPrompt = '모의 지침\n두 번째 줄';
+  const stored = serializeDraft(cleanDraft(changed), before);
+  assert.equal(stored.ai_settings.value.summaryPrompt, changed.ai_settings.summaryPrompt);
+  assert.equal(stored.ai_settings.is_public, false);
+  assert.equal(stored.page_content, undefined);
+  changed.ai_settings.keywordPrompt = ' ';
+  assert.equal(validateDraft(changed, defaults)[0], 'ai');
 });

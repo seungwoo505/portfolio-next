@@ -19,7 +19,7 @@ import type { ClientHomeProps, HomePost, HomeProject, HomeSection, HomeSkill } f
 
 const VIEW_COUNT_REFRESH_INTERVAL_MS = 60_000;
 const featuredQuery = (limit: number) => ({ limit, featured: true, view: 'list', projection: 'home' } as const);
-const SECTION_LABELS = { profile: '프로필을', blog: '개발 기록을', projects: '프로젝트를', skills: '기술 정보를' };
+const failureKeys = { profile: 'homeProfileFailure', blog: 'homeBlogFailure', projects: 'homeProjectsFailure', skills: 'homeSkillsFailure' } as const;
 
 export default function ClientHome({
   blogPosts: initialBlogPosts, projects: initialProjects, skills: initialSkills,
@@ -131,25 +131,25 @@ export default function ClientHome({
   }, [showBlog, showProjects, postsLimit, projectsLimit, display.showViews]);
 
   const categorizedSkills = useMemo(() => skills.reduce<Record<string, HomeSkill[]>>((groups, skill) => {
-    const category = skill.category_name || '기타';
+    const category = skill.category_name || copy.skillOther;
     (groups[category] ||= []).push(skill);
     return groups;
-  }, Object.create(null)), [skills]);
+  }, Object.create(null)), [skills, copy.skillOther]);
   const currentSkills = activeSkillTab === 'all' ? skills : categorizedSkills[activeSkillTab] || [];
   const featuredProjects = projects.filter(project => project.featured);
 
   function notice(section: HomeSection) {
     return <Container className="py-6">
       <div role="alert" className="surface-card flex flex-wrap items-center justify-between gap-3 p-5 text-sm">
-        {SECTION_LABELS[section]} 불러오지 못했습니다.
+        {copy[failureKeys[section]]}
         <button type="button" className="action-secondary" disabled={pending.includes(section)} onClick={() => retry(section)}>
-          {pending.includes(section) ? '불러오는 중' : '다시 시도'}
+          {pending.includes(section) ? copy.listLoading : copy.retryAction}
         </button>
       </div>
     </Container>;
   }
 
-  if (error) return <HomeErrorState />;
+  if (error) return <HomeErrorState copy={copy} />;
   const waiting = isDataLoading && !contributions?.length && !allPullRequests;
   const empty = !waiting && !showProfile && !visible('contact') &&
     !(showBlog && (blogPosts.length || failed.includes('blog'))) &&
@@ -207,7 +207,7 @@ export default function ClientHome({
         <button type="button" className="action-secondary" onClick={() => window.location.reload()}>{copy.retryAction}</button>
       </div>
     </Container>}
-    {waiting && <HomeLoadingState />}
+    {waiting && <HomeLoadingState copy={copy} />}
     {sections.map(({ id, visible }) => visible && (!waiting || id === 'hero' || id === 'contact') &&
       <Fragment key={id}>{content[id]}</Fragment>)}
   </>;

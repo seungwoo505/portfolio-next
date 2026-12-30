@@ -111,7 +111,7 @@ export interface AdminProjectForm {
   end_date: string;
   is_featured: boolean;
   is_published: boolean;
-  status: 'planned' | 'in_progress' | 'completed';
+  status: 'planned' | 'in_progress' | 'on_hold' | 'completed';
   is_operating: boolean;
   period_label: string;
   legacy_cover_file: string;

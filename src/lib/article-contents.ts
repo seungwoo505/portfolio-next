@@ -1,3 +1,7 @@
+import { defaultDisplay, type DisplayOptions } from './display-options';
+
+export type TocOptions = Pick<DisplayOptions, 'showToc' | 'tocMinLength' | 'tocMinHeadings'>;
+
 export interface ArticleContentsItem {
   id: string;
   text: string;
@@ -22,18 +26,18 @@ function headingId(text: string) {
 }
 
 /** 이미 정화되어 렌더된 본문만 읽고 목차가 필요한 경우 앵커 속성을 준비한다. */
-export function prepareArticleContents(content: HTMLElement): {
+export function prepareArticleContents(content: HTMLElement, options: TocOptions = defaultDisplay): {
   items: ArticleContentsItem[];
   cleanup: () => void;
 } {
   const empty = { items: [], cleanup: () => {} };
-  if (normalizeText(content.textContent || '').length < 1200) return empty;
+  if (!options.showToc || normalizeText(content.textContent || '').length < options.tocMinLength) return empty;
 
   const headings = Array.from(content.querySelectorAll<HTMLElement>('h2, h3'))
     .filter(element => !element.closest('[hidden], [aria-hidden="true"]'))
     .map(element => ({ element, text: normalizeText(element.textContent || '') }))
     .filter(heading => heading.text.length > 0);
-  if (headings.length < 3) return empty;
+  if (headings.length < options.tocMinHeadings) return empty;
 
   const targets = new Set(headings.map(heading => heading.element));
   const reserved = new Set<string>();

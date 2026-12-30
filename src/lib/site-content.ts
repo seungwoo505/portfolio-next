@@ -1,3 +1,4 @@
+import { settingDescriptions, settingFields } from './setting-descriptions';
 import { SITE_URL } from './site-config';
 import type { SiteSettings } from '@/types';
 
@@ -27,6 +28,104 @@ export const contactDefaults = {
 };
 
 export const defaultCopy = {
+  ...settingDescriptions,
+  navSkip: '본문으로 바로가기',
+  navHome: '홈',
+  navDesktop: '주요 메뉴',
+  navMobile: '모바일 메뉴',
+  navOpen: '메뉴 열기',
+  navClose: '메뉴 닫기',
+  navTheme: '테마 전환',
+  navDark: '다크 모드로 전환',
+  navLight: '라이트 모드로 전환',
+  navFooter: '푸터 메뉴',
+  filtersLabel: '필터',
+  filtersOpen: '열기',
+  filtersClose: '닫기',
+  filtersSelection: '{{count}}개 선택',
+  filtersCount: '{{count}}개',
+  filtersSelectedLabel: '선택 {{count}}개',
+  filterAll: '전체',
+  listSort: '정렬',
+  pageUnit: '페이지',
+  pageNavigation: '페이지 이동',
+  blogAll: '모든 글',
+  blogItem: '글',
+  blogUnit: '편',
+  blogRange: '전체 글 {{count}}편 중 {{start}}–{{end}}번째 글',
+  blogFilters: '블로그 검색 및 필터',
+  blogSearchLabel: '글 검색',
+  blogSortLabel: '블로그 정렬 방식 선택',
+  blogTagsLabel: '블로그 태그 필터',
+  blogListLabel: '블로그 목록',
+  blogLoading: '글을 불러오는 중입니다.',
+  projectsAll: '전체',
+  projectsItem: '프로젝트',
+  projectsUnit: '개',
+  projectsRange: '총 {{count}}개의 프로젝트 중 {{start}}–{{end}}번째 프로젝트',
+  projectsFilters: '프로젝트 검색 및 필터',
+  projectsSearchLabel: '프로젝트 검색',
+  projectsSortLabel: '프로젝트 정렬 방식 선택',
+  projectsTechLabel: '기술 스택 필터',
+  projectsListLabel: '프로젝트 목록',
+  projectsLoading: '프로젝트를 불러오는 중입니다.',
+  projectsCoverAction: '상세 보기',
+  tocTitle: '목차',
+  tocCount: '{{count}}개 항목',
+  tocLabel: '이 글의 목차',
+  breadcrumbLabel: '현재 위치',
+  blogBodyLabel: '글 본문',
+  blogBodyLoading: '본문을 불러오는 중입니다.',
+  blogDetailLoading: '글을 불러오는 중...',
+  projectDetailLoading: '프로젝트를 불러오는 중...',
+  projectTagsLabel: '사용 기술과 태그',
+  projectBodyLabel: '프로젝트 상세',
+  projectBodyLoading: '프로젝트 내용을 렌더링하는 중입니다.',
+  homeProfileFailure: '프로필을 불러오지 못했습니다.',
+  homeBlogFailure: '개발 기록을 불러오지 못했습니다.',
+  homeProjectsFailure: '프로젝트를 불러오지 못했습니다.',
+  homeSkillsFailure: '기술 정보를 불러오지 못했습니다.',
+  homePrFailure: '오픈소스 기여를 불러오지 못했습니다.',
+  homeFailure: '데이터를 불러올 수 없습니다.',
+  homeLoading: '페이지를 불러오고 있습니다.',
+  homeSkillsAll: '전체',
+  homeSkillsCategory: '기술 분류',
+  skillOther: '기타',
+  profileAlt: '프로필',
+  newTab: '새 탭에서 열기',
+  prOpen: '진행 중',
+  prMerged: '병합됨',
+  prClosed: '종료됨',
+  prListLabel: '대표 PR',
+  prLinkLabel: '풀 리퀘스트 보기 (새 탭)',
+  prNewTab: '(새 탭)',
+  experienceWork: '직장',
+  experienceEducation: '교육',
+  experienceVolunteer: '봉사활동',
+  experienceCertification: '자격증',
+  experienceProject: '프로젝트',
+  experienceOther: '기타',
+  periodCurrent: '현재',
+  periodEnded: '종료',
+  contactLength: '{{limit}}자 이내로 입력해 주세요.',
+  contactDuplicate: '같은 문의가 이미 접수되었습니다.',
+  contactRateLimit: '문의 요청이 너무 많습니다. 잠시 후 다시 시도해주세요.',
+  contactSuccessFallback: '문의가 접수됐습니다.',
+  settingsLabel: '사이트 정보',
+  settingsTitle: '사이트 설정',
+  settingsMeta: '포트폴리오에 적용된 공개 사이트 설정을 확인합니다.',
+  settingsIntro: '운영자가 공개한 설정과 현재 적용된 값을 확인할 수 있습니다.',
+  settingsInfo: '사이트 정보',
+  settingsContact: '연락처 및 소셜',
+  settingsDesign: '디자인',
+  settingsFeatures: '기능',
+  settingsUnset: '설정되지 않음',
+  settingsOn: '활성화',
+  settingsOff: '비활성화',
+  settingsLoadFailure: '공개 설정을 불러오지 못했습니다.',
+  settingsReload: '다시 확인',
+  settingsEmpty: '표시할 공개 설정이 없습니다.',
+  settingsNote: '이 페이지는 사이트의 공개 설정 정보를 보여줍니다. 설정을 변경하려면 관리자 계정으로 로그인하여 관리자 페이지를 이용해 주세요.',
   sortPublished: '발행일순',
   sortCreated: '생성일순',
   sortRegistered: '등록일순',
@@ -228,6 +327,27 @@ export const defaultCopy = {
 export type PageCopy = typeof defaultCopy;
 export type CopyKey = keyof PageCopy;
 export const requiredText = new Set<CopyKey>([
+  ...settingFields,
+  'navSkip', 'navHome', 'navDesktop', 'navMobile', 'navOpen',
+  'navClose', 'navTheme', 'navDark', 'navLight', 'navFooter',
+  'filtersLabel', 'filtersOpen', 'filtersClose', 'filtersSelection', 'filtersCount',
+  'filtersSelectedLabel', 'filterAll', 'listSort', 'pageUnit', 'pageNavigation',
+  'blogAll', 'blogItem', 'blogUnit', 'blogRange', 'blogFilters',
+  'blogSearchLabel', 'blogSortLabel', 'blogTagsLabel', 'blogListLabel', 'blogLoading',
+  'projectsAll', 'projectsItem', 'projectsUnit', 'projectsRange', 'projectsFilters',
+  'projectsSearchLabel', 'projectsSortLabel', 'projectsTechLabel', 'projectsListLabel', 'projectsLoading',
+  'projectsCoverAction', 'tocTitle', 'tocCount', 'tocLabel', 'breadcrumbLabel',
+  'blogBodyLabel', 'blogBodyLoading', 'blogDetailLoading', 'projectDetailLoading', 'projectTagsLabel',
+  'projectBodyLabel', 'projectBodyLoading', 'homeProfileFailure', 'homeBlogFailure', 'homeProjectsFailure',
+  'homeSkillsFailure', 'homePrFailure', 'homeFailure', 'homeLoading', 'homeSkillsAll',
+  'homeSkillsCategory', 'skillOther', 'profileAlt', 'newTab', 'prOpen',
+  'prMerged', 'prClosed', 'prListLabel', 'prLinkLabel', 'prNewTab',
+  'experienceWork', 'experienceEducation', 'experienceVolunteer', 'experienceCertification', 'experienceProject',
+  'experienceOther', 'periodCurrent', 'periodEnded', 'contactLength', 'contactDuplicate',
+  'contactRateLimit', 'contactSuccessFallback', 'settingsLabel', 'settingsTitle', 'settingsMeta',
+  'settingsIntro', 'settingsInfo', 'settingsContact', 'settingsDesign', 'settingsFeatures',
+  'settingsUnset', 'settingsOn', 'settingsOff', 'settingsLoadFailure', 'settingsReload',
+  'settingsEmpty', 'settingsNote',
   'sortPublished', 'sortCreated', 'sortRegistered', 'sortTitle', 'sortViews', 'sortOrder', 'listApply', 'listPrev', 'listNext',
   'breadcrumbHome', 'viewsLabel', 'registeredLabel', 'readingSuffix', 'tagSelection', 'techSelection', 'listLoading',
   'listConnection', 'listBodyFailure', 'listMoreFailure', 'listFetchFailure', 'aboutExperienceFailure', 'aboutSkillsFailure', 'aboutInterestsFailure',
@@ -250,6 +370,29 @@ export const requiredText = new Set<CopyKey>([
   'blogFeatured', 'blogMetaTitle', 'contactTitle', 'contactForm', 'contactDisabled', 'contactAbout', 'readPost', 'maintenanceTitle',
 ]);
 
+export const copyTokens = (key: CopyKey) => defaultCopy[key].match(/\{\{\w+\}\}/g) ?? [];
+
+export function validCopyTokens(key: CopyKey, text: string) {
+  const tokens = copyTokens(key);
+  if (!tokens.length) return true;
+  let rest = text;
+  for (const token of tokens) {
+    if (!rest.includes(token)) return false;
+    rest = rest.replace(token, '');
+  }
+  return !/[{}]/.test(rest);
+}
+
+export function formatCount(template: string, count: number) {
+  return template.replace('{{count}}', String(count));
+}
+
+export function formatRange(template: string, count: number, page: number, size: number) {
+  return formatCount(template, count)
+    .replace('{{start}}', String((page - 1) * size + 1))
+    .replace('{{end}}', String(Math.min(page * size, count)));
+}
+
 export function safeDestination(value: unknown) {
   if (typeof value !== 'string' || /[\\\s]/.test(value) || !/^(?:\/(?!\/)|https:\/\/)/i.test(value)) return false;
   try {
@@ -267,6 +410,7 @@ export function pageCopy(settings?: Pick<SiteSettings, 'page_content'>): PageCop
   for (const key of Object.keys(defaultCopy) as CopyKey[]) {
     const text = raw[key];
     if (typeof text !== 'string' || text.length > 2000 || (!text.trim() && requiredText.has(key))) continue;
+    if (!validCopyTokens(key, text)) continue;
     if (key.endsWith('Url') && text.trim() && !safeDestination(text.trim())) continue;
     result[key] = text.trim();
   }

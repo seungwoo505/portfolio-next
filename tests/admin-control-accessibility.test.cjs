@@ -48,7 +48,7 @@ for (const [kind, file] of [
     const Form = loadWithMocks(source(file), { react: harness.react, 'next/dynamic': () => 'block-editor' }).default;
     const saves = [];
     harness.mount(Form, {
-      formData: { title: '', content: 'Fixture body', excerpt: '', is_published: false, is_ongoing: true },
+      formData: { title: '', content: 'Fixture body', excerpt: '', is_published: false, status: 'in_progress' },
       availableTags: [], selectedTags: [], tagSearchQuery: '',
       onSubmit: (...args) => saves.push(args),
     });

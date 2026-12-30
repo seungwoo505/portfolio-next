@@ -258,6 +258,8 @@ test('격리 API도 소셜 공개 범위, 설정 버전, 작성 도구 옵션을
   assert.deepEqual((await route({ path: '/public/social-links' })).body.data, []);
   const initial = (await admin('settings?defaults=1')).body;
   assert.equal(initial.defaults.providerConfigured, false);
+  assert.ok(initial.defaults.ai_settings.summaryPrompt.trim());
+  assert.ok(initial.defaults.ai_settings.keywordPrompt.trim());
   const change = { settings: { ai_settings: { value: { summaryLength: 204 }, revision: null, is_public: false } } };
   const saved = (await admin('settings', 'PUT', change)).body.data;
   assert.ok(saved.revisions.ai_settings);

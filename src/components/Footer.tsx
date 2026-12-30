@@ -36,7 +36,7 @@ export function SiteFooter({ personalInfo = {}, settings = {} }: { personalInfo?
             {personalInfo.email && <a href={`mailto:${personalInfo.email}`} className="text-link mt-5 break-all">{personalInfo.email}</a>}
           </div>
           <div className="flex min-w-0 flex-wrap gap-12 sm:gap-16">
-            {links.length > 0 && <nav aria-label="푸터 메뉴" className="grid min-w-0 content-start gap-3 text-sm text-zinc-600 [overflow-wrap:anywhere] dark:text-zinc-400">
+            {links.length > 0 && <nav aria-label={copy.navFooter} className="grid min-w-0 content-start gap-3 text-sm text-zinc-600 [overflow-wrap:anywhere] dark:text-zinc-400">
               {links.map(({ href, label }) => href === '/rss.xml'
                 ? <a key={href} href={href} type="application/rss+xml" className="hover:text-teal-700 dark:hover:text-teal-300">{label}</a>
                 : <Link key={href} href={href} prefetch={false} className="hover:text-teal-700 dark:hover:text-teal-300">{label}</Link>)}

@@ -1,15 +1,18 @@
-import { defaultDisplay, statusColors, type DisplayOptions } from '@/lib/display-options';
+import { defaultDisplay, displayNumbers, ogColors, ogLayouts, statusColors, type DisplayNumber, type DisplayOptions } from '@/lib/display-options';
 import { POST_SORT_LABELS } from '@/app/(site)/blog/list-sort';
 import { PROJECT_SORT_LABELS } from '@/app/(site)/projects/list-sort';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
+import { shareImage } from '@/lib/share-image';
 import { ArrowDown, ArrowUp, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import {
-  defaultCopy, defaultFooter, defaultHeader, defaultHeroImages, defaultLayout, defaultLimits, requiredText, sectionNames,
+  copyTokens, defaultCopy, defaultFooter, defaultHeader, defaultHeroImages, defaultLayout, defaultLimits, requiredText, sectionNames,
   type CopyKey, type MenuItem, type PageCopy, type SectionId,
 } from '@/lib/site-content';
 import ImageField from '../components/ImageField';
-import { copyLabels, messageFields, type Draft, type Panel, type SetField } from './content-model';
+import { settingFields } from '@/lib/setting-descriptions';
+import { copyLabels, messageFields, settingsFields, type Draft, type Panel, type SetField } from './content-model';
 
 export const resetClass = 'inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-xs font-medium muted-text hover:underline disabled:opacity-40';
 const iconClass = 'inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-zinc-200 hover:bg-zinc-100 disabled:opacity-30 dark:border-zinc-700 dark:hover:bg-zinc-800';
@@ -44,7 +47,8 @@ export function Count({ label, value, onChange, min = 1, max = 50 }: {
 function TextFields({ fields, copy, update }: { fields: CopyKey[]; copy: PageCopy; update: (copy: PageCopy) => void }) {
   return <div className="grid min-w-0 gap-4 sm:grid-cols-2">
     {fields.map(key => {
-      const multi = /Description$|Intro$|^(brandStory|blogCommentsGuide|contactGuide|contactReceipt|blogMeta|projectsMeta)$/.test(key);
+      const tokens = copyTokens(key);
+      const multi = /Description$|Intro$|^(settingsNote|brandStory|blogCommentsGuide|contactGuide|contactReceipt|blogMeta|projectsMeta)$/.test(key);
       const url = key.endsWith('Url');
       const props = {
         id: 'copy-' + key,
@@ -58,6 +62,7 @@ function TextFields({ fields, copy, update }: { fields: CopyKey[]; copy: PageCop
           {copy[key] !== defaultCopy[key] && <button type="button" className={resetClass}
             aria-label={copyLabels[key] + ' 기본값 복원'} onClick={() => update({ ...copy, [key]: defaultCopy[key] })}>기본값</button>}
         </div>
+        {tokens.length > 0 && <p className="muted-text mb-1 text-xs">숫자 표시 {tokens.join(', ')} · 각 한 번씩 사용</p>}
         {multi ? <textarea {...props} rows={3} /> : <input {...props} type="text" placeholder={url ? '/경로 또는 https://…' : undefined} />}
       </div>;
     })}
@@ -122,11 +127,44 @@ const destinations = {
   skills: ['/admin/skills', '추천 기술과 활용 사례 관리'], blog: ['/admin/blog', '추천 글과 순서 관리'],
 };
 
-function DisplayControls({ value, set }: { value: DisplayOptions; set: SetField }) {
+function DisplayControls({ value, set, shareTitle }: { value: DisplayOptions; set: SetField; shareTitle?: string }) {
   const change = (patch: Partial<DisplayOptions>) => set('display_options', { ...value, ...patch });
+  const count = (key: DisplayNumber) => {
+    const [label, min, max] = displayNumbers[key];
+    return <Count key={key} label={label} min={min} max={max} value={value[key]} onChange={number => change({ [key]: number })} />;
+  };
+  const reset = (...keys: (keyof DisplayOptions)[]) =>
+    <Reset onClick={() => change(Object.fromEntries(keys.map(key => [key, defaultDisplay[key]])))} />;
+  if (shareTitle !== undefined) return <>
+    <Group title="검색 설명 자동 생성" action={reset('seoLength')}
+      note="소개, 블로그 글, 프로젝트에 직접 쓴 검색 설명이나 요약이 없을 때 본문을 앞에서부터 사용합니다.">
+      {count('seoLength')}
+    </Group>
+    <Group title="기본 공유 이미지" action={reset('ogTitleLength', 'ogLayout', 'ogBackground', 'ogForeground', 'ogAccent')}
+      note={<>개별 대표 이미지나 <Link className="text-link" href="/admin/settings">사이트 설정</Link>의 공유 이미지가 없을 때 사용합니다. 제목은 공개 사이트 이름을 따릅니다.</>}>
+      <Image unoptimized width={1200} height={630} alt="기본 공유 이미지 미리보기"
+        className="mx-auto w-full max-w-lg rounded-xl border border-zinc-200 dark:border-zinc-700"
+        src={'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(shareImage(shareTitle, value))} />
+      {count('ogTitleLength')}
+      <label className="flex flex-wrap items-center justify-between gap-3 text-sm font-medium">제목 배치
+        <select className="field-input max-w-48" value={value.ogLayout}
+          onChange={event => change({ ogLayout: event.target.value as DisplayOptions['ogLayout'] })}>
+          {Object.entries(ogLayouts).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select>
+      </label>
+      <div className="grid gap-4 sm:grid-cols-3">
+        {(Object.keys(ogColors) as (keyof typeof ogColors)[]).map(key =>
+          <label key={key} className="flex flex-wrap items-center gap-2 text-sm font-medium">
+            {ogColors[key]}
+            <input type="color" className="size-9 cursor-pointer" value={value[key]} onChange={event => change({ [key]: event.target.value })} />
+            <span className="muted-text font-mono text-xs">{value[key]}</span>
+          </label>)}
+      </div>
+    </Group>
+  </>;
   return <>
     <Group title="기본 정렬과 표시 정보" note="방문자가 정렬을 선택했거나 주소에 정렬 조건이 있으면 그 조건이 우선합니다."
-      action={<Reset onClick={() => set('display_options', defaultDisplay)} />}>
+      action={reset('blogSort', 'projectSort', 'showDate', 'showViews', 'showReadingTime')}>
       <div className="grid gap-4 sm:grid-cols-2">
         {([['projectSort', '프로젝트', PROJECT_SORT_LABELS], ['blogSort', '블로그', POST_SORT_LABELS]] as const).map(([key, name, options]) =>
           <label key={key} className="text-sm font-medium">{name} 정렬
@@ -142,9 +180,20 @@ function DisplayControls({ value, set }: { value: DisplayOptions; set: SetField 
           </label>)}
       </div>
     </Group>
-    <Group title="본문 자동 요약 길이" note="직접 작성한 요약이나 소개가 있으면 해당 내용을 그대로 사용합니다.">
-      {([['homeLength', '홈 추천 글'], ['projectLength', '프로젝트 목록'], ['blogLength', '블로그 목록'], ['rssLength', 'RSS 피드']] as const).map(([key, label]) =>
-        <Count key={key} label={label} value={value[key]} min={30} max={500} onChange={length => change({ [key]: length })} />)}
+    <Group title="본문 자동 요약 길이" action={reset('homeLength', 'projectLength', 'blogLength', 'rssLength')}
+      note="직접 작성한 요약이나 소개가 있으면 해당 내용을 그대로 사용합니다.">
+      {count('homeLength')}{count('projectLength')}{count('blogLength')}{count('rssLength')}
+    </Group>
+    <Group title="본문 목차" action={reset('showToc', 'tocMinLength', 'tocMinHeadings')}
+      note="블로그와 프로젝트 상세에서 본문 길이와 소제목 수가 두 기준을 모두 충족하면 목차를 표시합니다. 2단계와 3단계 제목만 셉니다.">
+      <label className="flex min-h-9 items-center gap-2 text-sm">
+        <input type="checkbox" checked={value.showToc} onChange={event => change({ showToc: event.target.checked })} />목차 표시
+      </label>
+      {count('tocMinLength')}{count('tocMinHeadings')}
+    </Group>
+    <Group title="읽는 시간과 댓글" action={reset('wordsPerMinute', 'minReadingTime', 'commentsPerPage')}
+      note="읽기 기준을 바꾸면 기존 글도 다시 계산합니다. 공백 기준으로 단어를 세고 분 단위로 올림합니다. 댓글 개수는 블로그와 관리자 목록에 모두 적용됩니다.">
+      {count('wordsPerMinute')}{count('minReadingTime')}{count('commentsPerPage')}
     </Group>
     <Group title="프로젝트 상태 색상" note="상태 이름은 화면 안내에서 바꿀 수 있습니다. 기본 색상은 화면 테마에 맞춰 달라집니다.">
       {(Object.keys(statusColors) as (keyof typeof statusColors)[]).map(key =>
@@ -160,7 +209,7 @@ function DisplayControls({ value, set }: { value: DisplayOptions; set: SetField 
   </>;
 }
 
-export function ContentControls({ panel, draft, set, disabled }: { panel: Panel; draft: Draft; set: SetField; disabled: boolean }) {
+export function ContentControls({ panel, draft, set, disabled, siteTitle }: { panel: Panel; draft: Draft; set: SetField; disabled: boolean; siteTitle?: string }) {
   const fields = (...keys: CopyKey[]) => <TextFields fields={keys} copy={draft.page_content} update={copy => set('page_content', copy)} />;
   const layout = draft.home_layout;
   if (panel === 'home') return <>
@@ -217,9 +266,18 @@ export function ContentControls({ panel, draft, set, disabled }: { panel: Panel;
       {fields('maintenanceLabel', 'maintenanceTitle', 'maintenanceDescription')}
     </Group>
   </>;
+  if (panel === 'settings') return <>
+    <Group title="공개 설정 페이지" note={<Link href="/settings" className="text-link">방문자가 보는 설정 화면 열기 →</Link>}>
+      {fields(...settingsFields)}
+    </Group>
+    <Group title="설정 항목별 설명" note="공개된 항목만 표시됩니다. 각 항목의 값과 공개 여부는 사이트 설정에서 관리합니다.">
+      {fields(...settingFields)}
+    </Group>
+  </>;
   if (panel === 'messages') return <>
     {messageFields.map(group => <Group key={group.title} title={group.title}>{fields(...group.fields)}</Group>)}
   </>;
+  if (panel === 'sharing') return <DisplayControls value={draft.display_options} set={set} shareTitle={siteTitle || draft.page_content.siteName} />;
   if (panel === 'lists') return <>
     <DisplayControls value={draft.display_options} set={set} />
     <Group title="프로젝트" note="프로젝트에 개별 기간 표시명을 입력하면 해당 프로젝트의 값이 우선합니다.">
@@ -252,6 +310,10 @@ export function ContentControls({ panel, draft, set, disabled }: { panel: Panel;
   if (panel === 'navigation') return <>
     <Menu area="header" rows={draft.header_links} update={rows => set('header_links', rows)} />
     <Menu area="footer" rows={draft.footer_links} update={rows => set('footer_links', rows)} />
+    <Group title="메뉴와 테마 안내" note="키보드로 본문에 바로 이동하는 링크와 화면 낭독기가 읽는 메뉴·버튼 이름입니다.">
+      {fields('navSkip', 'navHome', 'navDesktop', 'navMobile', 'navOpen',
+        'navClose', 'navTheme', 'navDark', 'navLight', 'navFooter')}
+    </Group>
     <Group title="푸터 문구" note="이름과 소개를 비우면 사이트 설정과 프로필을 사용합니다. 관리자 링크 문구를 비우면 링크를 숨깁니다.">
       {fields('footerName', 'footerCopyright', 'footerDescription', 'footerSocial', 'footerAdmin')}
     </Group>

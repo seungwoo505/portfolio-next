@@ -6,11 +6,12 @@ import { useState, useEffect, useRef } from "react";
 import { GifPlayer } from "@/components/SiteImage";
 import ProjectCoverImage from "@/components/ProjectCoverImage";
 import ProjectPoster from "@/components/site/ProjectPoster";
+import type { ArticleContentsItem } from '@/lib/article-contents';
 import ArticleContents from "@/components/site/ArticleContents";
 import ContentTitle from "@/components/site/ContentTitle";
 import { projectApi } from "@/lib/public-api";
 import { Project } from "@/types";
-import { contentDate, isViewCount } from "@/lib/content-summary";
+import { contentDate, projectText, isViewCount, summaryText } from "@/lib/content-summary";
 import { isProjectFlagEnabled, projectLinks, projectTechnologyNames } from "@/utils/project-state";
 
 interface ProjectDetailClientProps {
@@ -20,18 +21,19 @@ interface ProjectDetailClientProps {
   showRelated?: boolean;
   initialProject?: Project | null;
   initialContentHtml?: string;
+  initialContents?: ArticleContentsItem[];
   hasInitialContent?: boolean;
 }
 
 const monthFormat = new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long', timeZone: 'Asia/Seoul' });
 const dayFormat = new Intl.DateTimeFormat('ko-KR', { day: 'numeric', timeZone: 'Asia/Seoul' });
 
-function projectPeriod(project: Project, isOngoing: boolean) {
+function projectPeriod(project: Project, isOngoing: boolean, copy: PageCopy) {
   const start = contentDate(project.start_date);
   const end = isOngoing ? undefined : contentDate(project.end_date);
-  if (!start) return end ? monthFormat.format(new Date(end)) + ' 종료' : '';
+  if (!start) return end ? monthFormat.format(new Date(end)) + ' ' + copy.periodEnded : '';
   const firstMonth = monthFormat.format(new Date(start));
-  if (!end) return firstMonth + (isOngoing ? ' ~ 현재' : '');
+  if (!end) return firstMonth + (isOngoing ? ' ~ ' + copy.periodCurrent : '');
   const lastMonth = monthFormat.format(new Date(end));
   if (firstMonth !== lastMonth) return firstMonth + ' ~ ' + lastMonth;
   const firstDay = dayFormat.format(new Date(start));
@@ -44,7 +46,7 @@ function projectPeriod(project: Project, isOngoing: boolean) {
  * @description 프로젝트 상세 데이터를 로드하고 렌더링하는 클라이언트 컴포넌트.
  * @returns {JSX.Element} 프로젝트 상세 콘텐츠.
  */
-function ProjectDetailContent({ slug, display = defaultDisplay, copy = defaultCopy, showRelated = true, initialProject, initialContentHtml, hasInitialContent }: ProjectDetailClientProps) {
+function ProjectDetailContent({ slug, display = defaultDisplay, copy = defaultCopy, showRelated = true, initialProject, initialContentHtml, initialContents, hasInitialContent }: ProjectDetailClientProps) {
   const [project, setProject] = useState<Project | null>(initialProject ?? null);
   const [loading, setLoading] = useState(!initialProject);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -128,35 +130,36 @@ function ProjectDetailContent({ slug, display = defaultDisplay, copy = defaultCo
     };
   }, [initialContentHtml, storedHtml, markdown]);
   if (loading) {
-    return <div className="site-container site-section" role="status"><div className="max-w-[720px] space-y-5 motion-safe:animate-pulse"><div className="h-4 w-28 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-12 w-3/4 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-5 w-full rounded bg-zinc-100 dark:bg-zinc-800" /><p className="muted-text">프로젝트를 불러오는 중...</p></div></div>;
+    return <div className="site-container site-section" role="status"><div className="max-w-[720px] space-y-5 motion-safe:animate-pulse"><div className="h-4 w-28 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-12 w-3/4 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-5 w-full rounded bg-zinc-100 dark:bg-zinc-800" /><p className="muted-text">{copy.projectDetailLoading}</p></div></div>;
   }
   if (!project) {
     return <div className="site-container site-section"><div className="surface-card max-w-[720px] p-8 sm:p-12"><p className="section-label">{copy.projectsTitle}</p><h1 role="alert" className="mt-4 text-3xl font-semibold tracking-tight">{loadFailed ? copy.detailProjectFailure : copy.notFoundProject}</h1><p className="muted-text mt-4">{loadFailed ? copy.detailRetryHint : copy.detailMissingHint}</p><Link href="/projects" prefetch={false} className="action-secondary mt-8">{copy.detailProjectBack}</Link></div></div>;
   }
 
   const technologies = projectTechnologyNames(project);
-  const summary = project.excerpt || project.meta_description || project.description || project.content_text?.slice(0, 180);
+  const summary = project.excerpt?.trim() || project.description?.trim() || summaryText(projectText(project), display.projectLength) || project.meta_description;
   const displayDescription = project.description?.trim() && project.description.trim() !== summary?.trim();
   const { projectUrl, githubUrl } = projectLinks(project);
-  const isOngoing = project.is_ongoing == null ? project.status === 'in_progress' : isProjectFlagEnabled(project.is_ongoing);
+  const isOngoing = project.status !== 'on_hold' && (project.is_ongoing == null
+    ? project.status === 'in_progress' : isProjectFlagEnabled(project.is_ongoing));
   const operating = isProjectFlagEnabled(project.is_operating);
   const [status, color] = isOngoing ? [copy.projectOngoing, display.ongoingColor]
     : project.status === 'planning' || project.status === 'planned' ? [copy.projectPlanned, display.plannedColor]
     : project.status === 'on_hold' ? [copy.projectPaused, display.pausedColor]
     : project.status === 'completed' ? [copy.projectCompleted, display.completedColor] : [];
-  const period = projectPeriod(project, isOngoing);
+  const period = projectPeriod(project, isOngoing, copy);
   const showDetails = Boolean(status || operating || period || display.showViews && isViewCount(project.view_count));
   const coverImage = project.featured_image?.trim() || project.image_url?.trim();
 
   return (
     <div className="site-container site-section">
-      <nav aria-label="현재 위치" className="muted-text mb-6 flex min-w-0 items-baseline gap-2 text-sm sm:mb-8"><Link href="/" prefetch={false} className="shrink-0 hover:text-teal-700 dark:hover:text-teal-400">{copy.breadcrumbHome}</Link><span aria-hidden="true">/</span><Link href="/projects" prefetch={false} className="shrink-0 hover:text-teal-700 dark:hover:text-teal-400">{copy.projectsTitle}</Link><span aria-hidden="true">/</span><span aria-current="page" className="min-w-0 truncate">{project.title}</span></nav>
+      <nav aria-label={copy.breadcrumbLabel} className="muted-text mb-6 flex min-w-0 items-baseline gap-2 text-sm sm:mb-8"><Link href="/" prefetch={false} className="shrink-0 hover:text-teal-700 dark:hover:text-teal-400">{copy.breadcrumbHome}</Link><span aria-hidden="true">/</span><Link href="/projects" prefetch={false} className="shrink-0 hover:text-teal-700 dark:hover:text-teal-400">{copy.projectsTitle}</Link><span aria-hidden="true">/</span><span aria-current="page" className="min-w-0 truncate">{project.title}</span></nav>
       <header className={`mb-7 grid gap-6 sm:mb-9 ${showDetails ? "lg:grid-cols-[minmax(0,1fr)_260px] lg:gap-14" : ""}`}>
         <div className="min-w-0">
           <h1 className="page-heading"><ContentTitle>{project.title}</ContentTitle></h1>
           {summary && <p className="page-intro mt-4 whitespace-pre-line">{summary}</p>}
           {technologies.length > 0 && (
-            <ul className="mt-4 flex flex-wrap gap-2" aria-label="사용 기술과 태그">
+            <ul className="mt-4 flex flex-wrap gap-2" aria-label={copy.projectTagsLabel}>
               {technologies.map(tech => <li key={tech} className="tag">{tech}</li>)}
             </ul>
           )}
@@ -196,11 +199,11 @@ function ProjectDetailContent({ slug, display = defaultDisplay, copy = defaultCo
         )}
         {(hasInitialContent ?? Boolean(project.content_html?.trim() || project.content?.trim())) && (
           <article className="border-t border-zinc-200 pt-7 sm:pt-9 dark:border-zinc-800">
-            <h2 className="sr-only">프로젝트 상세</h2>
-            <ArticleContents contentRef={contentRef} contentKey={`${slug}:${projectContentHtml}`} />
+            <h2 className="sr-only">{copy.projectBodyLabel}</h2>
+            <ArticleContents copy={copy} display={display} initialItems={initialContents} contentRef={contentRef} contentKey={`${slug}:${projectContentHtml}`} />
             {projectContentHtml?.includes('<noonday-gif') && <GifPlayer />}
             {projectContentHtml === null ? (
-              <p className="muted-text" role="status">프로젝트 내용을 렌더링하는 중입니다.</p>
+              <p className="muted-text" role="status">{copy.projectBodyLoading}</p>
             ) : projectContentHtml.trim() ? (
               <div ref={contentRef} className="prose-content project-block-content" dangerouslySetInnerHTML={{ __html: projectContentHtml }} />
             ) : (

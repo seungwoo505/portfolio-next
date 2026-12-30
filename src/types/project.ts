@@ -26,7 +26,7 @@ export interface AvailableTag {
 export interface Project {
   id: string;
   title: string;
-  description: string;
+  description: string | null;
   short_description?: string;
   long_description?: string;
   detailed_description?: string;

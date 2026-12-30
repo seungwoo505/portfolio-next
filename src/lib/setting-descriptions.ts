@@ -1,0 +1,48 @@
+export const settingDescriptions = {
+  setting_site_title: '사이트의 제목입니다.',
+  setting_site_description: '사이트에 대한 간단한 설명입니다.',
+  setting_site_logo: '사이트 로고 이미지의 경로입니다.',
+  setting_favicon: '브라우저 탭에 표시되는 아이콘입니다.',
+  setting_meta_keywords: '검색 엔진 최적화를 위한 키워드입니다.',
+  setting_meta_author: '사이트의 작성자 정보입니다.',
+  setting_contact_email: '연락처용 이메일 주소입니다.',
+  setting_contact_phone: '연락 가능한 전화번호입니다.',
+  setting_contact_address: '연락처 페이지에 공개된 주소입니다.',
+  setting_contact_form_success_message: '문의 전송 성공 메시지입니다.',
+  setting_contact_form_error_message: '문의 전송 실패 메시지입니다.',
+  setting_business_hours: '업무 가능 시간입니다.',
+  setting_contact_form_submit_text: '문의 버튼 문구입니다.',
+  setting_contact_form_email_placeholder: '이메일 입력 예시입니다.',
+  setting_contact_form_name_placeholder: '이름 입력 예시입니다.',
+  setting_contact_form_subject_placeholder: '제목 입력 예시입니다.',
+  setting_contact_form_message_placeholder: '문의 내용 입력 예시입니다.',
+  setting_contact_description: '연락처 안내 문구입니다.',
+  setting_robots_index: '검색엔진의 페이지 수집 허용 여부입니다.',
+  setting_robots_follow: '검색엔진의 링크 탐색 허용 여부입니다.',
+  setting_primary_color: '사이트의 주요 색상입니다.',
+  setting_secondary_color: '사이트의 보조 색상입니다.',
+  setting_font_family: '사이트에서 사용하는 기본 폰트입니다.',
+  setting_dark_mode: '방문자가 테마를 선택하기 전 사용할 화면 모드입니다.',
+  setting_show_animations: '애니메이션 효과 표시 여부입니다.',
+  setting_posts_per_page: '페이지당 표시할 블로그 포스트 수입니다.',
+  setting_projects_per_page: '페이지당 표시할 프로젝트 수입니다.',
+  setting_enable_comments: '관리자 승인 후 블로그에 댓글을 표시합니다.',
+  setting_enable_blog: '블로그 표시 여부입니다.',
+  setting_enable_projects: '프로젝트 표시 여부입니다.',
+  setting_enable_contact_form: '문의 양식 사용 여부입니다.',
+  setting_enable_search: '검색 기능 사용 여부입니다.',
+  setting_rss_item_limit: 'RSS에 제공하는 글 개수입니다.',
+  setting_home_post_limit: '홈에 표시할 추천 글 개수입니다.',
+  setting_home_project_limit: '홈에 표시할 대표 프로젝트 개수입니다.',
+  setting_home_technology_limit: '홈 프로젝트당 기술 표시 개수입니다.',
+  setting_blog_tag_limit: '블로그 목록의 글당 태그 표시 개수입니다.',
+  setting_blog_featured_limit: '블로그에서 먼저 보여 줄 추천 글 개수입니다.',
+  setting_canonical_scope: '검색용 대표 주소의 적용 범위입니다.',
+  setting_enable_rss: 'RSS 피드 제공 여부입니다.',
+};
+
+export const settingFields = Object.keys(settingDescriptions) as (keyof typeof settingDescriptions)[];
+export function settingDescriptionKey(key: string) {
+  const field = `setting_${key}`;
+  return Object.hasOwn(settingDescriptions, field) ? field as keyof typeof settingDescriptions : undefined;
+}

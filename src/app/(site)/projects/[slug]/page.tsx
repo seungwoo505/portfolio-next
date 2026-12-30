@@ -5,9 +5,9 @@ import { cache } from "react";
 import ProjectDetailClient from "./ProjectDetailClient";
 import { contentImage, generateMetadata as createMetadata, pageAuthor, pageKeywords } from "@/lib/seo";
 import { getPublicPage, type PublicSite } from "@/lib/public-site-data";
-import { contentDate, contentText } from "@/lib/content-summary";
+import { contentDate, projectText, summaryText } from "@/lib/content-summary";
 import { serverFetch, ServerFetchError } from "@/lib/server-fetch";
-import { renderServerRichText } from "@/lib/server-rich-text";
+import { renderProjectArticle } from "@/lib/server-rich-text";
 import { projectLinks, technologyNames } from "@/utils/project-state";
 import { publicOrigin, publicText, settingEnabled, siteLabel } from "@/lib/public-settings";
 import { pageCopy } from "@/lib/site-content";
@@ -57,9 +57,9 @@ function getProjectUrl(slug: string): string {
   return `/projects/${encodeURIComponent(slug)}`;
 }
 
-function getDescription(project: Project): string {
+function getDescription(project: Project, site: PublicSite): string {
   return publicText(project.meta_description) || publicText(project.excerpt) || publicText(project.description)
-    || contentText(project).slice(0, 160) || project.title;
+    || summaryText(projectText(project), displayOptions(site.settings.display_options).seoLength) || project.title;
 }
 
 async function getProject(slug: string): Promise<Project | null> {
@@ -96,7 +96,7 @@ function createProjectStructuredData(project: Project, slug: string, site: Publi
     "@context": "https://schema.org",
     "@type": "CreativeWork",
     name: project.title,
-    description: getDescription(project),
+    description: getDescription(project, site),
     author: author ? { "@type": "Person", name: author } : undefined,
     url,
     image: image ? { "@type": "ImageObject", url: image } : undefined,
@@ -136,7 +136,7 @@ export async function generateMetadata({
 
   return createMetadata({
     title: publicText(project.meta_title) || project.title,
-    description: getDescription(project),
+    description: getDescription(project, site),
     keywords: project.meta_keywords,
     image: contentImage(publicText(project.featured_image) || project.image_url),
     url: getProjectUrl(slug),
@@ -156,6 +156,8 @@ export default async function ProjectDetailPage({
     notFound();
   }
 
+  const display = displayOptions(site.settings.display_options);
+  const { html, items } = renderProjectArticle(project, display);
   const cover = mediaPath(project.featured_image?.trim() || '');
   const bytes = project.featured_image_bytes ?? 0;
   return (
@@ -177,14 +179,15 @@ export default async function ProjectDetailPage({
       <ProjectDetailClient
         key={slug}
         slug={slug}
-        display={displayOptions(site.settings.display_options)}
+        display={display}
         copy={pageCopy(site.settings)}
         showRelated={settingEnabled(site.settings.enable_blog)}
         initialProject={{
           ...project, content_html: undefined, content_json: undefined, content: undefined,
-          content_text: project.content_text?.slice(0, 180), long_description: undefined,
+          content_text: summaryText(projectText(project), display.projectLength), detailed_description: undefined, long_description: undefined,
         }}
-        initialContentHtml={renderServerRichText(project)}
+        initialContentHtml={html}
+        initialContents={items}
         hasInitialContent={Boolean(project.content_html?.trim() || project.content?.trim())}
       />
     </>

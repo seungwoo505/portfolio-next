@@ -35,7 +35,7 @@ function normalizeContactField(field: ContactField, value: string) {
 function getFieldError(copy: PageCopy, field: ContactField, value: string, validity?: ValidityState) {
   const normalized = normalizeContactField(field, value);
   if (!normalized || validity?.valueMissing) return field === 'subject' ? undefined : copy[requiredFieldMessages[field]];
-  if (normalized.length > fieldLimits[field]) return `${fieldLimits[field]}자 이내로 입력해 주세요.`;
+  if (normalized.length > fieldLimits[field]) return copy.contactLength.replace('{{limit}}', String(fieldLimits[field]));
   if (field === 'email' && (validity?.typeMismatch || !contactEmailPattern.test(normalized))) {
     return copy.contactInvalidEmail;
   }
@@ -228,7 +228,7 @@ export default function ContactPageContent({ initialSettings, initialStatus }: {
       if (response.success) {
         const hasNewDraft = draftRevision.current !== submittedRevision;
         setSubmitState(hasNewDraft ? 'idle' : 'success');
-        toast.success(successNotice || response.message || '문의가 접수됐습니다.');
+        toast.success(successNotice || response.message || copy.contactSuccessFallback);
         if (!hasNewDraft) {
           setFormData({ name: '', email: '', subject: '', message: '' });
           setFieldErrors({});
@@ -239,12 +239,15 @@ export default function ContactPageContent({ initialSettings, initialStatus }: {
         }
       } else {
         if (response.code === 'CONTACT_FORM_DISABLED') setContactStatus('disabled');
-        showSubmitError(response.message || errorNotice || copy.contactFailure);
+        const duplicate = response.code === 'CONTACT_DUPLICATE';
+        const notice = duplicate && settings.page_content?.contactDuplicate ? copy.contactDuplicate : response.message;
+        showSubmitError(notice || (duplicate ? copy.contactDuplicate : errorNotice || copy.contactFailure));
       }
     } catch (error) {
       if (error instanceof ApiRequestError) {
-        const fallback = error.status === 429 ? error.message : errorNotice || copy.contactFailure;
-        showSubmitError(getApiResponseMessage(error.response.data, fallback));
+        const key = error.status === 409 ? 'contactDuplicate' : error.status === 429 ? 'contactRateLimit' : null;
+        const fallback = key ? copy[key] : errorNotice || copy.contactFailure;
+        showSubmitError(key && settings.page_content?.[key] ? copy[key] : getApiResponseMessage(error.response.data, fallback));
       } else {
         showSubmitError(errorNotice || copy.contactNetwork);
       }

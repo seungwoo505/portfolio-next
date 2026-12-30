@@ -61,6 +61,35 @@ for (const flags of [
   assert.deepEqual([saved.is_published, saved.is_ongoing], flags.expected);
 });
 
+for (const mode of ['new', 'edit']) test('프로젝트 ' + mode + '에서 보류 상태와 비워 둔 소개·요약을 저장한다', async t => {
+  const record = project({ status: 'on_hold', description: '', excerpt: '', content_text: '가'.repeat(600), start_date: '', end_date: '' });
+  let saved;
+  const save = async (_url, payload) => { saved = payload; return { success: true }; };
+  const { harness, mocks } = setup(t, {
+    '@/lib/api': { authApi: { get: async () => ({ success: true, data: record }), post: save, put: save } },
+    '../components/ProjectAdminForm': passthrough,
+    '../components/projectFormUtils': { fetchProjectTagOptions: async () => [] },
+  });
+  const Page = loadWithMocks(source('app/admin/projects/' + mode + '/page.tsx'), mocks).default;
+  harness.mount(mode === 'edit' ? nodes(Page(), node => node.type?.name === 'EditProjectContent')[0].type : Page);
+  await harness.flush();
+  if (mode === 'new') {
+    harness.tree().props.setFormData(prev => ({ ...prev, ...record }));
+    await harness.flush();
+  }
+  await harness.tree().props.onSubmit();
+  assert.equal(saved.status, 'on_hold');
+  assert.equal(saved.is_ongoing, false);
+  assert.equal(saved.description, null);
+  assert.equal(saved.excerpt, null);
+  assert.equal(saved.content_text.length, 600);
+  harness.tree().props.setFormData(prev => ({ ...prev, description: '직접 작성', excerpt: '수동 요약' }));
+  await harness.flush();
+  await harness.tree().props.onSubmit();
+  assert.equal(saved.description, '직접 작성');
+  assert.equal(saved.excerpt, '수동 요약');
+});
+
 test('진행중이 아닌 상세는 과거 in_progress status의 진행중 배지를 표시하지 않는다', async t => {
   const { harness, mocks } = setup(t, { '@/lib/public-api': { projectApi: { incrementViewCount: async () => {} } } });
   const page = loadWithMocks(source('app/(site)/projects/[slug]/ProjectDetailClient.tsx'), mocks).default;

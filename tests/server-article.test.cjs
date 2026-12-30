@@ -38,3 +38,16 @@ test('동일한 글에서 HTML, 마크다운, 제목이 달라지면 이전 변�
   assert.match(renderServerRichText({ ...base, content_html: '<p>변경 완료</p>' }), /변경 완료/);
   assert.equal(renderServerRichText({ content: '', content_html: '' }), '');
 });
+
+test('동일한 공개 글에서도 목차 기준을 바꾸면 캐시된 목차와 앵커를 다시 만든다', () => {
+  const { displayOptions } = require('@/lib/display-options');
+  const post = { title: '짧은 글', is_published: 1, content_html: '<h2>하나</h2><h3>둘</h3><p>가나다</p>' };
+  const show = displayOptions({ tocMinLength: 6, tocMinHeadings: 2 });
+  assert.equal(renderServerArticle(post).items.length, 0);
+  assert.equal(renderServerArticle(post, show).items.length, 2);
+  for (const patch of [{ showToc: false }, { tocMinLength: 7 }, { tocMinHeadings: 3 }]) {
+    const result = renderServerArticle(post, { ...show, ...patch });
+    assert.deepEqual(result.items, []);
+    assert.doesNotMatch(result.html, /tabindex/);
+  }
+});

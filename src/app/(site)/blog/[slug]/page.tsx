@@ -8,7 +8,7 @@ import type { BlogComment } from "@/hooks/useCommentList";
 import { getReadingTimeMinutes } from "@/lib/blog-reading-time";
 import { contentImage, generateMetadata as createMetadata, pageAuthor, pageKeywords } from "@/lib/seo";
 import { getPublicPage, type PublicSite } from "@/lib/public-site-data";
-import { contentDate, contentText, postDate } from "@/lib/content-summary";
+import { contentDate, contentText, postDate, summaryText } from "@/lib/content-summary";
 import { serverFetch, ServerFetchError } from "@/lib/server-fetch";
 import { renderServerArticle } from "@/lib/server-rich-text";
 import { publicOrigin, publicText, settingEnabled, siteLabel } from "@/lib/public-settings";
@@ -39,9 +39,9 @@ function getTagNames(tags: BlogPost["tags"]): string[] {
     : [];
 }
 
-function getDescription(post: BlogPost): string {
+function getDescription(post: BlogPost, site: PublicSite): string {
   return publicText(post.meta_description) || publicText(post.excerpt)
-    || contentText(post).slice(0, 160) || post.title;
+    || summaryText(contentText(post), displayOptions(site.settings.display_options).seoLength) || post.title;
 }
 
 async function getPost(slug: string): Promise<BlogPost | null> {
@@ -90,7 +90,7 @@ function createBlogPostStructuredData(post: BlogPost, slug: string, site: Public
     "@context": "https://schema.org",
     "@type": "BlogPosting",
     headline: post.title,
-    description: getDescription(post),
+    description: getDescription(post, site),
     author: author ? { "@type": "Person", name: author } : undefined,
     url,
     image: image ? { "@type": "ImageObject", url: image } : undefined,
@@ -130,7 +130,7 @@ export async function generateMetadata({
 
   return createMetadata({
     title: publicText(post.meta_title) || post.title,
-    description: getDescription(post),
+    description: getDescription(post, site),
     keywords: post.meta_keywords,
     image: contentImage(post.featured_image),
     url: getBlogPostUrl(slug),
@@ -151,7 +151,9 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
     notFound();
   }
 
-  const { html, items } = renderServerArticle(post);
+  const display = displayOptions(site.settings.display_options);
+  const copy = pageCopy(site.settings);
+  const { html, items } = renderServerArticle(post, display);
   return (
     <>
       <script
@@ -163,12 +165,12 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
       <BlogPostClient
         key={slug}
         slug={slug}
-        display={displayOptions(site.settings.display_options)}
-        copy={pageCopy(site.settings)}
+        display={display}
+        copy={copy}
         showRelated={settingEnabled(site.settings.enable_projects)}
         comments={site.settings.enable_comments === true && site.settings.enable_blog !== false && (
-          <Suspense fallback={<p className="muted-text text-sm" role="status">댓글을 불러오고 있습니다.</p>}>
-            <RecentComments slug={slug} copy={pageCopy(site.settings)} />
+          <Suspense fallback={<p className="muted-text text-sm" role="status">{copy.blogCommentsLoading}</p>}>
+            <RecentComments slug={slug} copy={copy} />
           </Suspense>
         )}
         initialPost={{ ...post, content_html: undefined, content_json: undefined, content_text: undefined, content: '' }}

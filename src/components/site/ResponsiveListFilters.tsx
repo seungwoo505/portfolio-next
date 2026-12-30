@@ -1,10 +1,10 @@
 'use client';
-import { defaultCopy, type PageCopy } from '@/lib/site-content';
+import { defaultCopy, formatCount, type PageCopy } from '@/lib/site-content';
 import { Children, useEffect, useRef, useState, type ReactNode } from 'react';
 import './responsive-list-filters.css';
 
-interface Props { id: string; selectedCount: number; sortLabel: string; hasSearch?: boolean; children: ReactNode; }
-export default function ResponsiveListFilters({ id, selectedCount, sortLabel, hasSearch = true, children }: Props) {
+interface Props { copy?: PageCopy; id: string; selectedCount: number; sortLabel: string; hasSearch?: boolean; children: ReactNode; }
+export default function ResponsiveListFilters({ copy = defaultCopy, id, selectedCount, sortLabel, hasSearch = true, children }: Props) {
   const [panel, setPanel] = useState<'closed' | 'open' | 'restored'>('closed');
   const open = panel !== 'closed';
   const [desktop, setDesktop] = useState<boolean | null>(null);
@@ -21,12 +21,12 @@ export default function ResponsiveListFilters({ id, selectedCount, sortLabel, ha
     <div className="list-filter-search">{search}</div>
     <div className="list-filter-mobile-summary">
       <button ref={toggle} type="button" data-list-filter-toggle aria-expanded={open} aria-controls={id}
-        aria-label={`${open ? '필터 닫기' : '필터 열기'}${selectedCount ? ` (선택 ${selectedCount}개)` : ''}`}
+        aria-label={`${copy.filtersLabel} ${open ? copy.filtersClose : copy.filtersOpen}${selectedCount ? ` (${formatCount(copy.filtersSelectedLabel, selectedCount)})` : ''}`}
         className="filter-chip" onClick={() => setPanel(open ? 'closed' : 'open')}>
-        필터{selectedCount > 0 && <span className="font-semibold text-teal-700 dark:text-teal-300">{selectedCount}개</span>}
+        {copy.filtersLabel}{selectedCount > 0 && <span className="font-semibold text-teal-700 dark:text-teal-300">{formatCount(copy.filtersCount, selectedCount)}</span>}
         <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="list-filter-chevron" data-open={open}><path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </button>
-      <p className="muted-text text-xs">{sortLabel}{selectedCount > 0 ? ` · ${selectedCount}개 선택` : ' · 전체'}</p>
+      <p className="muted-text text-xs">{sortLabel} · {selectedCount > 0 ? formatCount(copy.filtersSelection, selectedCount) : copy.filterAll}</p>
     </div>
     <div id={id} data-list-filter-panel data-open={open} data-restored={panel === 'restored'} className="list-filter-panel" inert={!open && desktop === false}
       onKeyDown={event => {
@@ -41,7 +41,8 @@ export default function ResponsiveListFilters({ id, selectedCount, sortLabel, ha
 interface ListResultsStatusProps {
   ready: boolean;
   itemLabel: string;
-  unit?: '개' | '편';
+  unit?: string;
+  pageUnit?: string;
   count: number;
   sortLabel: string;
   searchQuery: string;
@@ -49,7 +50,7 @@ interface ListResultsStatusProps {
   page?: number;
 }
 
-export function ListResultsStatus({ ready, itemLabel, unit = '개', count, sortLabel, searchQuery, selectedFilters, page = 1 }: ListResultsStatusProps) {
+export function ListResultsStatus({ ready, itemLabel, unit = defaultCopy.projectsUnit, pageUnit = defaultCopy.pageUnit, count, sortLabel, searchQuery, selectedFilters, page = 1 }: ListResultsStatusProps) {
   const criteria = JSON.stringify([sortLabel, searchQuery.trim(), selectedFilters]);
   const lastAnnouncedCriteria = useRef(criteria);
   const lastAnnouncedPage = useRef(page);
@@ -64,11 +65,11 @@ export function ListResultsStatus({ ready, itemLabel, unit = '개', count, sortL
     const timeout = setTimeout(() => {
       lastAnnouncedCriteria.current = criteria;
       lastAnnouncedPage.current = page;
-      const pageText = pageChanged ? `${page}페이지. ` : '';
+      const pageText = pageChanged ? `${page}${pageUnit}. ` : '';
       setAnnouncement({ criteria: `${criteria}:${page}`, text: `${pageText}${itemLabel} ${count}${unit}. ${sortLabel}.` });
     }, 250);
     return () => clearTimeout(timeout);
-  }, [ready, criteria, itemLabel, unit, count, sortLabel, page]);
+  }, [ready, criteria, itemLabel, unit, count, sortLabel, page, pageUnit]);
 
   return <p role="status" aria-atomic="true" className="sr-only">
     {/* New criteria can produce the same count and sort label. */}

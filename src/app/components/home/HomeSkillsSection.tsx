@@ -25,8 +25,8 @@ export default function HomeSkillsSection({ copy = defaultCopy, loading, activeS
         {copy.homeSkillsLink && <Link href="/about#about-skills" prefetch={false} className="text-link mt-2 min-h-11">{copy.homeSkillsLink}<ArrowUpRight size={15} aria-hidden="true" /></Link>}
       </div>
       <div className="min-w-0">
-        <div className="mb-6 flex flex-wrap gap-2" role="group" aria-label="기술 분류">
-          {['all', ...Object.keys(categorizedSkills)].map(category => <button key={category} type="button" className="filter-chip" aria-pressed={activeSkillTab === category} onClick={() => setActiveSkillTab(category)}>{category === 'all' ? '전체' : category}</button>)}
+        <div className="mb-6 flex flex-wrap gap-2" role="group" aria-label={copy.homeSkillsCategory}>
+          {['all', ...Object.keys(categorizedSkills)].map(category => <button key={category} type="button" className="filter-chip" aria-pressed={activeSkillTab === category} onClick={() => setActiveSkillTab(category)}>{category === 'all' ? copy.homeSkillsAll : category}</button>)}
         </div>
         {loading ? <div className="grid grid-cols-2 gap-3"><SkeletonSkill /><SkeletonSkill /></div> : <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-3">{currentSkills.map(skill => <li key={skill.id} className="flex min-h-14 min-w-0 items-center gap-2.5 rounded-xl border border-zinc-200 px-3 py-3 dark:border-zinc-800"><span className="size-1.5 shrink-0 rounded-full bg-teal-600 dark:bg-teal-400" aria-hidden="true" /><span className="min-w-0 text-sm font-medium [overflow-wrap:anywhere]">{skill.name}</span></li>)}</ul>}
       </div>

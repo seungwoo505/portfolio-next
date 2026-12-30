@@ -33,7 +33,7 @@ export default async function AboutPage() {
   const experiences = (experienceData ?? []).map(experience => ({
     ...experience,
     company: experience.company_or_institution || experience.company,
-    period: experiencePeriod(experience),
+    period: experiencePeriod(experience, copy),
   }));
   const interests = (interestData ?? []).filter(interest => publicText(interest?.title));
   const showExperience = experiences.length > 0 || !experienceData;
@@ -43,7 +43,7 @@ export default async function AboutPage() {
   const showAside = showSkills || showInterests;
   const hasApiError = [settings, profile, skillData, experienceData, interestData].some(data => data === undefined);
   const skillsByCategory = skills.reduce<Record<string, AboutSkill[]>>((groups, skill) => {
-    const category = publicText(skill.category_name) || '기타';
+    const category = publicText(skill.category_name) || copy.skillOther;
     (groups[category] ||= []).push(skill);
     return groups;
   }, Object.create(null));
@@ -70,7 +70,7 @@ export default async function AboutPage() {
           <div className="flex flex-wrap items-center gap-6">
             {(avatar || initial) && (
               <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-100 text-3xl font-semibold text-teal-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-teal-400">
-                {avatar ? <Image src={avatar} unoptimized={shouldBypassImageOptimization(avatar)} alt={displayName || '프로필'} width={80} height={80} className="h-full w-full object-cover" /> : <span aria-hidden="true">{initial}</span>}
+                {avatar ? <Image src={avatar} unoptimized={shouldBypassImageOptimization(avatar)} alt={displayName || copy.profileAlt} width={80} height={80} className="h-full w-full object-cover" /> : <span aria-hidden="true">{initial}</span>}
               </div>
             )}
             <div className="min-w-0">
@@ -108,7 +108,7 @@ export default async function AboutPage() {
                   {experience.period && <p className="text-xs font-medium tabular-nums muted-text">{experience.period}</p>}
                   <h3 className="mt-2 text-lg font-semibold text-zinc-900 dark:text-zinc-100">{experience.title}</h3>
                   <p className="mt-2 flex flex-wrap items-center gap-3 text-sm muted-text">
-                    {experience.company}<span className="tag">{experienceLabel(experience.type)}</span>
+                    {experience.company}<span className="tag">{experienceLabel(experience.type, copy)}</span>
                   </p>
                   {experience.description && <p className="mt-4 whitespace-pre-wrap text-sm leading-7 text-zinc-600 dark:text-zinc-400">{experience.description}</p>}
                 </li>)}

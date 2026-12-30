@@ -1,14 +1,20 @@
-export const experienceTypes = {
-  work: '직장',
-  education: '교육',
-  volunteer: '봉사활동',
-  certification: '자격증',
-};
+import { defaultCopy, type PageCopy } from './site-content';
 
-export function experienceLabel(type?: string) {
-  if (type === 'project') return '프로젝트';
+function experienceLabels(copy: PageCopy) {
+  return {
+    work: copy.experienceWork,
+    education: copy.experienceEducation,
+    volunteer: copy.experienceVolunteer,
+    certification: copy.experienceCertification,
+  };
+}
+
+export const experienceTypes = experienceLabels(defaultCopy);
+
+export function experienceLabel(type?: string, copy = defaultCopy) {
+  if (type === 'project') return copy.experienceProject;
   return type && Object.hasOwn(experienceTypes, type)
-    ? experienceTypes[type as keyof typeof experienceTypes] : '기타';
+    ? experienceLabels(copy)[type as keyof typeof experienceTypes] : copy.experienceOther;
 }
 
 export interface ExperienceDates {
@@ -43,10 +49,10 @@ export function isCurrentExperience(item: ExperienceDates) {
     || (item.is_current == null && item.end_date_formatted === '현재');
 }
 
-export function experiencePeriod(item: ExperienceDates): string {
+export function experiencePeriod(item: ExperienceDates, copy = defaultCopy): string {
   const start = month(item.start_date, item.start_date_formatted);
   const end = month(item.end_date, item.end_date_formatted);
-  if (end) return start ? `${start} — ${end}` : `${end} 종료`;
-  if (isCurrentExperience(item)) return start ? `${start} — 현재` : '현재';
+  if (end) return start ? `${start} — ${end}` : `${end} ${copy.periodEnded}`;
+  if (isCurrentExperience(item)) return start ? `${start} — ${copy.periodCurrent}` : copy.periodCurrent;
   return start;
 }

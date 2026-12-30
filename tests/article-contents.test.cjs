@@ -298,3 +298,14 @@ for (const kind of ['project', 'blog']) {
     assert.equal(rendered.sanitizations, 1);
   });
 }
+
+test('클라이언트 목차도 글자 수, 소제목 수와 표시 스위치를 모두 적용한다', () => {
+  const { content } = documentFixture([heading('제목')], { length: 100 });
+  const options = { showToc: true, tocMinLength: 100, tocMinHeadings: 1 };
+  const prepared = prepare(content, options);
+  assert.equal(prepared.items.length, 1);
+  prepared.cleanup();
+  for (const patch of [{ showToc: false }, { tocMinLength: 101 }, { tocMinHeadings: 2 }]) {
+    assert.deepEqual(prepare(content, { ...options, ...patch }).items, []);
+  }
+});

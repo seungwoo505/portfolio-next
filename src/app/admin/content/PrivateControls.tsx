@@ -98,6 +98,15 @@ export function AiControls({ draft, defaults, set }: Props) {
       </label>
       <p className="muted-text text-xs leading-5">서버의 API 키로 사용할 수 있는 모델 식별자만 입력하세요.</p>
     </Group>
+    <Group title="AI 작성 지침" note="외부 AI를 호출할 때만 적용됩니다. 길이와 개수, 응답 형식은 자동으로 지정합니다. 개인 정보나 API 키는 넣지 마세요."
+      action={<Reset onClick={() => update({ summaryPrompt: defaults.ai_settings.summaryPrompt, keywordPrompt: defaults.ai_settings.keywordPrompt })} />}>
+      {([['summaryPrompt', '요약 지침'], ['keywordPrompt', '키워드 추출 지침']] as const).map(([key, label]) =>
+        <label key={key} className="block text-sm font-medium">{label}
+          <textarea className="field-input mt-2 resize-y" rows={key === 'summaryPrompt' ? 4 : 7}
+            value={ai[key]} maxLength={2000} required onChange={event => update({ [key]: event.target.value })} />
+          <span className="muted-text mt-1 block text-right text-xs">{ai[key].length} / 2,000자</span>
+        </label>)}
+    </Group>
     <Group title="기술 사전" note="한 줄에 하나씩 적어 주세요. 저장 시 중복과 빈 줄을 제거합니다. 문서에 붙인 태그도 기술명 보호에 함께 사용합니다.">
       <label className="block text-sm font-medium">기술명 (최대 200개, 각 80자)
         <textarea rows={10} className="field-input mt-2 resize-y" value={ai.techTerms.join('\n')} onChange={event => update({ techTerms: event.target.value.split('\n') })} />
