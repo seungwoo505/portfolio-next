@@ -33,7 +33,7 @@ interface BlogListProps {
 export default function BlogListClient({ featured = [], initialList, initialQuery, initialTags, initialSettings }: BlogListProps) {
   const [tagOptions, setTagOptions] = useState<BlogTag[]>(initialTags ?? []);
   const [loadingList, setLoading] = useState(initialList === undefined);
-  const [listError, setError] = useState<string | null>(initialList === null ? '서버와의 연결에 문제가 발생했습니다.' : null);
+  const [listError, setError] = useState<'listConnection' | 'listFetchFailure' | null>(initialList === null ? 'listConnection' : null);
   const [remaining, setRemaining] = useState(Boolean(initialList?.remaining.length));
   const [remainingError, setRemainingError] = useState(false);
   const [settings, setSettings] = useState<SiteSettings>(initialSettings ?? {});
@@ -49,7 +49,9 @@ export default function BlogListClient({ featured = [], initialList, initialQuer
   const [selectedTags, setSelectedTags] = useState<string[]>(startQuery?.filters ?? []);
   const [selectedSort, setSortOrder] = useState(startQuery?.sort as keyof typeof POST_SORT_LABELS | undefined);
   const sortOrder = selectedSort ?? defaultSort;
-  const sortLabel = POST_SORT_LABELS[sortOrder];
+  const sortLabels = { published_at: copy.sortPublished, created_at: copy.sortCreated,
+    title: copy.sortTitle, view_count: copy.sortViews };
+  const sortLabel = sortLabels[sortOrder];
   const [requestedPage, setCurrentPage] = useState(startQuery?.page ?? 1);
   const resultsHeading = useRef<HTMLHeadingElement>(null);
   const movedPage = useRef(false);
@@ -63,7 +65,8 @@ export default function BlogListClient({ featured = [], initialList, initialQuer
   const sameQuery = searchQuery.trim() === (initialQuery?.search ?? '').trim();
   const needsBodies = !remote && Boolean(searchQuery.trim()) && !sameQuery && !bodies && rawPosts.some(post => post.deferredBody);
   const loading = remote?.loading || (needsBodies && !bodyError && !remainingError) || loadingList || (remaining && needsFullList && !remainingError);
-  const error = remote?.error || listError || (needsBodies && bodyError ? '검색할 본문을 불러올 수 없습니다.' : null) || (needsFullList && remainingError ? '전체 목록을 불러올 수 없습니다.' : null);
+  const error = remote?.error ? copy.listFetchFailure : listError ? copy[listError]
+    : needsBodies && bodyError ? copy.listBodyFailure : needsFullList && remainingError ? copy.listMoreFailure : null;
   const getPageHref = (page: number) => listPageHref('/blog', { ...query, page }, defaultSort, RESULTS_ID);
   const visiblePosts = remote?.items ?? rawPosts;
   const allPosts = useMemo<(BlogPost & Pick<PostSummary, 'deferredBody' | 'bodyMatched'>)[]>(() => visiblePosts.map(post => ({
@@ -174,10 +177,10 @@ export default function BlogListClient({ featured = [], initialList, initialQuer
           setRawPosts(postsResponse.data as PostSummary[]);
           setError(null);
         } else {
-          setError('글 목록을 불러올 수 없습니다.');
+          setError('listFetchFailure');
         }
       } catch {
-        if (active) setError('서버와의 연결에 문제가 발생했습니다.');
+        if (active) setError('listConnection');
       } finally {
         if (active) setLoading(false);
       }
@@ -259,15 +262,15 @@ export default function BlogListClient({ featured = [], initialList, initialQuer
             )}
             {hasSearch && <span className="field-hint" aria-hidden="true">{copy.blogSearch}</span>}
             </div>
-            <label className="block md:w-40"><span className="sr-only">정렬</span><select name="sort" value={sortOrder} onChange={e => { setSortOrder(e.target.value as typeof sortOrder); setCurrentPage(1); }} aria-label="블로그 정렬 방식 선택" className="field-input w-full">{Object.entries(POST_SORT_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+            <label className="block md:w-40"><span className="sr-only">정렬</span><select name="sort" value={sortOrder} onChange={e => { setSortOrder(e.target.value as typeof sortOrder); setCurrentPage(1); }} aria-label="블로그 정렬 방식 선택" className="field-input w-full">{Object.entries(sortLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
           <div className="flex flex-wrap gap-2" role="group" aria-label="블로그 태그 필터"><button type="submit" name="reset" value="1" onClick={event => { event?.preventDefault(); clearAllTags(); }} data-all-posts="true" aria-pressed={selectedTags.length === 0} className="filter-chip">모든 글</button>{tags.map(tag => <button type="submit" name="toggle" value={tag.slug} key={tag.id} onClick={event => { event?.preventDefault(); handleTagToggle(tag.slug); }} data-blog-tag="true" aria-pressed={selectedTags.includes(tag.slug)} className="filter-chip">{tag.name}{!remaining && tag.post_count ? ` (${tag.post_count})` : ''}</button>)}</div>
           </ResponsiveListFilters>
-          <button type="submit" className="list-filter-native-submit filter-chip mt-4">검색 및 정렬 적용</button>
+          <button type="submit" className="list-filter-native-submit filter-chip mt-4">{copy.listApply}</button>
           </form>
         </section>
         <ListResultsStatus ready={!loading && !error} itemLabel="글" unit="편" count={resultCount} sortLabel={sortLabel} searchQuery={searchQuery} selectedFilters={selectedTags} page={currentPage} />
         <section aria-label="블로그 목록" aria-busy={loading}>
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 id={RESULTS_ID} ref={resultsHeading} tabIndex={-1} className="text-lg font-semibold">글 <span className="muted-text ml-1 text-sm font-normal">{loading ? '불러오는 중' : `${resultCount}편`}</span></h2>{selectedTags.length > 0 && <p className="muted-text text-sm">선택한 태그 중 하나를 포함한 글</p>}</div>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 id={RESULTS_ID} ref={resultsHeading} tabIndex={-1} className="text-lg font-semibold">글 <span className="muted-text ml-1 text-sm font-normal">{loading ? copy.listLoading : `${resultCount}편`}</span></h2>{selectedTags.length > 0 && <p className="muted-text text-sm">{copy.tagSelection}</p>}</div>
           {loading ? <div className="divide-y divide-zinc-200 dark:divide-zinc-800"><span className="sr-only">글을 불러오는 중입니다.</span>{[0, 1, 2].map(index => <div key={index} className="space-y-4 py-9 motion-safe:animate-pulse"><div className="h-3 w-24 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-6 w-2/3 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-4 w-4/5 rounded bg-zinc-100 dark:bg-zinc-800" /></div>)}</div> : error ? <div className="surface-card p-8 sm:p-12" role="alert"><h3 className="text-xl font-semibold">{copy.blogListFailure}</h3><p className="muted-text mt-3">{error} {copy.listRetryHint}</p><a href={getPageHref(requestedPage).split('#')[0]} className="action-secondary mt-6">{copy.retryAction}</a></div> : paginatedPosts.length > 0 ? (
             <AnimatedList items={paginatedPosts.map(post => post.id)} className="divide-y divide-zinc-200 dark:divide-zinc-800">
               {paginatedPosts.map(post => {
@@ -275,8 +278,8 @@ export default function BlogListClient({ featured = [], initialList, initialQuer
                 const date = display.showDate && postDate(post);
                 const readingTime = display.showReadingTime && getReadingTimeMinutes(post);
                 const stats = [
-                  readingTime && `${readingTime}분 읽기`,
-                  display.showViews && isViewCount(post.view_count) && `조회 ${post.view_count}`,
+                  readingTime && `${readingTime}${copy.readingSuffix}`,
+                  display.showViews && isViewCount(post.view_count) && `${copy.viewsLabel} ${post.view_count}`,
                 ].filter(Boolean).join(' · ');
                 return (
                   <article data-reveal data-layout-id={post.id} key={post.id} className={'group grid min-w-0 gap-2 py-6 sm:py-8' + (date ? ' sm:grid-cols-[146px_minmax(0,1fr)] sm:gap-8 lg:grid-cols-[170px_minmax(0,1fr)]' : '')}>
@@ -296,7 +299,7 @@ export default function BlogListClient({ featured = [], initialList, initialQuer
               })}
             </AnimatedList>
           ) : <EmptyList copy={copy} href="/blog" filtered={Boolean(searchQuery.trim() || selectedTags.length)} hasSearch={hasSearch} />}
-          {!loading && !error && totalPages > 1 && <div className="mt-10 border-t border-zinc-200 pt-10 dark:border-zinc-800"><Pagination currentPage={currentPage} totalPages={totalPages} getPageHref={getPageHref} onPageChange={remaining ? undefined : handlePageChange} /><p className="muted-text mt-4 text-center text-sm">전체 글 {resultCount}편 중 {(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, resultCount)}번째 글</p></div>}
+          {!loading && !error && totalPages > 1 && <div className="mt-10 border-t border-zinc-200 pt-10 dark:border-zinc-800"><Pagination previousLabel={copy.listPrev} nextLabel={copy.listNext} currentPage={currentPage} totalPages={totalPages} getPageHref={getPageHref} onPageChange={remaining ? undefined : handlePageChange} /><p className="muted-text mt-4 text-center text-sm">전체 글 {resultCount}편 중 {(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, resultCount)}번째 글</p></div>}
         </section>
       </div>
     </>

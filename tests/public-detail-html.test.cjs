@@ -166,3 +166,12 @@ for (const section of ['blog', 'projects']) {
     }
   });
 }
+
+test('상세의 경로와 통계 문구는 사이트 콘텐츠를 따른다', async () => {
+  const page_content = { breadcrumbHome: '첫 화면', viewsLabel: '읽은 수', readingSuffix: '분 소요' };
+  for (const section of ['blog', 'projects']) {
+    const html = await renderDetail(section, { reading_time: 12, view_count: 54, content: '본문' }, { page_content });
+    assert.ok(html.includes('첫 화면') && html.includes('읽은 수'));
+    if (section === 'blog') assert.ok(html.includes('12분 소요'));
+  }
+});

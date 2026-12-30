@@ -112,7 +112,7 @@ export default async function AboutPage() {
                   </p>
                   {experience.description && <p className="mt-4 whitespace-pre-wrap text-sm leading-7 text-zinc-600 dark:text-zinc-400">{experience.description}</p>}
                 </li>)}
-              </ol> : <p className="mt-5 muted-text">경력을 불러오지 못했습니다.</p>}
+              </ol> : <p className="mt-5 muted-text">{copy.aboutExperienceFailure}</p>}
             </section>}
           </div>}
           {showAside && <aside className="min-w-0 space-y-8">
@@ -129,11 +129,11 @@ export default async function AboutPage() {
                     </li>;
                   })}
                 </ul>
-              </div>)}</div> : <p className="mt-4 text-sm muted-text">기술 정보를 불러오지 못했습니다.</p>}
+              </div>)}</div> : <p className="mt-4 text-sm muted-text">{copy.aboutSkillsFailure}</p>}
             </section>}
             {showInterests && <section className="surface-card p-6" aria-labelledby="about-interests">
               <h2 id="about-interests" className="text-base font-semibold text-zinc-900 dark:text-zinc-100">{copy.aboutInterests}</h2>
-              {!interestData && <p className="mt-3 text-sm muted-text">관심사를 불러오지 못했습니다.</p>}
+              {!interestData && <p className="mt-3 text-sm muted-text">{copy.aboutInterestsFailure}</p>}
               {(['technical', 'personal', 'other'] as const).map(category => {
                 const items = interests.filter(interest => category === 'other'
                   ? !['technical', 'personal'].includes(interest.category ?? '')

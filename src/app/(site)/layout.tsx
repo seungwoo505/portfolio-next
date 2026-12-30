@@ -7,6 +7,7 @@ import Header from "@/components/Header";
 import Footer, { SiteFooter } from "@/components/Footer";
 import { ProjectTransitions } from '@/components/site/ProjectTransitions';
 import { SiteMotion } from "@/components/site/SiteMotion";
+import { SiteMessages } from '@/components/site/SiteMessages';
 import { VisitTracker } from '@/components/site/VisitTracker';
 
 interface SiteLayoutProps {
@@ -50,7 +51,11 @@ export default async function SiteLayout({ children }: SiteLayoutProps) {
         enable_blog: settings?.enable_blog,
         enable_projects: settings?.enable_projects,
       }} />
-      <main id="main-content" tabIndex={-1}><SiteMotion><ProjectTransitions>{children}</ProjectTransitions></SiteMotion></main>
+      <main id="main-content" tabIndex={-1}>
+        <SiteMessages value={settings?.page_content}>
+          <SiteMotion><ProjectTransitions>{children}</ProjectTransitions></SiteMotion>
+        </SiteMessages>
+      </main>
       <Suspense fallback={<SiteFooter settings={settings} />}><Footer /></Suspense>
     </div>
   );

@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 interface PaginationProps {
+  previousLabel?: string;
+  nextLabel?: string;
   currentPage: number;
   totalPages: number;
   getPageHref: (page: number) => string;
@@ -15,7 +17,7 @@ const ACTIVE_STYLES = 'bg-teal-50 text-teal-800 ring-1 ring-teal-600/20 dark:bg-
 const DEFAULT_STYLES = 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white';
 const CONTROL_STYLES = 'px-3 py-2 rounded-lg text-sm font-medium transition-colors';
 
-export default function Pagination({ currentPage, totalPages, getPageHref, onPageChange, className = '' }: PaginationProps) {
+export default function Pagination({ previousLabel = '이전', nextLabel = '다음', currentPage, totalPages, getPageHref, onPageChange, className = '' }: PaginationProps) {
   if (totalPages <= 1) return null;
 
   const visiblePages = 5;
@@ -42,12 +44,12 @@ export default function Pagination({ currentPage, totalPages, getPageHref, onPag
   const pageNumber = (page: number) => pageLink(page, `${page} 페이지`, page);
 
   return <nav aria-label="페이지 이동" className={`pagination-control flex flex-wrap items-center justify-center gap-1 border-t border-zinc-200 pt-8 dark:border-zinc-800 ${className}`}>
-    {pageLink(currentPage - 1, '이전', <><ChevronLeft aria-hidden="true" className="w-4 h-4 mr-1" />이전</>, true)}
+    {pageLink(currentPage - 1, previousLabel, <><ChevronLeft aria-hidden="true" className="w-4 h-4 mr-1" />{previousLabel}</>, true)}
     {start > 1 && pageNumber(1)}
     {start > 2 && ellipsis}
     {Array.from({ length: end - start + 1 }, (_, index) => pageNumber(start + index))}
     {end < totalPages - 1 && ellipsis}
     {end < totalPages && pageNumber(totalPages)}
-    {pageLink(currentPage + 1, '다음', <>다음<ChevronRight aria-hidden="true" className="w-4 h-4 ml-1" /></>, true)}
+    {pageLink(currentPage + 1, nextLabel, <>{nextLabel}<ChevronRight aria-hidden="true" className="w-4 h-4 ml-1" /></>, true)}
   </nav>;
 }

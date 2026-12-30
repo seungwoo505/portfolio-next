@@ -455,3 +455,20 @@ test('공백만 등록된 이메일과 업무 시간은 연락 수단으로 노�
   assert.doesNotMatch(textContent(env.tree()), /연락 가능 시간/);
   assert.match(textContent(env.tree()), /메시지를 남겨주세요/);
 });
+
+test('문의 입력 안내와 통신 실패 문구를 관리자가 바꿀 수 있다', async t => {
+  const env = await setup(t, { settings: { page_content: {
+    contactOptional: '비워도 됩니다', contactInvalidEmail: '메일 형식을 확인하세요', contactNetwork: '잠시 후 전송해 주세요',
+  } } });
+  assert.ok(textContent(env.tree()).includes('비워도 됩니다'));
+  await env.change('email', 'invalid');
+  assert.equal(env.messages.email, '메일 형식을 확인하세요');
+  await env.change('name', '테스터');
+  await env.change('email', 'local@example.test');
+  await env.change('message', '문의 예시');
+  const submitted = env.form().props.onSubmit({ preventDefault() {} });
+  env.pending.reject(new Error('offline'));
+  await submitted;
+  await env.harness.flush();
+  assert.deepEqual(env.notices, [['error', '잠시 후 전송해 주세요']]);
+});

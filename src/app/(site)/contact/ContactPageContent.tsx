@@ -1,5 +1,5 @@
 "use client";
-import { contactDefaults, pageCopy } from '@/lib/site-content';
+import { contactDefaults, pageCopy, type PageCopy } from '@/lib/site-content';
 import AppToaster from '@/components/AppToaster';
 import { useState, useEffect, useRef } from "react";
 import Link from 'next/link';
@@ -18,11 +18,9 @@ type ContactField = 'name' | 'email' | 'subject' | 'message';
 type ContactControl = HTMLInputElement | HTMLTextAreaElement;
 type FieldErrors = Partial<Record<ContactField, string>>;
 
-const requiredFieldMessages: FieldErrors = {
-  name: '이름을 입력해 주세요.',
-  email: '이메일 주소를 입력해 주세요.',
-  message: '메시지를 입력해 주세요.',
-};
+const requiredFieldMessages = {
+  name: 'contactMissingName', email: 'contactMissingEmail', message: 'contactMissingMessage',
+} as const;
 
 const fieldLimits = { name: 120, email: 255, subject: 255, message: 5000 };
 const contactFields = Object.keys(fieldLimits) as ContactField[];
@@ -34,12 +32,12 @@ function normalizeContactField(field: ContactField, value: string) {
   return field === 'email' ? trimmed.toLowerCase() : trimmed;
 }
 
-function getFieldError(field: ContactField, value: string, validity?: ValidityState) {
+function getFieldError(copy: PageCopy, field: ContactField, value: string, validity?: ValidityState) {
   const normalized = normalizeContactField(field, value);
-  if (!normalized || validity?.valueMissing) return requiredFieldMessages[field];
+  if (!normalized || validity?.valueMissing) return field === 'subject' ? undefined : copy[requiredFieldMessages[field]];
   if (normalized.length > fieldLimits[field]) return `${fieldLimits[field]}자 이내로 입력해 주세요.`;
   if (field === 'email' && (validity?.typeMismatch || !contactEmailPattern.test(normalized))) {
-    return '이메일 주소를 올바른 형식으로 입력해 주세요. 예: hello@example.com';
+    return copy.contactInvalidEmail;
   }
 }
 
@@ -72,6 +70,7 @@ export default function ContactPageContent({ initialSettings, initialStatus }: {
   const draftRevision = useRef(0);
   const isSubmitting = submitState === 'pending';
   const [settings, setSettings] = useState<Partial<SiteSettings>>(initialSettings ?? {});
+  const copy = pageCopy(settings);
   const successNotice = contactNoticeText(settings.contact_form_success_message).trim();
   const errorNotice = contactNoticeText(settings.contact_form_error_message).trim();
   const [contactStatus, setContactStatus] = useState<ContactStatus>(
@@ -137,7 +136,7 @@ export default function ContactPageContent({ initialSettings, initialStatus }: {
     if ((control.validity.valueMissing || control.validity.typeMismatch)
       && typeof CSS !== 'undefined' && CSS.supports('selector(:user-invalid)') && !control.matches(':user-invalid')) return;
 
-    const error = getFieldError(field, control.value, control.validity);
+    const error = getFieldError(copy, field, control.value, control.validity);
     updateFieldError(field, error);
     if (!error) return;
     validatedFields.current.add(field);
@@ -157,7 +156,7 @@ export default function ContactPageContent({ initialSettings, initialStatus }: {
 
     // Keep the browser's failed-submit focus and avoid a simultaneous live announcement.
     clearAnnouncement();
-    const error = getFieldError(field, control.value, control.validity);
+    const error = getFieldError(copy, field, control.value, control.validity);
     validatedFields.current.add(field);
     announcedErrors.current[field] = error;
     updateFieldError(field, error);
@@ -169,7 +168,7 @@ export default function ContactPageContent({ initialSettings, initialStatus }: {
 
     const field = control.id;
     if (control.form === event.currentTarget.form && isContactField(field)
-      && editedFields.current.has(field) && !fieldErrors[field] && getFieldError(field, control.value, control.validity)) {
+      && editedFields.current.has(field) && !fieldErrors[field] && getFieldError(copy, field, control.value, control.validity)) {
       // Inserting an error on blur can shift the submit button before mouseup.
       event.preventDefault();
     }
@@ -205,7 +204,7 @@ export default function ContactPageContent({ initialSettings, initialStatus }: {
     const errors: FieldErrors = {};
     let firstInvalidField: ContactField | undefined;
     for (const field of contactFields) {
-      const error = getFieldError(field, submission[field]);
+      const error = getFieldError(copy, field, submission[field]);
       if (!error) continue;
       errors[field] = error;
       firstInvalidField ??= field;
@@ -240,14 +239,14 @@ export default function ContactPageContent({ initialSettings, initialStatus }: {
         }
       } else {
         if (response.code === 'CONTACT_FORM_DISABLED') setContactStatus('disabled');
-        showSubmitError(response.message || errorNotice || '전송 중 오류가 발생했습니다.');
+        showSubmitError(response.message || errorNotice || copy.contactFailure);
       }
     } catch (error) {
       if (error instanceof ApiRequestError) {
-        const fallback = error.status === 429 ? error.message : errorNotice || '전송 중 오류가 발생했습니다.';
+        const fallback = error.status === 429 ? error.message : errorNotice || copy.contactFailure;
         showSubmitError(getApiResponseMessage(error.response.data, fallback));
       } else {
-        showSubmitError(errorNotice || '네트워크 오류가 발생했습니다.');
+        showSubmitError(errorNotice || copy.contactNetwork);
       }
     } finally {
       submitting.current = false;
@@ -269,7 +268,7 @@ export default function ContactPageContent({ initialSettings, initialStatus }: {
     }
     if (isContactField(id)) {
       editedFields.current.add(id);
-      const error = getFieldError(id, value, validity);
+      const error = getFieldError(copy, id, value, validity);
       // Let native submission focus handle the API constraints along with required and type=email.
       control.setCustomValidity(error ?? '');
       if (validatedFields.current.has(id)) {
@@ -301,7 +300,6 @@ export default function ContactPageContent({ initialSettings, initialStatus }: {
     <p id={`${field}-error`} className="mt-2 text-sm text-red-700 dark:text-red-400">{fieldErrors[field]}</p>
   );
 
-  const copy = pageCopy(settings);
   const contactEmail = publicText(settings.contact_email);
   const nameHint = settings.contact_form_name_placeholder || contactDefaults.contact_form_name_placeholder;
   const emailHint = settings.contact_form_email_placeholder || contactDefaults.contact_form_email_placeholder;
@@ -329,8 +327,8 @@ export default function ContactPageContent({ initialSettings, initialStatus }: {
           {contactStatus !== 'enabled' ? (
             <section className="surface-card p-6 sm:p-8">
               <div role="status">
-                {contactStatus === 'checking' && <p className="contact-status-pending muted-text">문의 접수 상태를 확인하고 있습니다.</p>}
-                {contactStatus === 'unavailable' && <p className="muted-text">문의 접수 상태를 확인하지 못했습니다.</p>}
+                {contactStatus === 'checking' && <p className="contact-status-pending muted-text">{copy.contactChecking}</p>}
+                {contactStatus === 'unavailable' && <p className="muted-text">{copy.contactUnavailable}</p>}
                 {contactStatus === 'disabled' && <>
                   <h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">{copy.contactDisabled}</h2>
                   <p className="mt-4 leading-7 muted-text">{copy.contactDisabledDescription}</p>
@@ -341,7 +339,7 @@ export default function ContactPageContent({ initialSettings, initialStatus }: {
                 <p className="mt-3">{contactAlternative}</p>
               </noscript> : <p className="mt-4">{contactAlternative}</p>}
               {submitErrorNotice && <div className="mt-4">{submitErrorNotice}</div>}
-              {canRetryStatus && <Button type="button" color="teal" className="mt-4" onClick={retryContactStatus}>다시 확인</Button>}
+              {canRetryStatus && <Button type="button" color="teal" className="mt-4" onClick={retryContactStatus}>{copy.contactCheckAgain}</Button>}
             </section>
           ) : <section className="surface-card p-[min(1.5rem,5vw)] sm:p-8">
             <h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">{copy.contactForm}</h2>
@@ -368,7 +366,7 @@ export default function ContactPageContent({ initialSettings, initialStatus }: {
                 {copy.contactReceipt}
               </p>}
               <div className="field-with-hint">
-                <label htmlFor="subject" className="mb-2 block text-sm font-medium text-zinc-700 dark:text-zinc-300">{copy.contactSubject} <span className="ml-1 font-normal muted-text">선택</span></label>
+                <label htmlFor="subject" className="mb-2 block text-sm font-medium text-zinc-700 dark:text-zinc-300">{copy.contactSubject} <span className="ml-1 font-normal muted-text">{copy.contactOptional}</span></label>
                 <input type="text" id="subject" name="subject" value={formData.subject} onChange={handleChange} className="field-input" placeholder={subjectHint} {...validationProps('subject')} />
                 <span className="field-hint" aria-hidden="true">{subjectHint}</span>
                 {renderFieldError('subject')}

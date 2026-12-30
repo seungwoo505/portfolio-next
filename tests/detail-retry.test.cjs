@@ -30,7 +30,7 @@ function deferred() {
   return { promise, resolve, reject };
 }
 
-async function renderError(t, pathname, retry) {
+async function renderError(t, pathname, retry, overrides) {
   const harness = createHarness();
   const events = [];
   t.after(() => harness.cleanup());
@@ -39,6 +39,7 @@ async function renderError(t, pathname, retry) {
     'next/link': 'a',
     'next/navigation': { usePathname: () => pathname, useRouter: () => ({ refresh: () => events.push('refresh') }) },
     '@/lib/retry-detail': { retryDetail: retry },
+    '@/components/site/SiteMessages': { useSiteMessages: () => require('@/lib/site-content').pageCopy({ page_content: overrides }) },
   }).default;
   harness.mount(Page, { error: new Error('내부 API 주소나 오류 원문'), reset: () => events.push('reset') });
   await harness.flush();
@@ -104,4 +105,14 @@ test('캐시 무효화 요청이 실패하면 오류를 안내하고 재시도 �
   await harness.flush();
   assert.deepEqual(events, ['refresh', 'reset']);
   assert.equal(attempts, 2);
+});
+
+test('상세 오류와 재시도는 화면 안내에 등록한 문구를 공유한다', async t => {
+  const { harness } = await renderError(t, '/blog/local', async () => { throw Error('offline'); }, {
+    detailFailed: '글 연결 실패', detailBlogBack: '기록 목록', retryAction: '재연결', detailRetryFailure: '다음에 다시 열어 주세요',
+  });
+  for (const word of ['글 연결 실패', '기록 목록', '재연결']) assert.ok(textContent(harness.tree()).includes(word));
+  await nodes(harness.tree(), node => node.type === 'button')[0].props.onClick();
+  await harness.flush();
+  assert.ok(textContent(harness.tree()).includes('다음에 다시 열어 주세요'));
 });

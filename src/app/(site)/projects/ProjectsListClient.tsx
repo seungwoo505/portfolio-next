@@ -35,7 +35,7 @@ interface ProjectsListProps {
 
 export default function ProjectsListClient({ initialList, initialQuery, initialGithubUrl, initialSettings }: ProjectsListProps) {
   const [loadingList, setLoading] = useState(initialList === undefined);
-  const [listError, setError] = useState<string | null>(initialList === null ? '서버와의 연결에 문제가 발생했습니다.' : null);
+  const [listError, setError] = useState<'listConnection' | 'listFetchFailure' | null>(initialList === null ? 'listConnection' : null);
   const [remaining, setRemaining] = useState(Boolean(initialList?.remaining.length));
   const [remainingError, setRemainingError] = useState(false);
   const [settings, setSettings] = useState<SiteSettings>(initialSettings ?? {});
@@ -50,7 +50,9 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
   const [selectedTechs, setSelectedTechs] = useState<string[]>(() => resolveTechnologyFilters(startQuery?.filters ?? [], settings.technology_aliases));
   const [selectedSort, setSortOrder] = useState(startQuery?.sort as keyof typeof PROJECT_SORT_LABELS | undefined);
   const sortOrder = selectedSort ?? defaultSort;
-  const sortLabel = PROJECT_SORT_LABELS[sortOrder];
+  const sortLabels = { created_at: copy.sortRegistered, title: copy.sortTitle,
+    view_count: copy.sortViews, display_order: copy.sortOrder };
+  const sortLabel = sortLabels[sortOrder];
   const githubUrl = profileGithub(initialGithubUrl);
   const [requestedPage, setCurrentPage] = useState(startQuery?.page ?? 1);
   const resultsHeading = useRef<HTMLHeadingElement>(null);
@@ -65,7 +67,8 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
   const sameQuery = searchQuery.trim() === (initialQuery?.search ?? '').trim();
   const needsBodies = !remote && Boolean(searchQuery.trim()) && !sameQuery && !bodies && allProjects.some(item => item.deferredBody);
   const loading = remote?.loading || (needsBodies && !bodyError && !remainingError) || loadingList || (remaining && needsFullList && !remainingError);
-  const error = remote?.error || listError || (needsBodies && bodyError ? '검색할 본문을 불러올 수 없습니다.' : null) || (needsFullList && remainingError ? '전체 목록을 불러올 수 없습니다.' : null);
+  const error = remote?.error ? copy.listFetchFailure : listError ? copy[listError]
+    : needsBodies && bodyError ? copy.listBodyFailure : needsFullList && remainingError ? copy.listMoreFailure : null;
   const getPageHref = (page: number) => listPageHref('/projects', { ...query, page }, defaultSort, RESULTS_ID);
 
   const technologies = remote?.facets?.technologies;
@@ -161,10 +164,10 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
           setAllProjects(projectsResponse.data.map(project => projectSummary(project, undefined, display.projectLength)));
           setError(null);
         } else {
-          setError('프로젝트를 불러올 수 없습니다.');
+          setError('listFetchFailure');
         }
       } catch {
-        if (active) setError('서버와의 연결에 문제가 발생했습니다.');
+        if (active) setError('listConnection');
       } finally {
         if (active) setLoading(false);
       }
@@ -236,7 +239,7 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
             <label className="block md:w-40">
               <span className="sr-only">정렬</span>
               <select name="sort" value={sortOrder} onChange={e => { setSortOrder(e.target.value as typeof sortOrder); setCurrentPage(1); }} className="field-input w-full" aria-label="프로젝트 정렬 방식 선택">
-                {Object.entries(PROJECT_SORT_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                {Object.entries(sortLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
             </label>
           <div className="flex flex-wrap gap-2" role="group" aria-label="기술 스택 필터">
@@ -244,15 +247,15 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
             {filterOptions.map(tech => <button type="submit" name="toggle" value={tech} key={tech} aria-pressed={selectedTechs.includes(tech)} onClick={event => { event?.preventDefault(); handleTechFilter(tech); }} className="filter-chip">{tech}</button>)}
           </div>
           </ResponsiveListFilters>
-          <button type="submit" className="list-filter-native-submit filter-chip mt-4">검색 및 정렬 적용</button>
+          <button type="submit" className="list-filter-native-submit filter-chip mt-4">{copy.listApply}</button>
           </form>
         </section>
 
         <ListResultsStatus ready={!loading && !error} itemLabel="프로젝트" count={resultCount} sortLabel={sortLabel} searchQuery={searchQuery} selectedFilters={selectedTechs} page={currentPage} />
         <section aria-label="프로젝트 목록" aria-busy={loading}>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <h2 id={RESULTS_ID} ref={resultsHeading} tabIndex={-1} className="text-lg font-semibold">프로젝트 <span className="muted-text ml-1 text-sm font-normal">{loading ? '불러오는 중' : `${resultCount}개`}</span></h2>
-            {selectedTechs.length > 0 && <p className="muted-text text-sm">선택한 기술 중 하나를 포함한 프로젝트</p>}
+            <h2 id={RESULTS_ID} ref={resultsHeading} tabIndex={-1} className="text-lg font-semibold">프로젝트 <span className="muted-text ml-1 text-sm font-normal">{loading ? copy.listLoading : `${resultCount}개`}</span></h2>
+            {selectedTechs.length > 0 && <p className="muted-text text-sm">{copy.techSelection}</p>}
           </div>
           {loading ? (
             <div className="grid gap-8 md:grid-cols-2"><span className="sr-only">프로젝트를 불러오는 중입니다.</span>{[0, 1].map(index => <div key={index} className="surface-card overflow-hidden motion-safe:animate-pulse"><div className="aspect-[16/10] bg-zinc-100 dark:bg-zinc-800" /><div className="space-y-4 p-6"><div className="h-6 w-2/3 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-4 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-4 w-3/4 rounded bg-zinc-100 dark:bg-zinc-800" /></div></div>)}</div>
@@ -280,7 +283,7 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
                     </Link>
                     <div className="flex min-w-0 flex-1 flex-col p-5 sm:p-6">
                       {(date || featured) && <div className="muted-text mb-3 flex items-center justify-between gap-3 text-xs">
-                        {date && <span>등록일 <time dateTime={date}>{new Date(date).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' })}</time></span>}
+                        {date && <span>{copy.registeredLabel} <time dateTime={date}>{new Date(date).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' })}</time></span>}
                         {featured && copy.projectFeatured && <span className="font-medium text-teal-700 dark:text-teal-400">{copy.projectFeatured}</span>}
                       </div>}
                       <h3 className="text-balance text-xl font-semibold tracking-tight sm:text-2xl">
@@ -292,7 +295,7 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
                       {techList.length > 0 && <div className="mt-5 flex flex-wrap gap-2">{techList.map((tech, techIndex) => <span key={`${tech}-${techIndex}`} className="tag">{tech}</span>)}</div>}
                       <div className="flex-1 min-h-5" /><div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 pt-2 text-sm dark:border-zinc-800">
                         <Link data-project-link={project.slug} {...listDetailLink(href, 'action')} aria-label={`${copy.projectAction}: ${project.title}`} className="inline-flex min-h-11 items-center gap-1 font-semibold text-teal-700 hover:underline dark:text-teal-400">{copy.projectAction} <span aria-hidden="true">→</span></Link>
-                        {display.showViews && isViewCount(project.view_count) && <span className="muted-text text-xs">조회 {project.view_count}</span>}
+                        {display.showViews && isViewCount(project.view_count) && <span className="muted-text text-xs">{copy.viewsLabel} {project.view_count}</span>}
                       </div>
                       {(projectUrl || githubUrl) && <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm">
                         {projectUrl && <a href={projectUrl} target="_blank" rel="noopener noreferrer" aria-label={`${copy.projectLink}: ${project.title}`} className="muted-text hover:text-teal-700 dark:hover:text-teal-400">{copy.projectLink} ↗</a>}
@@ -304,7 +307,7 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
               })}
             </AnimatedList>
           )}
-          {!loading && !error && totalPages > 1 && <div className="mt-12"><Pagination currentPage={currentPage} totalPages={totalPages} getPageHref={getPageHref} onPageChange={remaining ? undefined : handlePageChange} /><p className="muted-text mt-4 text-center text-sm">총 {resultCount}개의 프로젝트 중 {(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, resultCount)}번째 프로젝트</p></div>}
+          {!loading && !error && totalPages > 1 && <div className="mt-12"><Pagination previousLabel={copy.listPrev} nextLabel={copy.listNext} currentPage={currentPage} totalPages={totalPages} getPageHref={getPageHref} onPageChange={remaining ? undefined : handlePageChange} /><p className="muted-text mt-4 text-center text-sm">총 {resultCount}개의 프로젝트 중 {(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, resultCount)}번째 프로젝트</p></div>}
         </section>
         {copy.projectsContactTitle && <section className="mt-20 flex flex-col gap-6 border-t border-zinc-200 pt-10 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-800">
           <div>

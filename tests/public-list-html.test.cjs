@@ -412,3 +412,21 @@ for (const section of ['blog', 'projects']) {
     assert.match(empty, /필터 지우기/);
   });
 }
+
+for (const section of ['blog', 'projects']) {
+  test(section + '에서 바꾼 정렬 이름을 보여 주고 주소와 페이지 이동은 유지한다', async () => {
+    const settings = { posts_per_page: 3, projects_per_page: 3, page_content: {
+      sortTitle: '가나다 순서', viewsLabel: '읽은 횟수', listNext: '뒷장', listApply: '목록 갱신',
+      readingSuffix: '분 예상', registeredLabel: '게시 날짜',
+    } };
+    const html = await renderList(section, { sort: 'title' }, listFixture(entries.map(item => ({
+      ...item, reading_time: 7, view_count: 98, created_at: '2026-02-01',
+    })), settings));
+    assert.match(html, /value="title" selected="">가나다 순서/);
+    assert.match(html, /sort=title/);
+    assert.match(html, /뒷장/);
+    assert.match(html, /목록 갱신/);
+    assert.match(html, /읽은 횟수 98/);
+    assert.match(html, section === 'blog' ? /7분 예상/ : /게시 날짜/);
+  });
+}

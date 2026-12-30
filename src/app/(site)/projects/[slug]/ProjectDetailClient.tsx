@@ -131,7 +131,7 @@ function ProjectDetailContent({ slug, display = defaultDisplay, copy = defaultCo
     return <div className="site-container site-section" role="status"><div className="max-w-[720px] space-y-5 motion-safe:animate-pulse"><div className="h-4 w-28 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-12 w-3/4 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-5 w-full rounded bg-zinc-100 dark:bg-zinc-800" /><p className="muted-text">프로젝트를 불러오는 중...</p></div></div>;
   }
   if (!project) {
-    return <div className="site-container site-section"><div className="surface-card max-w-[720px] p-8 sm:p-12"><p className="section-label">{copy.projectsTitle}</p><h1 role="alert" className="mt-4 text-3xl font-semibold tracking-tight">{loadFailed ? '지금은 프로젝트를 불러올 수 없습니다.' : '프로젝트를 찾을 수 없습니다.'}</h1><p className="muted-text mt-4">{loadFailed ? '잠시 후 이 페이지를 다시 열어 주세요.' : '주소를 확인하거나 프로젝트 목록에서 다시 찾아보세요.'}</p><Link href="/projects" prefetch={false} className="action-secondary mt-8">모든 프로젝트 보기</Link></div></div>;
+    return <div className="site-container site-section"><div className="surface-card max-w-[720px] p-8 sm:p-12"><p className="section-label">{copy.projectsTitle}</p><h1 role="alert" className="mt-4 text-3xl font-semibold tracking-tight">{loadFailed ? copy.detailProjectFailure : copy.notFoundProject}</h1><p className="muted-text mt-4">{loadFailed ? copy.detailRetryHint : copy.detailMissingHint}</p><Link href="/projects" prefetch={false} className="action-secondary mt-8">{copy.detailProjectBack}</Link></div></div>;
   }
 
   const technologies = projectTechnologyNames(project);
@@ -150,7 +150,7 @@ function ProjectDetailContent({ slug, display = defaultDisplay, copy = defaultCo
 
   return (
     <div className="site-container site-section">
-      <nav aria-label="현재 위치" className="muted-text mb-6 flex min-w-0 items-baseline gap-2 text-sm sm:mb-8"><Link href="/" prefetch={false} className="shrink-0 hover:text-teal-700 dark:hover:text-teal-400">홈</Link><span aria-hidden="true">/</span><Link href="/projects" prefetch={false} className="shrink-0 hover:text-teal-700 dark:hover:text-teal-400">{copy.projectsTitle}</Link><span aria-hidden="true">/</span><span aria-current="page" className="min-w-0 truncate">{project.title}</span></nav>
+      <nav aria-label="현재 위치" className="muted-text mb-6 flex min-w-0 items-baseline gap-2 text-sm sm:mb-8"><Link href="/" prefetch={false} className="shrink-0 hover:text-teal-700 dark:hover:text-teal-400">{copy.breadcrumbHome}</Link><span aria-hidden="true">/</span><Link href="/projects" prefetch={false} className="shrink-0 hover:text-teal-700 dark:hover:text-teal-400">{copy.projectsTitle}</Link><span aria-hidden="true">/</span><span aria-current="page" className="min-w-0 truncate">{project.title}</span></nav>
       <header className={`mb-7 grid gap-6 sm:mb-9 ${showDetails ? "lg:grid-cols-[minmax(0,1fr)_260px] lg:gap-14" : ""}`}>
         <div className="min-w-0">
           <h1 className="page-heading"><ContentTitle>{project.title}</ContentTitle></h1>
@@ -180,7 +180,7 @@ function ProjectDetailContent({ slug, display = defaultDisplay, copy = defaultCo
             <dt className="muted-text lg:mb-1">{project.period_label?.trim() || copy.projectPeriod}</dt>
             <dd className="leading-6">{period}</dd>
           </div>}
-          {display.showViews && isViewCount(project.view_count) && <div className="flex items-center justify-between gap-3"><dt className="muted-text">조회</dt><dd>{project.view_count}</dd></div>}
+          {display.showViews && isViewCount(project.view_count) && <div className="flex items-center justify-between gap-3"><dt className="muted-text">{copy.viewsLabel}</dt><dd>{project.view_count}</dd></div>}
         </dl>}
       </header>
       {coverImage && <ProjectCoverImage transitionKey={project.slug} transitionRole="detail" src={coverImage} fitPortrait

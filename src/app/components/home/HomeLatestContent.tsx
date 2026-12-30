@@ -37,7 +37,7 @@ export function HomeFeaturedProjects({ loading, projects, display = defaultDispl
             </div>
             {(technologies.length > 0 || display.showViews && isViewCount(project.view_count)) && <div className="work-tech">
               {technologies.map(tech => <span key={tech}>{tech}</span>)}
-              {display.showViews && isViewCount(project.view_count) && <span className="whitespace-nowrap">조회 {project.view_count}</span>}
+              {display.showViews && isViewCount(project.view_count) && <span className="whitespace-nowrap">{copy.viewsLabel} {project.view_count}</span>}
             </div>}
             <ArrowUpRight className="project-arrow" size={23} strokeWidth={1.5} aria-hidden="true" />
           </Link>
@@ -61,7 +61,7 @@ export function HomeLatestArticles({ loading, posts, display = defaultDisplay, c
         return <article data-reveal key={post.id} className="border-b border-zinc-200 py-7 first:pt-0 last:border-0 dark:border-zinc-800">
           {(date || display.showViews && isViewCount(post.view_count)) && <div className="flex flex-wrap items-center justify-between gap-3">
             {date && <time className="font-mono text-xs muted-text" dateTime={date}>{new Date(date).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' })}</time>}
-            {display.showViews && isViewCount(post.view_count) && <span className="muted-text text-xs">조회 {post.view_count}</span>}
+            {display.showViews && isViewCount(post.view_count) && <span className="muted-text text-xs">{copy.viewsLabel} {post.view_count}</span>}
           </div>}
           <h3 className="mt-3 text-lg font-semibold leading-relaxed tracking-tight max-lg:text-balance">
             <Link href={`/blog/${encodeURIComponent(post.slug)}`} prefetch={false} className="hover:text-teal-700 dark:hover:text-teal-300">{post.title}</Link>

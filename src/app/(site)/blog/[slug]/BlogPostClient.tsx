@@ -118,7 +118,7 @@ function BlogPostContent({ slug, display = defaultDisplay, copy = defaultCopy, s
     return <div className="site-container site-section" role="status"><div className="mx-auto max-w-[720px] space-y-5 motion-safe:animate-pulse"><div className="h-4 w-28 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-12 w-3/4 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-5 w-full rounded bg-zinc-100 dark:bg-zinc-800" /><p className="muted-text">글을 불러오는 중...</p></div></div>;
   }
   if (!post) {
-    return <div className="site-container site-section"><div className="surface-card mx-auto max-w-[720px] p-8 sm:p-12"><p className="section-label">{copy.blogTitle}</p><h1 role="alert" className="mt-4 text-3xl font-semibold tracking-tight">{loadFailed ? '지금은 글을 불러올 수 없습니다.' : '글을 찾을 수 없습니다.'}</h1><p className="muted-text mt-4">{loadFailed ? '잠시 후 이 페이지를 다시 열어 주세요.' : '주소를 확인하거나 글 목록에서 다시 찾아보세요.'}</p><Link href="/blog" prefetch={false} className="action-secondary mt-8">모든 글 보기</Link></div></div>;
+    return <div className="site-container site-section"><div className="surface-card mx-auto max-w-[720px] p-8 sm:p-12"><p className="section-label">{copy.blogTitle}</p><h1 role="alert" className="mt-4 text-3xl font-semibold tracking-tight">{loadFailed ? copy.detailBlogFailure : copy.notFoundBlog}</h1><p className="muted-text mt-4">{loadFailed ? copy.detailRetryHint : copy.detailMissingHint}</p><Link href="/blog" prefetch={false} className="action-secondary mt-8">{copy.detailBlogBack}</Link></div></div>;
   }
 
   const publishedAt = display.showDate && postDate(post);
@@ -142,14 +142,14 @@ function BlogPostContent({ slug, display = defaultDisplay, copy = defaultCopy, s
   return (
     <div className="site-container site-section">
       <div className="mx-auto max-w-[720px]">
-        <nav aria-label="현재 위치" className="muted-text mb-6 flex min-w-0 items-baseline gap-2 text-sm sm:mb-8"><Link href="/" prefetch={false} className="shrink-0 hover:text-teal-700 dark:hover:text-teal-400">홈</Link><span aria-hidden="true">/</span><Link href="/blog" prefetch={false} className="shrink-0 hover:text-teal-700 dark:hover:text-teal-400">{copy.blogMetaTitle}</Link><span aria-hidden="true">/</span><span aria-current="page" className="min-w-0 truncate">{post.title}</span></nav>
+        <nav aria-label="현재 위치" className="muted-text mb-6 flex min-w-0 items-baseline gap-2 text-sm sm:mb-8"><Link href="/" prefetch={false} className="shrink-0 hover:text-teal-700 dark:hover:text-teal-400">{copy.breadcrumbHome}</Link><span aria-hidden="true">/</span><Link href="/blog" prefetch={false} className="shrink-0 hover:text-teal-700 dark:hover:text-teal-400">{copy.blogMetaTitle}</Link><span aria-hidden="true">/</span><span aria-current="page" className="min-w-0 truncate">{post.title}</span></nav>
         <header className="border-b border-zinc-200 pb-7 sm:pb-9 dark:border-zinc-800">
           <h1 className="page-heading break-words"><ContentTitle>{post.title}</ContentTitle></h1>
           {(post.excerpt || post.meta_description) && <p className="page-intro mt-4">{post.excerpt || post.meta_description}</p>}
           {(publishedAt || readingTime || isViewCount(viewCount)) && <div className="muted-text mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
             {publishedAt && <time dateTime={publishedAt}>{formattedDate}</time>}
-            {readingTime && <span>{readingTime}분 읽기</span>}
-            {isViewCount(viewCount) && <span>조회 {viewCount}</span>}
+            {readingTime && <span>{readingTime}{copy.readingSuffix}</span>}
+            {isViewCount(viewCount) && <span>{copy.viewsLabel} {viewCount}</span>}
           </div>}
           {tagList.length > 0 && <div className="mt-5 flex flex-wrap gap-2">{tagList.map(tag => <span key={tag} className="tag">{tag}</span>)}</div>}
         </header>
