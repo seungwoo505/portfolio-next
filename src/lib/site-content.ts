@@ -148,6 +148,7 @@ export const defaultCopy = {
   blogCommentsSubmit: '댓글 보내기',
   blogCommentsNotice: '댓글을 접수했습니다. 관리자가 승인하면 여기에 표시됩니다.',
   blogCommentsEmpty: '아직 공개된 댓글이 없습니다.',
+  rssTitle: '',
   rssDescription: '최근 블로그 글',
   contactLabel: '연락처',
   contactTitle: '함께 만들고 싶은 일이 있나요?',

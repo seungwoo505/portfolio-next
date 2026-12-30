@@ -126,7 +126,7 @@ test('기본 문서, 관리자와 공유용 기본 이미지에는 특정 인물
     assert.doesNotMatch(JSON.stringify(meta), fakePersonalData, file);
     assert.equal(meta.verification, undefined);
   }
-  const svg = readFileSync(join(__dirname, '../public/og-image.svg'), 'utf8');
+  const svg = await (await loadWithMocks(urlOf('og-image.svg/route'), mocks).GET()).text();
   assert.doesNotMatch(svg, fakePersonalData);
 });
 

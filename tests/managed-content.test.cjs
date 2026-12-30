@@ -150,3 +150,23 @@ test('목록 표시 설정을 복원하고 잘못된 입력은 저장 전에 알
   loaded.display_options.blogLength = 501;
   assert.equal(validateDraft(loaded, defaults)[0], 'lists');
 });
+
+test('기존 발송 설정은 두 스위치에 반영되고 개별 선택은 비공개로 저장된다', () => {
+  const { MailControls } = require('@/app/admin/content/PrivateControls');
+  const { nodes } = require('./helpers/react-harness.cjs');
+  for (const enabled of [true, false]) {
+    const before = draft({ mail_settings: { value: { enabled, owner: 'team@example.org', sender: 'send@example.org' } } });
+    const after = { ...before };
+    const switches = () => nodes(MailControls({ draft: after, defaults, set: (key, value) => { after[key] = value; } }),
+      node => node.type === 'input' && node.props.type === 'checkbox');
+    assert.deepEqual(switches().map(input => input.props.checked), [enabled, enabled]);
+    switches()[0].props.onChange({ target: { checked: !enabled } });
+    const saved = serializeDraft(cleanDraft(after), before).mail_settings;
+    assert.equal(saved.is_public, false);
+    assert.equal(saved.value.visitorEnabled, !enabled);
+    assert.equal(saved.value.ownerEnabled, enabled);
+    assert.equal(saved.value.enabled, true);
+    switches()[enabled ? 1 : 0].props.onChange({ target: { checked: false } });
+    assert.equal(after.mail_settings.enabled, false);
+  }
+});

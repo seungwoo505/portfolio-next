@@ -123,3 +123,15 @@ test('점검 안내는 설정한 본문을 그대로 사용하고 공개 페이�
   assert.match(html, /오후에 다시 엽니다/);
   assert.doesNotMatch(html, /숨김 내용/);
 });
+
+test('RSS 전용 제목과 설명을 일반 설정보다 먼저 적용하고 비우면 사이트 정보를 따른다', async () => {
+  for (const custom of [true, false]) {
+    const xml = await feed({ enable_rss: true, site_title: '사이트', site_description: '사이트 설명', rss_item_limit: 1,
+      page_content: custom ? { rssTitle: '새 글 & 기록', rssDescription: 'RSS 전용' } : {} },
+      ['one', 'two'].map(slug => ({ title: slug, slug, is_published: true })));
+    const doc = new JSDOM(await xml.text(), { contentType: 'application/xml' }).window.document;
+    assert.equal(doc.querySelector('channel > title').textContent, custom ? '새 글 & 기록' : '사이트');
+    assert.equal(doc.querySelector('channel > description').textContent, custom ? 'RSS 전용' : '사이트 설명');
+    assert.equal(doc.querySelectorAll('item').length, 1);
+  }
+});

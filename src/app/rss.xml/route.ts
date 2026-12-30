@@ -37,6 +37,7 @@ export async function GET() {
     }), { pageSize: 50 });
     if (!posts.success || !posts.data) return unavailable(503);
     const origin = publicOrigin(settings);
+    const copy = pageCopy(settings);
     const limit = readLimit('rss_item_limit', settings.rss_item_limit);
     const items = posts.data
       .filter(post => post.slug && (post.is_published === true || String(post.is_published) === '1'))
@@ -44,9 +45,9 @@ export async function GET() {
       .slice(0, limit).map(post => item(post, origin));
     const body = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel>
-  <title>${escapeXml(siteLabel(settings))}</title>
+  <title>${escapeXml(copy.rssTitle || siteLabel(settings))}</title>
   <link>${origin}/blog</link>
-  <description>${escapeXml(publicText(settings.site_description) || pageCopy(settings).rssDescription)}</description>
+  <description>${escapeXml((settings.page_content?.rssDescription && copy.rssDescription) || publicText(settings.site_description) || copy.rssDescription)}</description>
   <language>ko-KR</language>
   <atom:link href="${origin}/rss.xml" rel="self" type="application/rss+xml" />
   ${items.join('\n  ')}

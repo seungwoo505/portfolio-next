@@ -427,7 +427,8 @@ export class AuthenticatedApiClient {
 
   async generateSummary(
     content: string,
-    includeKeywords?: boolean
+    includeKeywords?: boolean,
+    techTags?: string[]
   ): Promise<
     ApiResponse<{
       summary: string;
@@ -443,12 +444,13 @@ export class AuthenticatedApiClient {
       keywordsString?: string;
       originalLength: number;
       summaryLength: number;
-    }>("/admin/ai/summarize", { content, includeKeywords });
+    }>("/admin/ai/summarize", { content, includeKeywords, techTags });
   }
 
   async generateKeywords(
     content: string,
-    maxKeywords?: number
+    maxKeywords?: number,
+    techTags?: string[]
   ): Promise<
     ApiResponse<{
       keywords: string[];
@@ -462,7 +464,7 @@ export class AuthenticatedApiClient {
       keywordsString: string;
       originalLength: number;
       keywordCount: number;
-    }>("/admin/ai/keywords", { content, maxKeywords });
+    }>("/admin/ai/keywords", { content, maxKeywords, techTags });
   }
 
   async createCategory(

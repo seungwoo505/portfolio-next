@@ -12,6 +12,7 @@ export interface AdminBlogPostForm {
   content_text?: string;
   excerpt: string;
   slug: string;
+  meta_title: string;
   meta_description: string;
   meta_keywords: string;
   featured_image: string;
@@ -98,6 +99,7 @@ export interface AdminProjectForm {
   content_html?: string;
   content_text?: string;
   excerpt: string;
+  meta_title: string;
   meta_description: string;
   featured_image: string;
   thumbnail_image: string;
@@ -126,6 +128,7 @@ export interface AdminProjectSummary {
   content_html?: string;
   content_text?: string;
   excerpt?: string;
+  meta_title?: string;
   meta_description?: string;
   meta_keywords?: string;
   featured_image: string;

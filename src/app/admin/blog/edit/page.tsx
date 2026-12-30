@@ -27,6 +27,7 @@ const initialFormData: AdminBlogPostForm = {
   content_text: "",
   excerpt: "",
   slug: "",
+  meta_title: "",
   meta_description: "",
   meta_keywords: "",
   featured_image: "",
@@ -87,6 +88,7 @@ function EditBlogPostContent() {
         content_text?: string;
         excerpt: string;
         slug: string;
+        meta_title?: string;
         meta_description: string;
         meta_keywords: string;
         featured_image: string;
@@ -113,7 +115,8 @@ function EditBlogPostContent() {
         content_text: post.content_text || "",
         excerpt: post.excerpt || "",
         slug: originalSlug.current,
-        meta_description: post.meta_description || "",
+        meta_title: post.meta_title === post.title ? "" : post.meta_title || "",
+        meta_description: post.meta_description === post.excerpt ? "" : post.meta_description || "",
         meta_keywords: post.meta_keywords || "",
         featured_image: post.featured_image || "",
         is_published: post.is_published || false,
@@ -219,8 +222,8 @@ function EditBlogPostContent() {
         content_text: formData.content_text || "",
         excerpt: formData.excerpt || "",
         featured_image: formData.featured_image || null,
-        meta_title: formData.title || "",
-        meta_description: formData.meta_description || "",
+        meta_title: formData.meta_title.trim() || null,
+        meta_description: formData.meta_description.trim() || null,
         meta_keywords: formData.meta_keywords || "",
         is_published: publish,
         heading_mode: formData.heading_mode,

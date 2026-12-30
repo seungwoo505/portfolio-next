@@ -13,7 +13,6 @@ import {
   generateBlogAIKeywords,
   generateBlogAISummary,
   generateBlogSlug,
-  generateMetaDescription,
   uploadBlogImage,
 } from "../components/blogPostFormUtils";
 
@@ -25,6 +24,7 @@ const initialFormData: AdminBlogPostForm = {
   content_text: "",
   excerpt: "",
   slug: "",
+  meta_title: "",
   meta_description: "",
   meta_keywords: "",
   featured_image: "",
@@ -104,9 +104,6 @@ export default function NewBlogPost() {
       content_json: blockValue?.blocks ?? prev.content_json,
       content_html: blockValue?.html ?? prev.content_html,
       content_text: blockValue?.text ?? prev.content_text,
-      meta_description:
-        prev.meta_description ||
-        generateMetaDescription(prev.excerpt, blockValue?.text ?? content),
     }));
   };
 
@@ -138,8 +135,8 @@ export default function NewBlogPost() {
         content_text: formData.content_text || "",
         excerpt: formData.excerpt || "",
         featured_image: formData.featured_image || null,
-        meta_title: formData.title || "",
-        meta_description: formData.meta_description || "",
+        meta_title: formData.meta_title.trim() || null,
+        meta_description: formData.meta_description.trim() || null,
         meta_keywords: formData.meta_keywords || "",
         is_published: publish,
         heading_mode: formData.heading_mode,

@@ -15,6 +15,8 @@ import type {
 import type { AdminProjectForm, AdminTagOption } from "@/types";
 import type { BlockEditorValue } from "@/utils/block-content";
 import { ensureApiSuccess, getErrorMessage } from "@/utils/api-response";
+import SummaryLengthHint from "../../components/SummaryLengthHint";
+import SearchMetadataFields from "../../components/SearchMetadataFields";
 import EditorToolbar from "../../components/EditorToolbar";
 import { handleEditorFormKeyDown } from "../../components/editor-form-keyboard";
 import { preprocessProjectContentForAI } from "./projectFormUtils";
@@ -39,8 +41,8 @@ interface ProjectAdminFormProps {
   onToggleTag: (tag: AdminTagOption) => void;
   onTagDropdownChange: Dispatch<SetStateAction<boolean>>;
   onTagSearchQueryChange: Dispatch<SetStateAction<string>>;
-  onGenerateSummary: (content: string) => Promise<string>;
-  onGenerateKeywords: (content: string) => Promise<string>;
+  onGenerateSummary: (content: string, techTags: string[]) => Promise<string>;
+  onGenerateKeywords: (content: string, techTags: string[]) => Promise<string>;
   onSubmit: () => Promise<void>;
 }
 
@@ -66,6 +68,7 @@ export default function ProjectAdminForm({
   const filteredTags = availableTags.filter((tag) =>
     tag.name.toLowerCase().includes(tagSearchQuery.toLowerCase())
   );
+  const techTags = selectedTags.map(tag => tag.name);
   const aiContent = formData.content_text || formData.content;
   const isAiDisabled = aiContent.trim().length === 0;
   const toggleBaseClass =
@@ -76,14 +79,14 @@ export default function ProjectAdminForm({
   const handleGenerateAll = async () => {
     try {
       const content = preprocessProjectContentForAI(aiContent, formData.title);
-      const response = await authApi.generateSummary(content, true);
+      const response = await authApi.generateSummary(content, true, techTags);
       const { data } = ensureApiSuccess(response, "AI 요약 & 키워드 생성에 실패했습니다.");
       if (!data) throw new Error("요약과 키워드 생성 결과를 받지 못했습니다.");
 
       setFormData((prev) => ({
         ...prev,
         excerpt: data.summary || prev.excerpt,
-        meta_description: data.summary || prev.meta_description,
+
         meta_keywords: data.keywordsString || prev.meta_keywords,
       }));
     } catch (error) {
@@ -389,12 +392,12 @@ export default function ProjectAdminForm({
                     <button
                       type="button"
                       onClick={async () => {
-                        const summary = await onGenerateSummary(aiContent);
+                        const summary = await onGenerateSummary(aiContent, techTags);
                         if (summary) {
                           setFormData((prev) => ({
                             ...prev,
                             excerpt: summary,
-                            meta_description: summary,
+
                           }));
                         }
                       }}
@@ -413,28 +416,24 @@ export default function ProjectAdminForm({
                       setFormData((prev) => ({
                         ...prev,
                         excerpt: value,
-                        meta_description: value,
+
                       }));
                     }}
                     rows={3}
                     className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-slate-900 dark:text-white text-sm"
-                    placeholder="프로젝트 요약을 입력하세요. (검색 엔진에도 사용됩니다)"
+                    placeholder="프로젝트 요약을 입력하세요."
                   />
                   <div className="flex justify-between items-center mt-1">
                     <span className="text-xs text-slate-500 dark:text-slate-400">
-                      프로젝트 목록과 검색 엔진에 표시됩니다.
+                      프로젝트 목록에 표시됩니다.
                     </span>
-                    <span
-                      className={`text-xs ${
-                        formData.excerpt.length > 160
-                          ? "text-red-500"
-                          : "text-slate-500 dark:text-slate-400"
-                      }`}
-                    >
-                      {formData.excerpt.length}/160
-                    </span>
+                    <SummaryLengthHint length={formData.excerpt.length} />
                   </div>
                 </div>
+                <SearchMetadataFields
+                  value={formData}
+                  onChange={(change) => setFormData((prev) => ({ ...prev, ...change }))}
+                />
                 <div>
                   <div className="flex items-center justify-between mb-2">
                     <label htmlFor="project-keywords" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
@@ -443,7 +442,7 @@ export default function ProjectAdminForm({
                     <button
                       type="button"
                       onClick={async () => {
-                        const keywords = await onGenerateKeywords(aiContent);
+                        const keywords = await onGenerateKeywords(aiContent, techTags);
                         if (keywords) {
                           setFormData((prev) => ({
                             ...prev,

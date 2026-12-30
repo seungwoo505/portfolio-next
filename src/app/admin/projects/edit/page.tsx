@@ -28,6 +28,7 @@ const initialFormData: AdminProjectForm = {
   content_html: "",
   content_text: "",
   excerpt: "",
+  meta_title: "",
   meta_description: "",
   featured_image: "",
   thumbnail_image: "",
@@ -98,7 +99,8 @@ function EditProjectContent() {
         content_html: project.content_html || "",
         content_text: project.content_text || "",
         excerpt: project.excerpt || "",
-        meta_description: project.meta_description || "",
+        meta_title: project.meta_title === project.title ? "" : project.meta_title || "",
+        meta_description: project.meta_description === project.excerpt ? "" : project.meta_description || "",
         featured_image: project.featured_image || project.image_url || "",
         thumbnail_image: project.thumbnail_image || "",
         gallery: project.images?.map((photo, index) => ({
@@ -234,8 +236,8 @@ function EditProjectContent() {
         content_html: formData.content_html || null,
         content_text: formData.content_text || null,
         excerpt: formData.excerpt || projectDescription,
-        meta_description:
-          formData.meta_description || formData.excerpt || projectDescription,
+        meta_title: formData.meta_title.trim() || null,
+        meta_description: formData.meta_description.trim() || null,
         featured_image: formData.featured_image || null,
         thumbnail_image: formData.thumbnail_image.trim() || null,
         images: formData.gallery?.filter(item => item.image_url.trim()).map(({ image_url, alt_text }) => ({ image_url, alt_text })),
@@ -357,11 +359,11 @@ function EditProjectContent() {
       onToggleTag={toggleTag}
       onTagDropdownChange={setShowTagDropdown}
       onTagSearchQueryChange={setTagSearchQuery}
-      onGenerateSummary={(content) =>
-        generateProjectAISummary(formData.title, content)
+      onGenerateSummary={(content, tags) =>
+        generateProjectAISummary(formData.title, content, tags)
       }
-      onGenerateKeywords={(content) =>
-        generateProjectAIKeywords(formData.title, content)
+      onGenerateKeywords={(content, tags) =>
+        generateProjectAIKeywords(formData.title, content, tags)
       }
       onSubmit={handleSubmit}
     />

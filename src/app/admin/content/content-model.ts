@@ -85,7 +85,7 @@ export const copyLabels = {
   blogTitle: '목록 제목', blogIntro: '소개 문구', blogSearch: '검색창 안내', blogFeatured: '추천 영역 제목',
   blogCommentsTitle: '댓글 제목', blogCommentsGuide: '댓글 작성 안내', blogCommentsPlaceholder: '입력 안내',
   blogCommentsSubmit: '등록 버튼', blogCommentsNotice: '접수 안내', blogCommentsEmpty: '댓글이 없을 때',
-  blogMetaTitle: '검색 결과 제목', blogMeta: '검색 결과 설명', rssDescription: '기본 RSS 설명',
+  blogMetaTitle: '검색 결과 제목', blogMeta: '검색 결과 설명', rssTitle: 'RSS 제목 (비우면 사이트 이름)', rssDescription: 'RSS 설명 (미설정 시 사이트 설명)',
   blogBack: '목록으로 돌아가기', blogRelated: '프로젝트 이동',
   contactLabel: '작은 제목', contactTitle: '페이지 제목', contactForm: '문의 폼 제목',
   contactGuideTitle: '안내 제목', contactGuide: '안내 문구', contactReceipt: '사본 발송 안내',
@@ -100,6 +100,8 @@ export const copyLabels = {
 
 interface MailOptions {
   enabled: boolean;
+  visitorEnabled: boolean;
+  ownerEnabled: boolean;
   sender: string;
   senderName: string;
   noSubject: string;
@@ -120,6 +122,7 @@ interface AiOptions {
 }
 
 export interface EditorDefaults {
+  providerConfigured: boolean;
   mail_settings: MailOptions;
   ai_settings: AiOptions;
   keywordCeiling: number;
@@ -148,6 +151,7 @@ export type EditorResponse = ApiResponse<AdminSettingsMap> & { defaults?: Editor
 
 export function readDraft(data: AdminSettingsMap, defaults: EditorDefaults): Draft {
   const values = Object.fromEntries(Object.entries(data).map(([key, entry]) => [key, entry.value])) as Partial<Draft>;
+  const mail = { ...defaults.mail_settings, ...values.mail_settings };
   return {
     display_options: displayOptions(values.display_options),
     page_content: pageCopy(values),
@@ -162,7 +166,11 @@ export function readDraft(data: AdminSettingsMap, defaults: EditorDefaults): Dra
     header_links: Array.isArray(values.header_links) ? values.header_links : defaultHeader,
     footer_links: Array.isArray(values.footer_links) ? values.footer_links : defaultFooter,
     technology_aliases: Array.isArray(values.technology_aliases) ? values.technology_aliases : [],
-    mail_settings: { ...defaults.mail_settings, ...values.mail_settings },
+    mail_settings: {
+      ...mail,
+      visitorEnabled: mail.enabled && mail.visitorEnabled !== false,
+      ownerEnabled: mail.enabled && mail.ownerEnabled !== false,
+    },
     ai_settings: { ...defaults.ai_settings, ...values.ai_settings },
   };
 }

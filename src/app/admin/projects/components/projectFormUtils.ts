@@ -72,7 +72,8 @@ export { uploadAdminImage as uploadProjectImage } from '../../components/media-u
 
 export async function generateProjectAISummary(
   title: string,
-  content: string
+  content: string,
+  techTags: string[]
 ): Promise<string> {
   if (!content.trim()) {
     toast.error("요약할 내용이 없습니다. 먼저 프로젝트 내용을 작성해주세요.");
@@ -81,7 +82,7 @@ export async function generateProjectAISummary(
 
   try {
     const preprocessedContent = preprocessProjectContentForAI(content, title);
-    const response = await authApi.generateSummary(preprocessedContent, false);
+    const response = await authApi.generateSummary(preprocessedContent, false, techTags);
     const successResponse = ensureApiSuccess(response, "요약 생성에 실패했습니다.");
 
     if (successResponse.data) {
@@ -97,7 +98,8 @@ export async function generateProjectAISummary(
 
 export async function generateProjectAIKeywords(
   title: string,
-  content: string
+  content: string,
+  techTags: string[]
 ): Promise<string> {
   if (!content.trim()) {
     toast.error("키워드를 추출할 내용이 없습니다. 먼저 프로젝트 내용을 작성해주세요.");
@@ -106,7 +108,7 @@ export async function generateProjectAIKeywords(
 
   try {
     const preprocessedContent = preprocessProjectContentForAI(content, title);
-    const response = await authApi.generateKeywords(preprocessedContent);
+    const response = await authApi.generateKeywords(preprocessedContent, undefined, techTags);
     const successResponse = ensureApiSuccess(response, "키워드 생성에 실패했습니다.");
 
     if (successResponse.data) {

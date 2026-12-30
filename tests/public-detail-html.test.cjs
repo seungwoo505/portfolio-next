@@ -143,3 +143,26 @@ test('없는 페이지 안내에는 저장한 문구를 쓰고 API 장애 시 �
     if (!broken) assert.match(html, /시작으로/);
   }
 });
+
+for (const section of ['blog', 'projects']) {
+  test(section + ' 상세는 화면 제목과 검색용 제목·설명을 구분하고 비우면 원래 제목과 요약을 쓴다', async () => {
+    for (const custom of [true, false]) {
+      const data = {
+        id: '1', slug: 'custom', title: '화면 제목', excerpt: '목록 요약', content: '본문', tags: [], skills: [],
+        meta_title: custom ? '검색 제목' : ' ', meta_description: custom ? '검색 설명' : null,
+      };
+      const route = loadWithMocks(path.resolve(__dirname, '../src/app/(site)/' + section + '/[slug]/page.tsx'), {
+        '@/lib/public-site-data': require('./helpers/public-site.cjs')({ site_title: '기록', page_content: { blogMetaTitle: '개발 일지' } }),
+        '@/lib/server-fetch': { serverFetch: async () => ({ success: true, data }) },
+      });
+      const props = { params: Promise.resolve({ slug: data.slug }) };
+      const meta = await route.generateMetadata(props);
+      assert.equal(meta.title, (custom ? '검색 제목' : '화면 제목') + ' | 기록');
+      assert.equal(meta.openGraph.title, meta.title);
+      assert.equal(meta.description, custom ? '검색 설명' : '목록 요약');
+      const html = renderToStaticMarkup(await route.default(props));
+      assert.match(html, /<h1[^>]*>화면 제목<\/h1>/);
+      if (section === 'blog') assert.match(html, /기록 개발 일지/);
+    }
+  });
+}

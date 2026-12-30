@@ -17,13 +17,22 @@ function preview(template: string) {
 
 export function MailControls({ draft, defaults, set }: Props) {
   const mail = draft.mail_settings;
-  const update = (patch: Partial<typeof mail>) => set('mail_settings', { ...mail, ...patch });
+  const update = (patch: Partial<typeof mail>) => {
+    const next = { ...mail, ...patch };
+    set('mail_settings', { ...next, enabled: next.visitorEnabled || next.ownerEnabled });
+  };
   return <>
     <Group title="문의 메일 발송" note="SMTP 발송 계정은 서버에서 관리합니다. 발송을 끄거나 서버에 발송 계정이 없더라도 문의는 저장됩니다.">
-      <label className="inline-flex min-h-10 items-center gap-2 text-sm font-medium">
-        <input type="checkbox" className="size-4" checked={mail.enabled} onChange={event => update({ enabled: event.target.checked })} />
-        문의자 사본과 담당자 알림 발송
-      </label>
+      <div className="flex flex-wrap gap-x-6">
+        <label className="inline-flex min-h-10 items-center gap-2 text-sm font-medium">
+          <input type="checkbox" className="size-4" checked={mail.visitorEnabled} onChange={event => update({ visitorEnabled: event.target.checked })} />
+          문의자에게 사본 발송
+        </label>
+        <label className="inline-flex min-h-10 items-center gap-2 text-sm font-medium">
+          <input type="checkbox" className="size-4" checked={mail.ownerEnabled} onChange={event => update({ ownerEnabled: event.target.checked })} />
+          담당자에게 알림 발송
+        </label>
+      </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="text-sm font-medium">발신자 이름
           <input className="field-input mt-2" maxLength={80} value={mail.senderName} onChange={event => update({ senderName: event.target.value })} />
@@ -78,13 +87,16 @@ export function AiControls({ draft, defaults, set }: Props) {
   return <>
     <Group title="요약과 키워드" note="블로그와 프로젝트에서 다음에 생성할 때 적용됩니다. 기존에 저장된 글은 유지됩니다."
       action={<Reset onClick={() => set('ai_settings', defaults.ai_settings)} />}>
+      <p className="text-sm" role="status">{defaults.providerConfigured
+        ? '서버에 외부 AI 연동이 설정돼 있습니다. 호출이 실패하면 로컬에서 생성합니다.'
+        : '서버에 외부 AI 키가 없어 현재 요약과 키워드는 로컬에서 생성합니다. 모델 이름만 입력해도 외부로 전송되지는 않습니다.'}</p>
       <Count label="요약 최대 글자 수" min={30} max={500} value={ai.summaryLength} onChange={summaryLength => update({ summaryLength })} />
       <Count label="기본 키워드 수" max={defaults.keywordCeiling} value={ai.keywordCount} onChange={keywordCount => update({ keywordCount })} />
       <label className="block text-sm font-medium">모델 이름
         <input className="field-input mt-2" placeholder="비우면 서버에 설정한 모델 사용" maxLength={100} value={ai.model}
           onChange={event => update({ model: event.target.value })} />
       </label>
-      <p className="muted-text text-xs leading-5">서버의 API 키로 사용할 수 있는 모델 식별자만 입력하세요. 키가 없거나 호출에 실패하면 로컬에서 생성합니다.</p>
+      <p className="muted-text text-xs leading-5">서버의 API 키로 사용할 수 있는 모델 식별자만 입력하세요.</p>
     </Group>
     <Group title="기술 사전" note="한 줄에 하나씩 적어 주세요. 저장 시 중복과 빈 줄을 제거합니다. 문서에 붙인 태그도 기술명 보호에 함께 사용합니다.">
       <label className="block text-sm font-medium">기술명 (최대 200개, 각 80자)

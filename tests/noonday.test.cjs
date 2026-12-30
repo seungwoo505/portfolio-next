@@ -106,10 +106,20 @@ test('프로필 GitHub 주소가 없으면 등록된 기여나 소개로 연결�
   assert.ok(hero().querySelector('a[href="/about"]'));
 });
 
-test('기본 심벌과 공유 이미지가 독립 SVG이고 외부 리소스 없이 표시된다', () => {
+test('기본 심벌과 공유 이미지가 독립 SVG이고 외부 리소스 없이 표시된다', async () => {
+  const route = loadWithMocks(require.resolve('@/app/og-image.svg/route'), {
+    '@/lib/public-site-data': require('./helpers/public-site.cjs')({ site_title: '개발 & <알림>' }),
+  });
+  const result = await route.GET();
+  assert.match(result.headers.get('content-type'), /image\/svg\+xml/);
   for (const name of ['favicon.svg', 'images/logo.svg', 'og-image.svg']) {
-    const svg = readFileSync(join(__dirname, '../public', name), 'utf8');
+    const svg = name === 'og-image.svg' ? await result.text() : readFileSync(join(__dirname, '../public', name), 'utf8');
     const doc = new JSDOM(svg, { contentType: 'image/svg+xml' }).window.document;
+    if (name === 'og-image.svg') {
+      assert.equal(doc.querySelector('title').textContent, '개발 & <알림>');
+      assert.match(doc.querySelector('text').textContent, /개발 & <알림>/);
+      assert.doesNotMatch(svg, /noonday/i);
+    }
     assert.ok(doc.querySelector('circle'), name);
     assert.ok(doc.querySelector('ellipse'), name);
     assert.equal(doc.querySelector('script, image, foreignObject'), null);

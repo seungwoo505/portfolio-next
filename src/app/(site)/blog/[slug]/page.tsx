@@ -102,7 +102,7 @@ function createBlogPostStructuredData(post: BlogPost, slug: string, site: Public
     timeRequired: readingTime ? `PT${readingTime}M` : undefined,
     isPartOf: {
       "@type": "Blog",
-      name: `${siteLabel(site.settings)} 블로그`,
+      name: `${siteLabel(site.settings)} ${pageCopy(site.settings).blogMetaTitle}`,
       url: `${origin}/blog`,
     },
   };
@@ -118,8 +118,9 @@ export async function generateMetadata({
 
   if (!post) {
     return createMetadata({
-      title: "블로그 글",
-      description: "요청한 블로그 글을 찾을 수 없습니다.",
+      title: pageCopy(site.settings).notFoundBlog,
+      description: pageCopy(site.settings).notFoundHint,
+      noIndex: true,
       url: getBlogPostUrl(slug),
       type: "article",
     }, site);
@@ -128,7 +129,7 @@ export async function generateMetadata({
   const tags = getTagNames(post.tags);
 
   return createMetadata({
-    title: post.title,
+    title: publicText(post.meta_title) || post.title,
     description: getDescription(post),
     keywords: post.meta_keywords,
     image: contentImage(post.featured_image),

@@ -18,20 +18,6 @@ export function preprocessContentForAI(content: string): string {
   });
 }
 
-export function generateMetaDescription(excerpt: string, content: string): string {
-  if (excerpt.trim()) {
-    return excerpt.substring(0, 160);
-  }
-
-  const firstParagraph =
-    content
-      .split("\n")
-      .find((line) => line.trim().length > 0)
-      ?.trim() || "";
-
-  return firstParagraph.substring(0, 160);
-}
-
 export function normalizeBlogTagOption(tag: {
   id: string | number;
   name: string;
@@ -73,7 +59,7 @@ export async function fetchBlogTagOptions(): Promise<AdminTagOption[]> {
 
 export { uploadAdminImage as uploadBlogImage } from '../../components/media-upload';
 
-export async function generateBlogAISummary(content: string): Promise<string> {
+export async function generateBlogAISummary(content: string, techTags: string[]): Promise<string> {
   if (!content.trim()) {
     toast.error("요약할 내용이 없습니다. 먼저 포스트 내용을 작성해주세요.");
     return "";
@@ -81,7 +67,7 @@ export async function generateBlogAISummary(content: string): Promise<string> {
 
   try {
     const preprocessedContent = preprocessContentForAI(content);
-    const response = await authApi.generateSummary(preprocessedContent, false);
+    const response = await authApi.generateSummary(preprocessedContent, false, techTags);
     const successResponse = ensureApiSuccess(response, "요약 생성에 실패했습니다.");
 
     if (successResponse.data) {
@@ -95,7 +81,7 @@ export async function generateBlogAISummary(content: string): Promise<string> {
   }
 }
 
-export async function generateBlogAIKeywords(content: string): Promise<string> {
+export async function generateBlogAIKeywords(content: string, techTags: string[]): Promise<string> {
   if (!content.trim()) {
     toast.error("키워드를 추출할 내용이 없습니다. 먼저 포스트 내용을 작성해주세요.");
     return "";
@@ -103,7 +89,7 @@ export async function generateBlogAIKeywords(content: string): Promise<string> {
 
   try {
     const preprocessedContent = preprocessContentForAI(content);
-    const response = await authApi.generateKeywords(preprocessedContent);
+    const response = await authApi.generateKeywords(preprocessedContent, undefined, techTags);
     const successResponse = ensureApiSuccess(response, "키워드 생성에 실패했습니다.");
 
     if (successResponse.data) {

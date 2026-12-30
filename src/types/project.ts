@@ -35,6 +35,7 @@ export interface Project {
   content_html?: string;
   content_text?: string;
   excerpt?: string; 
+  meta_title?: string;
   meta_description?: string; 
   meta_keywords?: string; 
   technologies?: string;

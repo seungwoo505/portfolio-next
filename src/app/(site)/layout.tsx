@@ -36,7 +36,7 @@ export default async function SiteLayout({ children }: SiteLayoutProps) {
         <SiteThemeDefault theme={theme} />
       </>}
       {settings?.enable_rss === true && settings.enable_blog !== false &&
-        <link rel="alternate" type="application/rss+xml" href="/rss.xml" title="블로그 RSS" />}
+        <link rel="alternate" type="application/rss+xml" href="/rss.xml" title={copy.rssTitle || copy.blogMetaTitle + " RSS"} />}
       <a href="#main-content" className="skip-link">본문으로 바로가기</a>
       <Suspense fallback={null}><VisitTracker /></Suspense>
       <Header settings={{

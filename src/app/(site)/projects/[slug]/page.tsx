@@ -125,8 +125,9 @@ export async function generateMetadata({
 
   if (!project) {
     return createMetadata({
-      title: "프로젝트 상세",
-      description: "요청한 프로젝트를 찾을 수 없습니다.",
+      title: pageCopy(site.settings).notFoundProject,
+      description: pageCopy(site.settings).notFoundHint,
+      noIndex: true,
       url: getProjectUrl(slug),
     }, site);
   }
@@ -134,7 +135,7 @@ export async function generateMetadata({
   const tags = technologyNames(project.tags);
 
   return createMetadata({
-    title: project.title,
+    title: publicText(project.meta_title) || project.title,
     description: getDescription(project),
     keywords: project.meta_keywords,
     image: contentImage(publicText(project.featured_image) || project.image_url),

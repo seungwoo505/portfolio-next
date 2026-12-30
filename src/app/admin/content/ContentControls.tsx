@@ -234,7 +234,7 @@ export function ContentControls({ panel, draft, set, disabled }: { panel: Panel;
     <Group title="블로그" note="추천 글은 홈에서 지정한 순서로 블로그 첫 페이지에 표시합니다. 0으로 두면 숨깁니다.">
       <Count label="블로그 추천 글 개수" min={defaultLimits.blog_featured_limit} value={draft.blog_featured_limit} onChange={value => set('blog_featured_limit', value)} />
       <Count label="목록에서 한 글에 표시할 태그 개수" min={0} value={draft.blog_tag_limit} onChange={value => set('blog_tag_limit', value)} />
-      {fields('blogTitle', 'blogSearch', 'blogIntro', 'blogFeatured', 'readPost', 'blogBack', 'blogRelated', 'blogMetaTitle', 'blogMeta', 'rssDescription')}
+      {fields('blogTitle', 'blogSearch', 'blogIntro', 'blogFeatured', 'readPost', 'blogBack', 'blogRelated', 'blogMetaTitle', 'blogMeta', 'rssTitle', 'rssDescription')}
     </Group>
     <Group title="블로그 댓글" note="댓글을 켜면 표시됩니다. 댓글은 승인 후 공개되며 최대 1,500자까지 작성할 수 있습니다.">
       {fields('blogCommentsTitle', 'blogCommentsGuide', 'blogCommentsPlaceholder', 'blogCommentsSubmit', 'blogCommentsNotice', 'blogCommentsEmpty')}
