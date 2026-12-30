@@ -98,7 +98,7 @@ test('홈과 소개는 저장한 프로필을 표시하고 푸터 문구와 공�
       site_title: '바람의 노트', personal_bio: '푸터 전용 소개', personal_title: '이전 직무', intro_title: '예전 직무',
       contact_email: 'contact@example.invalid', personal_email: 'old@example.invalid', social_github: 'https://github.com/real-sample',
     },
-    profile: { full_name: '송하늘', title: '풀스택 개발자', bio: '저장한 소개', email: 'personal@example.invalid', github_url: '  ' },
+    profile: { full_name: '송하늘', title: '풀스택 개발자', bio: '저장한 소개', email: 'personal@example.invalid', social_links: [{ id: 1, platform: 'GitHub', url: 'https://github.com/real-sample' }] },
   };
   const { home, about, footer, header } = await pages(options);
   for (const view of [home, about]) {
@@ -280,4 +280,20 @@ test('공개 렌더링 코드와 정적 자산에서 격리 검증용 자료를 
       assert.doesNotMatch(readFileSync(path, 'utf8'), /createFixtureRouter|scripts\/isolated-api|\[검증 데이터\]|fixture@example\.invalid|fixture-(?:project|post)-1\b/, path);
     }
   }
+});
+
+test('소셜 링크는 관리 순서와 새 플랫폼을 반영하고 비공개·삭제한 프로필은 표시하지 않는다', async () => {
+  const profile = { github_url: 'https://github.com/retired', social_links: [
+    { id: 3, platform: '개인 블로그', url: 'https://example.org/notes' },
+    { id: 2, platform: '비공개', url: 'https://example.org/inactive', is_active: 0 },
+    { id: 4, platform: '문서', url: 'https://example.org/docs' },
+    { id: 5, platform: '잘못된 주소', url: 'javascript:bad' },
+  ] };
+  const { about, footer, home } = await pages({ profile });
+  for (const view of [about, footer]) {
+    assert.deepEqual([...view.querySelectorAll('a[target=_blank]')].map(n => n.href), ['https://example.org/notes', 'https://example.org/docs']);
+  }
+  assert.doesNotMatch(home.body.innerHTML, /github.com\/retired/);
+  const removed = await pages({ profile: { ...profile, social_links: [] } });
+  assert.doesNotMatch(removed.footer.body.innerHTML, /github.com\/retired/);
 });

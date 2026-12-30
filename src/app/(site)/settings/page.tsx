@@ -74,7 +74,7 @@ export default async function SettingsPage() {
             </a>
           );
         }
-        if (key.includes('email')) {
+        if (key === 'contact_email') {
           return (
             <a
               href={`mailto:${value}`}
@@ -95,8 +95,7 @@ export default async function SettingsPage() {
    * @param {string} key 설정 키.
    * @returns {string} 설명 문자열.
    */
-  const getSettingDescription = (key: string) => {
-    const descriptions: { [key: string]: string } = {
+  const descriptions: { [key: string]: string } = {
       site_title: '사이트의 제목입니다.',
       site_description: '사이트에 대한 간단한 설명입니다.',
       site_logo: '사이트 로고 이미지의 경로입니다.',
@@ -109,10 +108,14 @@ export default async function SettingsPage() {
       contact_form_success_message: '문의 전송 성공 메시지입니다.',
       contact_form_error_message: '문의 전송 실패 메시지입니다.',
       business_hours: '업무 가능 시간입니다.',
-      social_github: 'GitHub 프로필 링크입니다.',
-      social_linkedin: 'LinkedIn 프로필 링크입니다.',
-      social_twitter: 'Twitter 프로필 링크입니다.',
-      social_instagram: 'Instagram 프로필 링크입니다.',
+      contact_form_submit_text: '문의 버튼 문구입니다.',
+      contact_form_email_placeholder: '이메일 입력 예시입니다.',
+      contact_form_name_placeholder: '이름 입력 예시입니다.',
+      contact_form_subject_placeholder: '제목 입력 예시입니다.',
+      contact_form_message_placeholder: '문의 내용 입력 예시입니다.',
+      contact_description: '연락처 안내 문구입니다.',
+      robots_index: '검색엔진의 페이지 수집 허용 여부입니다.',
+      robots_follow: '검색엔진의 링크 탐색 허용 여부입니다.',
       primary_color: '사이트의 주요 색상입니다.',
       secondary_color: '사이트의 보조 색상입니다.',
       font_family: '사이트에서 사용하는 기본 폰트입니다.',
@@ -134,8 +137,7 @@ export default async function SettingsPage() {
       canonical_scope: '검색용 대표 주소의 적용 범위입니다.',
       enable_rss: 'RSS 피드 제공 여부입니다.'
     };
-    return descriptions[key] || '설정 정보입니다.';
-  };
+
   /**
    * @function groupSettings
    * @description 설정 항목들을 주제별 그룹으로 분류한다.
@@ -149,8 +151,7 @@ export default async function SettingsPage() {
       '기능': {}
     };
     Object.entries(settings).forEach(([key, value]) => {
-      if (['maintenance_mode', 'enable_2fa', 'session_timeout', 'max_login_attempts', 'allowed_file_types',
-        'upload_max_mib', 'mail_settings', 'ai_settings', 'page_content', 'home_layout', 'header_links', 'footer_links', 'technology_aliases'].includes(key)) return;
+      if (!Object.hasOwn(descriptions, key)) return;
       if (key.startsWith('site_') || key.startsWith('meta_')) {
         groups['사이트 정보'][key] = value;
       } else if (key.startsWith('contact_') || key.startsWith('social_') || key.includes('email') || key.includes('hours')) {
@@ -172,7 +173,7 @@ export default async function SettingsPage() {
           if (Object.keys(groupSettings).length === 0) return null;
           return <section key={groupName} className="surface-card p-6 sm:p-8"><Heading level={2}>{groupName}</Heading><DescriptionList className="mt-6">
             {Object.entries(groupSettings).map(([key, value]) => <Fragment key={key}>
-              <DescriptionTerm><span className="block text-sm text-zinc-700 dark:text-zinc-300">{getSettingDescription(key)}</span><code className="mt-1 block break-all text-xs muted-text">{key}</code></DescriptionTerm>
+              <DescriptionTerm><span className="block text-sm text-zinc-700 dark:text-zinc-300">{descriptions[key]}</span><code className="mt-1 block break-all text-xs muted-text">{key}</code></DescriptionTerm>
               <DescriptionDetails className="min-w-0 break-words">{renderSettingValue(key, value)}</DescriptionDetails>
             </Fragment>)}
           </DescriptionList></section>;

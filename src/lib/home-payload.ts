@@ -51,6 +51,6 @@ export function toHomePersonalInfo(personalInfo?: HomePersonalInfo): HomePersona
     name: personalInfo.name,
     bio: personalInfo.bio,
     about: personalInfo.about,
-    github_url: profileGithub(undefined, personalInfo.github_url),
+    github_url: profileGithub(personalInfo.github_url),
   };
 }

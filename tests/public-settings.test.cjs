@@ -15,25 +15,29 @@ const mocked = {
   getPublicProfile: async () => ({ success: true, data: {} }),
 };
 
-test('프로필의 소셜 정보가 비어 있을 때만 사이트 소셜 설정을 사용한다', () => {
-  const github = 'https://github.com/sample';
-  const profile = data.mergePublicProfile({ twitter_url: '프로필' }, {
-    social_github: github, social_twitter: '설정', social_linkedin: 'https://example.invalid/in',
-  });
-  assert.equal(profile.github_url, github);
-  assert.equal(profile.twitter_url, '프로필');
-  assert.equal(profile.linkedin_url, 'https://example.invalid/in');
+test('공개 프로필은 관리자가 지운 연락처와 소셜 링크를 과거 설정에서 복원하지 않는다', () => {
+  const old = { personal_email: 'old@example.invalid', intro_about: '이전 소개', personal_title: '이전 직책',
+    social_github: 'https://github.com/old', github_url: 'https://github.com/hide', personal_bio: '푸터' };
+  const cleared = data.mergePublicProfile({ name: '새 이름', github_url: '', email: null }, old);
+  assert.ok(!cleared.email && !cleared.github_url && !cleared.about && !cleared.bio);
+  assert.equal(cleared.name, '새 이름');
+  const missing = data.mergePublicProfile(null, old);
+  assert.ok(!missing.title && !missing.email && !missing.github_url);
+  assert.equal(data.mergePublicProfile({}, { contact_email: 'current@example.invalid' }).email, 'current@example.invalid');
 });
 
-test('이전 프로필 설정은 미등록 필드에만 사용하고 관리자가 지운 직책이나 연락처를 되살리지 않는다', () => {
-  const legacy = { personal_title: '예전 직책', personal_email: 'old@example.invalid', intro_about: '기존 상세 소개',
-    personal_github_url: 'https://github.com/old', personal_name: '옛 이름', personal_bio: '푸터 문구' };
-  const current = data.mergePublicProfile({ name: '새 이름', title: '', email: null, github_url: 'https://github.com/current' }, legacy);
-  assert.equal(current.full_name || current.name, '새 이름');
-  assert.ok(!current.title && !current.email && !current.bio);
-  assert.equal(current.github_url, 'https://github.com/current');
-  assert.equal(current.about, '기존 상세 소개');
-  assert.equal(data.mergePublicProfile(null, legacy).title, '예전 직책');
+test('공개 설정과 연락처 응답에 기존 개인정보가 섞여도 링크나 클라이언트 데이터로 내보내지 않는다', async () => {
+  const settings = { personal_email: 'old@example.invalid', hidden_field: '등록되지 않음', contact_email: 'new@example.invalid',
+    contact_form_email_placeholder: 'hello@example.invalid', page_content: { contactName: '성함', blogTitle: '글 목록' } };
+  const mocks = { '@/lib/public-site-data': { getPublicSettings: async () => ({ success: true, data: settings }) },
+    '@/lib/server-fetch': { serverFetch: async () => ({ success: false }) } };
+  const Page = loadWithMocks(source('app/(site)/settings/page.tsx'), mocks).default;
+  const html = renderToStaticMarkup(await Page());
+  assert.doesNotMatch(html, /old@example|등록되지 않음|mailto:hello/);
+  assert.match(html, /mailto:new@example/);
+  const Contact = loadWithMocks(source('app/(site)/contact/page.tsx'), mocks).default;
+  const props = (await Contact()).props.initialSettings;
+  assert.deepEqual(props, { contact_email: 'new@example.invalid', contact_form_email_placeholder: 'hello@example.invalid', page_content: { contactName: '성함' } });
 });
 
 test('홈의 검색 결과와 공유 정보에 공개한 제목, 설명과 작성자를 반영한다', async () => {

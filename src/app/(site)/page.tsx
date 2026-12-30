@@ -24,9 +24,10 @@ async function getHomeData(): Promise<HomePageData | null> {
   if (settings?.maintenance_mode) return null;
   const sections = readLayout(settings?.home_layout);
   const visible = (section: SectionId) => sections.some(item => item.id === section && item.visible);
-  const showBlog = settings?.enable_blog !== false && visible('blog');
+  const showBlog = settings?.enable_blog !== false;
   const showProjects = settings?.enable_projects !== false;
   const homeSettings = {
+    enable_rss: settings?.enable_rss, canonical_scope: settings?.canonical_scope, canonical_url: settings?.canonical_url,
     page_content: settings?.page_content, home_layout: settings?.home_layout,
     hero_image_light: settings?.hero_image_light, hero_image_dark: settings?.hero_image_dark,
     home_technology_limit: settings?.home_technology_limit,
@@ -46,7 +47,7 @@ async function getHomeData(): Promise<HomePageData | null> {
   }
 
   const [posts, projects, skills, profile, contributions] = await Promise.all([
-    loadItems<BlogPost>('blog', '/public/posts', showBlog),
+    loadItems<BlogPost>('blog', '/public/posts', showBlog && visible('blog')),
     loadItems<unknown>('projects', '/public/projects', showProjects && visible('projects')),
     loadItems<HomePageData['skills'][number]>('skills', '/public/skills/featured', visible('skills')),
     visible('hero') ? getPublicProfile().catch(() => null) : null,

@@ -7,6 +7,7 @@ import toast from 'react-hot-toast';
 import Link from 'next/link';
 import { contactDefaults, defaultCopy, defaultLimits } from '@/lib/site-content';
 import { canonicalOrigin, contactNoticeKeys, contactNoticeText, fontLabels, publicAsset, themeLabels, toggleSettings } from '@/lib/public-settings';
+import SocialLinksPanel from './SocialLinksPanel';
 import TwoFactorPanel from './TwoFactorPanel';
 import type { AdminSettingEntry, AdminSettingsMap } from '@/types';
 import { ensureApiSuccess, getErrorMessage } from '@/utils/api-response';
@@ -34,7 +35,7 @@ const help: Record<string, string> = {
   site_title: '메뉴, 푸터와 공개 페이지 제목에 사용합니다. 이름을 등록하지 않은 경우 홈에도 표시합니다.',
   site_logo: '정사각형 이미지를 권장합니다. 비우면 기본 로고를 사용합니다.',
   personal_bio: '사이트 콘텐츠에 별도의 푸터 소개를 입력하지 않았을 때 사용합니다. 둘 다 비우면 개인정보의 한 줄 소개를 사용합니다.',
-  contact_email: '소개, 푸터와 연락처에 표시하는 대표 주소입니다. 비우면 소개와 푸터에 개인정보의 이메일을 표시합니다.',
+  contact_email: '소개, 푸터와 연락처에 표시하는 대표 주소입니다. 비우거나 비공개로 바꾸면 세 곳에서 모두 숨깁니다.',
   og_title: '비우면 홈의 검색 제목을 사용합니다.',
   og_description: '비우면 홈의 검색 설명을 사용합니다.',
   twitter_title: '비우면 홈의 검색 제목을 사용합니다.',
@@ -48,10 +49,10 @@ const help: Record<string, string> = {
   enable_search: '프로젝트와 블로그 목록에서 검색을 사용할 수 있습니다.',
   contact_form_success_message: '문의가 접수되면 표시합니다. Enter 키로 줄을 바꿀 수 있습니다.',
   contact_form_error_message: '서버의 별도 오류 안내가 없을 때 표시합니다. Enter 키로 줄을 바꿀 수 있습니다.',
-  contact_phone: '공개하면 연락처 페이지에 전화 링크로 표시합니다.',
+  contact_phone: '공개하면 소개와 연락처에 표시합니다.',
   contact_address: '공개하면 연락처 페이지에 표시합니다. 상세 주소 등 민감한 정보는 제외해 주세요.',
   enable_comments: '‘공개’와 ‘사용’을 모두 선택하면 댓글을 받습니다. 댓글 관리에서 승인한 내용만 방문자에게 보입니다.',
-  enable_rss: '블로그를 공개하고 ‘공개’와 ‘사용’을 모두 선택하면 /rss.xml에서 최근 글 20개를 구독할 수 있습니다.',
+  enable_rss: '블로그를 켜고 ‘공개’와 ‘사용’을 모두 선택하면 /rss.xml에서 설정한 개수만큼 최근 글을 제공합니다.',
   maintenance_mode: '방문자에게 점검 안내를 표시합니다. 관리자 로그인과 설정 변경은 계속 가능합니다.',
   primary_color: '주요 버튼과 강조 요소에 사용합니다. 비우면 기본 색상으로 돌아갑니다.',
   secondary_color: '보조 강조와 장식에 사용합니다. 비우면 기본 색상으로 돌아갑니다.',
@@ -65,12 +66,13 @@ const help: Record<string, string> = {
 const tabNotes: Partial<Record<SettingsTab, string>> = {
   contact: '비어 있는 입력 안내와 전송 문구에는 기본 문구를 사용합니다. 안내할 이메일과 업무 시간은 입력한 경우에만 표시됩니다.',
   seo: '홈 제목과 설명은 홈에만 적용됩니다. 작성자와 검색 로봇 설정은 공개 페이지에 공통으로 적용됩니다.',
-  social: '개인정보에 해당 링크가 비어 있을 때 사용합니다.',
+  social: '소개와 푸터에는 공개한 링크를 순서대로 표시합니다. GitHub라는 이름으로 등록한 첫 공개 링크는 홈과 프로젝트에서도 사용합니다.',
   features: '블로그와 프로젝트 표시는 사이트 화면과 사이트맵에 적용됩니다. 개별 게시물의 공개 상태는 각 관리 화면에서 변경하세요.',
   design: '공개한 디자인만 방문자에게 적용됩니다. 관리자 화면은 기본 디자인을 유지합니다.',
   security: '로그인과 업로드 정책은 모든 관리자에게 적용됩니다. 아래 2단계 인증은 내 계정에서만 별도로 등록합니다.',
 };
 
+const behaviorFlags = new Set(['enable_blog', 'enable_projects', 'enable_search', 'show_animations', 'robots_index', 'robots_follow', 'enable_contact_form']);
 const privateOnly = new Set(['maintenance_mode', 'max_login_attempts', 'session_timeout', 'allowed_file_types', 'upload_max_mib']);
 const imageTypes = { jpeg: 'JPG · JPEG', png: 'PNG', gif: 'GIF', webp: 'WebP' };
 const isVisible = (entry?: AdminSettingEntry) => entry?.is_public === true || entry?.is_public === 1;
@@ -116,10 +118,6 @@ const defaults: AdminSettingsMap = {
   contact_form_submit_text: field('전송 버튼 문구'),
   contact_form_success_message: field('전송 성공 메시지'),
   contact_form_error_message: field('전송 실패 메시지'),
-  github_url: field('GitHub URL'),
-  linkedin_url: field('LinkedIn URL'),
-  social_twitter: field('Twitter URL'),
-  social_instagram: field('Instagram URL'),
   enable_blog: field('블로그 기능 활성화', true),
   enable_projects: field('프로젝트 기능 활성화', true),
   enable_contact_form: field('연락처 폼 활성화', true),
@@ -199,6 +197,15 @@ export default function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const [activeTab, setActiveTab] = useState<SettingsTab>('general');
+  useEffect(() => {
+    const selectTab = () => {
+      const tab = settingsTabs.find(item => window.location.hash === '#' + item.id);
+      if (tab) setActiveTab(tab.id);
+    };
+    selectTab();
+    window.addEventListener('hashchange', selectTab);
+    return () => window.removeEventListener('hashchange', selectTab);
+  }, []);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [tabDirection, setTabDirection] = useState('');
   const measureTabs = useCallback((list: HTMLDivElement | null) => {
@@ -293,13 +300,15 @@ export default function SettingsPage() {
     try {
       const changes = Object.fromEntries(changedKeys.map(key => {
         const { value, type, is_public, description } = settings[key];
-        return [key, { value, type, is_public: privateOnly.has(key) ? false : is_public ?? undefined, description }];
+        const visible = behaviorFlags.has(key) ? true : privateOnly.has(key) ? false : is_public ?? undefined;
+        return [key, { value, type, is_public: visible, description, revision: savedSettings[key]?.revision ?? null }];
       }));
-      const response = await authApi.put<{ images?: Record<string, string> }>('/admin/settings', { settings: changes });
+      const response = await authApi.put<{ images?: Record<string, string>; revisions?: Record<string, string> }>('/admin/settings', { settings: changes });
       ensureApiSuccess(response, '설정 저장에 실패했습니다.');
       const images = Object.entries(response.data?.images ?? {});
       const stored = { ...settings };
       for (const [key, url] of images) stored[key] = { ...settings[key], value: url };
+      for (const [key, revision] of Object.entries(response.data?.revisions ?? {})) stored[key] = { ...stored[key], revision };
       setSavedSettings(stored);
       if (images.length) setSettings(previous => {
         const next = { ...previous };
@@ -406,7 +415,7 @@ export default function SettingsPage() {
       general: ['site_title', 'site_description', 'site_logo', 'favicon', 'personal_bio'],
       seo: ['meta_keywords', 'meta_author', 'seo_title', 'seo_description', 'og_title', 'og_description', 'og_image', 'og_alt', 'twitter_title', 'twitter_description', 'twitter_username', 'google_verification', 'robots_index', 'robots_follow', 'canonical_url', 'canonical_scope'],
       contact: ['contact_description', 'contact_email', 'contact_phone', 'contact_address', 'business_hours', 'contact_form_name_placeholder', 'contact_form_email_placeholder', 'contact_form_subject_placeholder', 'contact_form_message_placeholder', 'contact_form_submit_text', 'contact_form_success_message', 'contact_form_error_message'],
-      social: [settings.social_github ? 'social_github' : 'github_url', settings.social_linkedin ? 'social_linkedin' : 'linkedin_url', 'social_twitter', 'social_instagram'],
+      social: [],
       features: ['enable_blog', 'enable_projects', 'enable_contact_form', 'enable_comments', 'maintenance_mode'],
       design: ['primary_color', 'secondary_color', 'font_family', 'dark_mode', 'show_animations'],
       security: ['max_login_attempts', 'session_timeout', 'allowed_file_types', 'upload_max_mib'],
@@ -509,7 +518,7 @@ export default function SettingsPage() {
                           <label id={`setting-${key}-label`} htmlFor={key === 'allowed_file_types' ? undefined : 'setting-' + key} className="text-sm font-semibold">
                             {title}
                           </label>
-                          {privateOnly.has(key) ? <span className="tag">관리자 전용</span> :
+                          {behaviorFlags.has(key) ? <span className="tag">사이트에 바로 적용</span> : privateOnly.has(key) ? <span className="tag">관리자 전용</span> :
                             <label className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md border border-zinc-200 px-2 text-xs font-medium dark:border-zinc-700">
                               <input id={'visibility-' + key} type="checkbox" className="size-4" aria-label={title + ' 공개'}
                                 checked={isVisible(setting)} onChange={event => {
@@ -539,7 +548,7 @@ export default function SettingsPage() {
             </>}
           </div>
         ))}
-        <div className="admin-form-actions">
+        <div className="admin-form-actions" hidden={activeTab === 'social' && !hasChanges}>
           <p role="status" className="muted-text text-sm">{hasChanges ? `${changedKeys.length}개 설정 변경됨` : '변경된 설정이 없습니다.'}</p>
           <div className="flex flex-wrap gap-2">
             {hasChanges && <button type="button" className="action-secondary" disabled={saving} onClick={() => setSettings(savedSettings)}>변경 취소</button>}
@@ -549,6 +558,7 @@ export default function SettingsPage() {
           </div>
         </div>
       </form>
+      {activeTab === 'social' && <SocialLinksPanel />}
       {activeTab === 'security' && <>
         {inactiveSettings.enable_2fa && <p className="muted-text mt-6 text-sm">
           이전 전역 설정({previousValue(inactiveSettings.enable_2fa)})은 적용되지 않습니다. 아래에서 내 계정에 직접 등록하세요.

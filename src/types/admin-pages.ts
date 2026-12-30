@@ -143,6 +143,7 @@ export interface AdminProjectSummary {
 }
 
 export interface AdminSettingEntry {
+  revision?: string | null;
   inactive?: boolean;
   value: string | number | boolean | string[] | Record<string, unknown> | null;
   type: 'string' | 'number' | 'boolean' | 'json';

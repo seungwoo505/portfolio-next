@@ -28,11 +28,13 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
   const initialList = list && { ...list, items: list.items.map(project => projectSummary(project, matches)) };
   const initialSettings = settings && {
     enable_search: searchEnabled(settings),
+    enable_blog: settings.enable_blog, enable_rss: settings.enable_rss,
+    canonical_scope: settings.canonical_scope, canonical_url: settings.canonical_url,
     projects_per_page: settings.projects_per_page,
     page_content: settings.page_content,
     technology_aliases: settings.technology_aliases,
   };
-  const githubUrl = profileGithub(settings, profile?.success ? profile.data?.github_url : undefined);
+  const githubUrl = profileGithub(profile?.success ? profile.data?.github_url : undefined);
 
   return <ProjectsListClient key={JSON.stringify(query)} initialList={initialList} initialQuery={query} initialSettings={initialSettings} initialGithubUrl={githubUrl} />;
 }

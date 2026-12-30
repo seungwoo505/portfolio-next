@@ -5,7 +5,7 @@ import ContentTitle from "@/components/site/ContentTitle";
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { isProjectFlagEnabled, projectLinks, projectTechnologyNames } from '@/utils/project-state';
 import { contentDate, compareCards, isViewCount, projectSearchFields, projectSummary, textMatcher, type ProjectSummary } from "@/lib/content-summary";
-import { pageCopy, resolveTechnologyFilters } from "@/lib/site-content";
+import { visibleCopy, resolveTechnologyFilters } from "@/lib/site-content";
 import { listSize, profileGithub, searchEnabled } from "@/lib/public-settings";
 import ScrollProgress from "@/components/ScrollProgress";
 import { projectPreview } from "@/lib/project-preview";
@@ -37,7 +37,7 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
   const [remaining, setRemaining] = useState(Boolean(initialList?.remaining.length));
   const [remainingError, setRemainingError] = useState(false);
   const [settings, setSettings] = useState<SiteSettings>(initialSettings ?? {});
-  const copy = pageCopy(settings);
+  const copy = visibleCopy(settings);
   const hasSearch = searchEnabled(settings);
   const pageSize = listSize(settings.projects_per_page);
   const [startQuery] = useState(() => restoredListQuery('/projects', PROJECT_SORT_LABELS, PROJECT_DEFAULT_SORT) ?? initialQuery);
@@ -46,7 +46,7 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
   const [selectedTechs, setSelectedTechs] = useState<string[]>(() => resolveTechnologyFilters(startQuery?.filters ?? [], settings.technology_aliases));
   const [sortOrder, setSortOrder] = useState((startQuery?.sort ?? PROJECT_DEFAULT_SORT) as keyof typeof PROJECT_SORT_LABELS);
   const sortLabel = PROJECT_SORT_LABELS[sortOrder];
-  const githubUrl = initialGithubUrl || profileGithub(settings);
+  const githubUrl = profileGithub(initialGithubUrl);
   const [requestedPage, setCurrentPage] = useState(startQuery?.page ?? 1);
   const resultsHeading = useRef<HTMLHeadingElement>(null);
   const movedPage = useRef(false);

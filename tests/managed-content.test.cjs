@@ -122,3 +122,21 @@ test('파일 선택과 API 양쪽에 사용하는 정책을 파일 크기와 실
   assert.throws(() => validateImage({ ...png, name: '파일.jpg' }, policy), /PNG/);
   assert.throws(() => validateImage({ ...png, name: '파일.jpg', type: 'image/jpeg' }, policy), /PNG/);
 });
+
+test('문구를 초기화할 때 저장 전 값을 함께 보내 변경한 필드를 구별한다', () => {
+  const before = draft({ page_content: { value: { heroName: '이름', blogTitle: '기록' } } });
+  const after = structuredClone(before);
+  after.page_content.heroName = '';
+  const { page_content } = serializeDraft(after, before);
+  assert.deepEqual(page_content.base, { heroName: '이름', blogTitle: '기록' });
+  assert.deepEqual(page_content.value, { blogTitle: '기록' });
+});
+
+test('같은 사이트의 절대주소와 경로가 다른 표기도 비활성화된 메뉴에서 숨긴다', () => {
+  const entries = ['/blog/old','/projects/x', SITE_URL+'/blog?query=hi', SITE_URL+'/projects/x', SITE_URL+'/rss.xml',
+    '/other/../blog#top','https://external.example/blog','/about'].map(href => ({ label: '링크', href }));
+  for (const key of ['header','footer']) {
+    const items = menuItems({ enable_blog: false, enable_projects: false, [key + '_links']: entries }, key);
+    assert.deepEqual(items.map(i => i.href), ['https://external.example/blog', '/about']);
+  }
+});

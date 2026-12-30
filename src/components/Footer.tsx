@@ -16,12 +16,15 @@ export function SiteFooter({ personalInfo = {}, settings = {} }: { personalInfo?
   const brand = copy.footerName || siteLabel(settings);
   const links = menuItems(settings, 'footer');
   const description = copy.footerDescription || publicText(settings.personal_bio) || personalInfo.bio || personalInfo.about;
-  const socialLinks = [
+  const icons = new Map([['github', Github], ['instagram', Instagram], ['linkedin', Linkedin], ['twitter', Twitter]]);
+  const socialLinks = (personalInfo.social_links?.map(link => ({
+    url: link.url, label: link.platform, Icon: icons.get(link.platform.trim().toLowerCase()),
+  })) ?? [
     { url: personalInfo.github_url, label: "GitHub 프로필", Icon: Github },
     { url: personalInfo.linkedin_url, label: "LinkedIn 프로필", Icon: Linkedin },
     { url: personalInfo.twitter_url, label: "Twitter 프로필", Icon: Twitter },
     { url: personalInfo.instagram_url, label: "Instagram 프로필", Icon: Instagram },
-  ].map(link => ({ ...link, url: publicLink(link.url) }));
+  ]).map(link => ({ ...link, url: publicLink(link.url) }));
 
   return (
     <footer className="site-footer">
@@ -40,7 +43,11 @@ export function SiteFooter({ personalInfo = {}, settings = {} }: { personalInfo?
             </nav>}
             {socialLinks.some(link => link.url) && <div>
               <p className="mb-4 text-xs font-medium muted-text">{copy.footerSocial}</p>
-              <div className="flex flex-wrap gap-2">{socialLinks.map(({ url, label, Icon }) => url && <a key={label} href={url} target="_blank" rel="noopener noreferrer" className="icon-button" aria-label={label}><Icon size={16} aria-hidden="true" /></a>)}</div>
+              <div className="flex flex-wrap gap-2">{socialLinks.map(({ url, label, Icon }, index) => url &&
+                <a key={index} href={url} target="_blank" rel="noopener noreferrer" title={label}
+                  className={Icon ? 'icon-button' : 'action-secondary max-w-full break-all'} aria-label={label}>
+                  {Icon ? <Icon size={16} aria-hidden="true" /> : label}
+                </a>)}</div>
             </div>}
           </div>
         </div>

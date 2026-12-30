@@ -133,14 +133,19 @@ export function changedSettings(draft: Draft, previous: Draft) {
   return keys.filter(key => different(draft[key], previous[key]));
 }
 
-export function serializeDraft(draft: Draft, previous: Draft) {
+export type Revisions = Record<string, string | null>;
+
+function changedCopy(copy: PageCopy) {
+  return Object.fromEntries(copyKeys.filter(field => copy[field] !== defaultCopy[field]).map(field => [field, copy[field]]));
+}
+
+export function serializeDraft(draft: Draft, previous: Draft, revisions?: Revisions) {
   return Object.fromEntries(changedSettings(draft, previous).map(key => {
-    const value = key === 'page_content'
-      ? Object.fromEntries(copyKeys.filter(field => draft.page_content[field] !== defaultCopy[field])
-        .map(field => [field, draft.page_content[field]]))
-      : draft[key];
+    const value = key === 'page_content' ? changedCopy(draft.page_content) : draft[key];
+    const guard = key === 'page_content' ? { base: changedCopy(previous.page_content) }
+      : revisions ? { revision: revisions[key] ?? null } : {};
     const type = typeof value === 'number' ? 'number' : typeof value === 'string' ? 'string' : 'json';
-    return [key, { value, type, description: settingLabels[key], is_public: key !== 'mail_settings' && key !== 'ai_settings' }];
+    return [key, { ...guard, value, type, description: settingLabels[key], is_public: key !== 'mail_settings' && key !== 'ai_settings' }];
   }));
 }
 

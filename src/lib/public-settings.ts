@@ -54,14 +54,12 @@ export function listSize(value?: unknown) {
   return typeof size === 'number' && Number.isInteger(size) && size >= 1 && size <= 50 ? size : 6;
 }
 
-export function profileGithub(settings?: SiteSettings, profileUrl?: string) {
-  const legacy = profileUrl === undefined ? [settings?.personal_github_url, settings?.intro_github_url] : [];
-  const values = [profileUrl, settings?.social_github, settings?.github_url, ...legacy];
-  return values.map(publicLink).find(value => {
-    if (!value) return false;
-    const url = new URL(value);
-    return !(/^(www\.)?github\.com$/i.test(url.hostname) && url.pathname === '/');
-  });
+export function profileGithub(profileUrl?: string) {
+  const value = publicLink(profileUrl);
+  if (!value) return;
+  const url = new URL(value);
+  if (/^(www\.)?github\.com$/i.test(url.hostname) && url.pathname === '/') return;
+  return value;
 }
 
 export function publicAsset(value?: unknown) {

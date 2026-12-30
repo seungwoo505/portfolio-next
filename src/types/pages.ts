@@ -1,6 +1,15 @@
 import type { ExperienceDates } from '@/lib/experience';
 
+export interface SocialLink {
+  id: number;
+  platform: string;
+  url: string;
+  is_active?: boolean | 0 | 1;
+  display_order?: number;
+}
+
 export interface AboutPersonalInfo {
+  social_links?: SocialLink[];
   id?: number;
   name?: string;
   full_name?: string;

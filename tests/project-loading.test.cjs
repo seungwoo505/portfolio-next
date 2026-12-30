@@ -26,7 +26,7 @@ test('프로젝트 목록과 설정은 함께 시작하고 설정 대기 중에�
   assert.equal(env.region().props['aria-busy'], false);
   assert.equal(env.cards().length, 1);
   env.settings.resolve({ success: true, data: { personal_github_url: 'https://github.com/local-fixture' } }); await env.harness.flush();
-  assert.equal(nodes(env.harness.tree(), n => n.type === 'a' && n.props.href === 'https://github.com/local-fixture').length, 1);
+  assert.equal(nodes(env.harness.tree(), n => n.type === 'a' && n.props.href === 'https://github.com/local-fixture').length, 0);
 });
 
 test('설정 실패는 정상 프로젝트 목록을 오류나 추가 로딩으로 바꾸지 않는다', async t => {

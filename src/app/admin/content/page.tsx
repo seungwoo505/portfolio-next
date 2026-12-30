@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { pageCopy, type PageCopy } from '@/lib/site-content';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { LockKeyhole, Save } from 'lucide-react';
 import { usePermission } from '@/contexts/AdminContext';
@@ -13,10 +14,10 @@ import { ContentControls } from './ContentControls';
 import { AiControls, MailControls } from './PrivateControls';
 import {
   changedSettings, cleanDraft, readDraft, sections, serializeDraft, validateDraft,
-  type Draft, type EditorDefaults, type EditorResponse, type Panel, type SetField,
+  type Draft, type Revisions, type EditorDefaults, type EditorResponse, type Panel, type SetField,
 } from './content-model';
 
-type Loaded = { draft: Draft; previous: Draft; defaults: EditorDefaults };
+type Loaded = { draft: Draft; previous: Draft; defaults: EditorDefaults; revisions: Revisions };
 const panels = Object.keys(sections) as Panel[];
 const isPrivate = (panel: Panel) => panel === 'mail' || panel === 'ai';
 
@@ -46,7 +47,8 @@ export default function ContentPage() {
         throw new Error('서버에서 콘텐츠 기본값을 가져오지 못했습니다. API 버전을 확인해 주세요.');
       }
       const draft = readDraft(response.data, response.defaults);
-      setLoaded({ previous: draft, draft, defaults: response.defaults });
+      const revisions = Object.fromEntries(Object.entries(response.data).map(([key, entry]) => [key, entry.revision ?? null]));
+      setLoaded({ previous: draft, draft, defaults: response.defaults, revisions });
     } catch (cause) {
       if (attempt === request.current) setLoadError(getErrorMessage(cause, '콘텐츠 설정을 읽지 못했습니다.'));
     }
@@ -85,18 +87,21 @@ export default function ContentPage() {
     setSaving(true);
     setError('');
     try {
-      const settings = serializeDraft(draft, previous);
+      const revisions = { ...loaded.revisions };
+      const settings = serializeDraft(draft, previous, revisions);
       if (Object.keys(settings).length) {
-        const response = await authApi.put<{ images?: Partial<Pick<Draft, 'hero_image_light' | 'hero_image_dark'>> }>(
+        const response = await authApi.put<{ revisions?: Revisions; page_content?: Partial<PageCopy>; images?: Partial<Pick<Draft, 'hero_image_light' | 'hero_image_dark'>> }>(
           '/admin/settings', { settings },
         );
         ensureApiSuccess(response, '콘텐츠 저장에 실패했습니다.');
+        Object.assign(revisions, response.data?.revisions);
+        if (response.data?.page_content) draft.page_content = pageCopy(response.data);
         for (const key of ['hero_image_light', 'hero_image_dark'] as const) {
           const image = response.data?.images?.[key];
           if (typeof image === 'string') draft[key] = image;
         }
       }
-      setLoaded({ draft, previous: draft, defaults });
+      setLoaded({ draft, previous: draft, defaults, revisions });
       setSaved(true);
     } catch (cause) {
       setError(getErrorMessage(cause, '콘텐츠 저장에 실패했습니다.'));

@@ -44,6 +44,7 @@ export default async function SiteLayout({ children }: SiteLayoutProps) {
         header_links: settings?.header_links,
         page_content: settings?.page_content,
         enable_rss: settings?.enable_rss,
+        canonical_scope: settings?.canonical_scope, canonical_url: settings?.canonical_url,
         site_logo: settings?.site_logo,
         show_animations: settings?.show_animations,
         enable_blog: settings?.enable_blog,

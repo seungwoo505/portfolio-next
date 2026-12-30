@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { ArrowUp, ArrowDown } from 'lucide-react';
 import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from '@headlessui/react';
 import { skillApi, authApi } from '@/lib/api';
 import { isProficiency } from '@/lib/content-summary';
@@ -24,6 +25,7 @@ export default function AdminSkillsPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
+  const [renaming, setRenaming] = useState<{ id: string; name: string }>();
   const [categorySaving, setCategorySaving] = useState(false);
   const [editingSkill, setEditingSkill] = useState<Skill | null>(null);
   const [deleteModal, setDeleteModal] = useState<{ isOpen: boolean; skillId: string | null }>({
@@ -145,7 +147,9 @@ export default function AdminSkillsPage() {
     setEditingSkill(null);
   };
   const closeCategoryModal = () => {
-    if (!categoryRequestPending.current) setIsCategoryModalOpen(false);
+    if (categoryRequestPending.current) return;
+    setRenaming(undefined);
+    setIsCategoryModalOpen(false);
   };
   const updateCategories = async (update: () => Promise<void>, errorMessage: string) => {
     if (categoryRequestPending.current) return;
@@ -178,6 +182,14 @@ export default function AdminSkillsPage() {
       toast.success('카테고리가 추가되었습니다.');
     }, errorMessage);
   };
+  const editCategory = (id: string, changes: { name?: string; display_order?: number }) =>
+    updateCategories(async () => {
+      const response = await authApi.put('/admin/skills/categories/' + id, changes);
+      ensureApiSuccess(response, '카테고리를 수정할 수 없습니다.');
+      setRenaming(undefined);
+      await refreshSkills();
+      toast.success('카테고리를 수정했습니다.');
+    }, '카테고리 수정에 실패했습니다.');
   /**
    * @description 카테고리를 삭제합니다.
    * @param {string} categoryId 카테고리 ID.
@@ -440,6 +452,7 @@ export default function AdminSkillsPage() {
                       type="text"
                       placeholder="새 카테고리명"
                       aria-label="새 카테고리명"
+                      maxLength={100}
                       readOnly={categorySaving}
                       className="min-w-0 flex-1 px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-slate-700 text-gray-900 dark:text-white"
                       onKeyDown={(e) => {
@@ -462,17 +475,36 @@ export default function AdminSkillsPage() {
                     </button>
                   </div>
                   <div className="max-h-60 overflow-y-auto">
-                    {categories.map((category) => (
-                      <div key={category.id} className="flex items-center justify-between p-3 bg-gray-50 dark:bg-slate-700 rounded-lg">
-                        <span className="text-gray-900 dark:text-white">{category.name}</span>
-                        <button 
-                          type="button"
-                          disabled={categorySaving}
-                          onClick={() => handleDeleteCategory(category.id)}
-                          className="inline-flex min-h-8 items-center rounded-md px-2 text-red-600 transition-colors hover:bg-red-50 hover:text-red-800 disabled:cursor-not-allowed disabled:opacity-50 dark:text-red-400 dark:hover:bg-red-900/20 dark:hover:text-red-300"
-                        >
-                          삭제
-                        </button>
+                    {categories.map((category, index) => (
+                      <div key={category.id} className="flex flex-wrap items-center gap-2 border-b border-zinc-200 py-3 dark:border-zinc-700">
+                        {renaming?.id === category.id ? <>
+                          <input autoFocus className="field-input min-w-0 flex-1 basis-32" maxLength={100}
+                            aria-label={category.name + ' 새 이름'} value={renaming.name} readOnly={categorySaving}
+                            onChange={event => setRenaming({ ...renaming, name: event.target.value })}
+                            onKeyDown={event => {
+                              if (event.key === 'Enter' && !event.nativeEvent.isComposing && renaming.name.trim()) {
+                                event.preventDefault();
+                                void editCategory(category.id, { name: renaming.name.trim() });
+                              }
+                            }} />
+                          <button type="button" className="action-primary" disabled={categorySaving || !renaming.name.trim()}
+                            onClick={() => editCategory(category.id, { name: renaming.name.trim() })}>저장</button>
+                          <button type="button" className="action-secondary" disabled={categorySaving} onClick={() => setRenaming(undefined)}>취소</button>
+                        </> : <>
+                          <span className="min-w-0 flex-1 basis-24 break-all text-sm font-medium">{category.name}</span>
+                          <div className="flex items-center gap-1">
+                            {[-1, 1].map(step => <button key={step} type="button" className="icon-button"
+                              disabled={categorySaving || !!renaming || index + step < 0 || index + step >= categories.length}
+                              aria-label={category.name + (step < 0 ? ' 위로' : ' 아래로')}
+                              onClick={() => editCategory(category.id, { display_order: index + step + 1 })}>
+                              {step < 0 ? <ArrowUp size={16} /> : <ArrowDown size={16} />}
+                            </button>)}
+                            <button type="button" className="min-h-10 px-2 text-sm" disabled={categorySaving || !!renaming}
+                              aria-label={category.name + ' 이름 수정'} onClick={() => setRenaming(category)}>수정</button>
+                            <button type="button" className="min-h-10 px-2 text-sm text-red-600 dark:text-red-400"
+                              disabled={categorySaving || !!renaming} onClick={() => handleDeleteCategory(category.id)}>삭제</button>
+                          </div>
+                        </>}
                       </div>
                     ))}
                     {categories.length === 0 && (

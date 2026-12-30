@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { adminTime } from '@/lib/admin-time';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useAdmin } from '@/contexts/AdminContext';
@@ -23,14 +24,8 @@ export default function PersonalInfoPage() {
     bio: '',
     about: '',
     location: '',
-    email: '',
-    phone: '',
     avatar_url: '',
     resume_url: '',
-    github_url: '',
-    linkedin_url: '',
-    twitter_url: '',
-    instagram_url: '',
     updated_at: ''
   });
   const [loading, setLoading] = useState(true);
@@ -101,7 +96,8 @@ export default function PersonalInfoPage() {
     setSaving(true);
     const savedRevision = draftRevision.current;
     try {
-      const payload: Record<string, unknown> = { ...personalInfo };
+      const { full_name, title, bio, about, location, avatar_url, resume_url } = personalInfo;
+      const payload = { full_name, title, bio, about, location, avatar_url, resume_url };
       const response = await authApi.put<PersonalInfo>('/admin/personal-info', payload);
       ensureApiSuccess(response, '개인정보 저장에 실패했습니다.');
       toast.success('개인정보를 저장했습니다.');
@@ -238,33 +234,10 @@ export default function PersonalInfoPage() {
               <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">
                 연락처 정보
               </h2>
-              <div>
-                <label htmlFor="personal-email" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                  이메일
-                </label>
-                <input
-                  id="personal-email"
-                  type="email"
-                  value={personalInfo.email || ''}
-                  onChange={(e) => handleInputChange('email', e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-slate-700 text-slate-900 dark:text-white"
-                  placeholder="example@email.com"
-                />
-                <p className="muted-text mt-2 text-sm">사이트 설정에 연락처 이메일을 입력하면 소개와 푸터에 그 주소를 우선 표시합니다.</p>
-              </div>
-              <div>
-                <label htmlFor="personal-phone" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                  전화번호
-                </label>
-                <input
-                  id="personal-phone"
-                  type="tel"
-                  value={personalInfo.phone || ''}
-                  onChange={(e) => handleInputChange('phone', e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-slate-700 text-slate-900 dark:text-white"
-                  placeholder="010-1234-5678"
-                />
-              </div>
+              <p className="muted-text text-sm leading-6">
+                <Link href="/admin/settings#contact" className="text-link">이메일과 전화번호</Link> 및
+                {' '}<Link href="/admin/settings#social" className="text-link">소셜 링크</Link>는 사이트 설정에서 한 번에 관리합니다.
+              </p>
               <div>
                 <label htmlFor="personal-location" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                   위치
@@ -277,65 +250,6 @@ export default function PersonalInfoPage() {
                   className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-slate-700 text-slate-900 dark:text-white"
                   placeholder="예: 서울, 대한민국"
                 />
-              </div>
-              <div className="mt-8">
-                <h3 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">
-                  소셜 미디어
-                </h3>
-                <div className="space-y-4">
-                  <div>
-                    <label htmlFor="personal-github-url" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                      GitHub URL
-                    </label>
-                    <input
-                      id="personal-github-url"
-                      type="url"
-                      value={personalInfo.github_url || ''}
-                      onChange={(e) => handleInputChange('github_url', e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-slate-700 text-slate-900 dark:text-white"
-                      placeholder="https://github.com/username"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="personal-linkedin-url" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                      LinkedIn URL
-                    </label>
-                    <input
-                      id="personal-linkedin-url"
-                      type="url"
-                      value={personalInfo.linkedin_url || ''}
-                      onChange={(e) => handleInputChange('linkedin_url', e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-slate-700 text-slate-900 dark:text-white"
-                      placeholder="https://linkedin.com/in/username"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="personal-twitter-url" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                      Twitter URL
-                    </label>
-                    <input
-                      id="personal-twitter-url"
-                      type="url"
-                      value={personalInfo.twitter_url || ''}
-                      onChange={(e) => handleInputChange('twitter_url', e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-slate-700 text-slate-900 dark:text-white"
-                      placeholder="https://twitter.com/username"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="personal-instagram-url" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                      Instagram URL
-                    </label>
-                    <input
-                      id="personal-instagram-url"
-                      type="url"
-                      value={personalInfo.instagram_url || ''}
-                      onChange={(e) => handleInputChange('instagram_url', e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-slate-700 text-slate-900 dark:text-white"
-                      placeholder="https://instagram.com/username"
-                    />
-                  </div>
-                </div>
               </div>
               <div className="mt-8">
                 <h3 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">

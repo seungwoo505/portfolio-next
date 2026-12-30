@@ -15,7 +15,7 @@ function setup(t, api) {
   const harness = createHarness();
   const previous = { document: global.document, window: global.window };
   global.document = { body: { style: {} }, addEventListener() {}, removeEventListener() {} };
-  global.window = { setTimeout: () => 1, clearTimeout() {} };
+  global.window = { location: { hash: '' }, addEventListener() {}, removeEventListener() {}, setTimeout: () => 1, clearTimeout() {} };
   t.after(() => { harness.cleanup(); Object.assign(global, previous); });
   return {
     harness,

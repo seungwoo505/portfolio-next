@@ -374,7 +374,7 @@ test('홈의 GitHub 링크는 프로필을 우선하며 삭제한 주소나 잘�
   for (const [profile, setting, expected] of [
     ['https://github.com/profile', 'https://github.com/old', 'https://github.com/profile'],
     ['', 'https://github.com/old', undefined],
-    [undefined, 'https://github.com/old', 'https://github.com/old'],
+    [undefined, 'https://github.com/old', undefined],
     ['https://github.com/profile', '', 'https://github.com/profile'],
     ['https://github.com/', '', undefined],
     ['javascript:bad', '', undefined],
@@ -437,4 +437,19 @@ test('관리자가 바꾼 순서와 제목·노출 수로 렌더링하고 숨긴
   const html = renderToStaticMarkup(React.createElement(RenderHome, props));
   assert.ok(html.includes('기술 노트') && html.includes('작업물') && html.indexOf('기술 노트') < html.indexOf('작업물'));
   assert.doesNotMatch(html, /href="\/contact"|href=""|본문으로 요약|오픈소스 기여/);
+});
+
+test('선택한 홈 영역이 비었거나 꺼져 있으면 사이트 소개를 표시하고 비활성 버튼을 대체한다', async () => {
+  const { defaultLayout } = require('@/lib/site-content');
+  for (const id of ['hero','blog','projects','skills','contributions']) {
+    const home_layout = defaultLayout.map(s => ({ ...s, visible: s.id === id }));
+    const html = renderToStaticMarkup(React.createElement(RenderHome, {
+      homeSettings: { home_layout, page_content: { heroPrimaryUrl: '/projects', heroPrimaryLabel: '숨김1',
+        heroSecondaryUrl: '/blog', heroSecondaryLabel: '숨김2' } },
+      showBlog: false, showProjects: false, siteTitle: '우리 사이트', blogPosts: [], projects: [], skills: [], contributions: [],
+    }));
+    assert.doesNotMatch(html, /숨김[12]|href="\/(projects|blog)/);
+    assert.match(html, /href="\/about"/);
+    assert.match(html, /우리 사이트/);
+  }
 });

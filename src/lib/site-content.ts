@@ -1,3 +1,4 @@
+import { SITE_URL } from './site-config';
 import type { SiteSettings } from '@/types';
 
 export const sectionNames = {
@@ -195,18 +196,34 @@ export function readLimit(key: keyof typeof defaultLimits, value?: number) {
   return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= 50 ? value : defaultLimits[key];
 }
 
+function enabledDestination(href: string, settings: SiteSettings) {
+  if (!safeDestination(href)) return false;
+  const url = new URL(href, SITE_URL);
+  if (url.origin !== SITE_URL && !(settings.canonical_scope === 'site' && url.origin === settings.canonical_url?.replace(/\/$/, ''))) return true;
+  const path = url.pathname.replace(/\/+$/, '');
+  if (path === '/rss.xml') return settings.enable_rss === true && settings.enable_blog !== false;
+  if (/^\/blog(?:\/|$)/.test(path)) return settings.enable_blog !== false;
+  if (/^\/projects(?:\/|$)/.test(path)) return settings.enable_projects !== false;
+  if (path === '/about' && url.hash === '#noonday') return hasBrandStory(pageCopy(settings));
+  return true;
+}
+
 export function menuItems(settings: SiteSettings, area: 'header' | 'footer') {
   const items = area === 'header' ? settings.header_links : settings.footer_links;
   const fallback = area === 'header' ? defaultHeader : defaultFooter;
-  return (Array.isArray(items) ? items : fallback).filter(item => {
-    if (!item || typeof item.label !== 'string' || !item.label.trim() || !safeDestination(item.href)) return false;
-    const path = item.href.split(/[?#]/)[0];
-    if (path === '/rss.xml') return settings.enable_rss === true && settings.enable_blog !== false;
-    if (/^\/blog(?:\/|$)/.test(path)) return settings.enable_blog !== false;
-    if (/^\/projects(?:\/|$)/.test(path)) return settings.enable_projects !== false;
-    if (item.href === '/about#noonday') return hasBrandStory(pageCopy(settings));
-    return true;
-  });
+  return (Array.isArray(items) ? items : fallback).filter(item =>
+    item && typeof item.label === 'string' && item.label.trim() && enabledDestination(item.href, settings));
+}
+
+export function visibleCopy(settings: SiteSettings = {}) {
+  const copy = { ...pageCopy(settings) };
+  for (const field of ['heroPrimaryUrl', 'heroSecondaryUrl', 'homeContactUrl', 'aboutContactUrl', 'projectsContactUrl'] as const) {
+    if (!copy[field] || enabledDestination(copy[field], settings)) continue;
+    copy[field] = '';
+    if (field === 'heroPrimaryUrl') copy.heroPrimaryLabel = '';
+    if (field === 'heroSecondaryUrl') copy.heroSecondaryLabel = '';
+  }
+  return copy;
 }
 
 export function resolveTechnologyFilters(filters: string[], aliases?: TechnologyAlias[]) {

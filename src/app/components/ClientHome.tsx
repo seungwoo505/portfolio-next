@@ -11,7 +11,7 @@ import HomeContributionsSection from "./home/HomeContributionsSection";
 import { HomeFeaturedProjects, HomeLatestArticles } from "./home/HomeLatestContent";
 import HomeSkillsSection from "./home/HomeSkillsSection";
 import { HomeErrorState, HomeLoadingState } from "./home/HomeStateViews";
-import { pageCopy, readLayout, readLimit, type SectionId } from '@/lib/site-content';
+import { visibleCopy, readLayout, readLimit, type SectionId } from '@/lib/site-content';
 import { publicText } from "@/lib/public-settings";
 import type { Contribution } from '@/types';
 import type { ClientHomeProps, HomePost, HomeProject, HomeSection, HomeSkill } from "./home/homeTypes";
@@ -25,7 +25,7 @@ export default function ClientHome({
   contributions, allPullRequests, personalInfo: initialPersonalInfo, loading = false, error,
   siteTitle, homeSettings, settingsUnavailable, failedSections, showBlog: blogEnabled = true, showProjects: projectsEnabled = true,
 }: ClientHomeProps) {
-  const copy = pageCopy(homeSettings);
+  const copy = visibleCopy({ ...homeSettings, enable_blog: blogEnabled, enable_projects: projectsEnabled });
   const sections = readLayout(homeSettings?.home_layout);
   const visible = (id: SectionId) => sections.some(section => section.visible && section.id === id);
   const showBlog = blogEnabled && visible('blog');
@@ -148,6 +148,11 @@ export default function ClientHome({
 
   if (error) return <HomeErrorState />;
   const waiting = isDataLoading && !contributions?.length && !allPullRequests;
+  const empty = !waiting && !showProfile && !visible('contact') &&
+    !(showBlog && (blogPosts.length || failed.includes('blog'))) &&
+    !(showProjects && (featuredProjects.length || failed.includes('projects'))) &&
+    !(showSkills && (skills.length || failed.includes('skills'))) &&
+    !(visible('contributions') && ((contributions ?? recovered)?.length || allPullRequests));
   const content = {
     hero: <>
       <HomeHeroSection
@@ -189,7 +194,10 @@ export default function ClientHome({
   };
   return <>
     <ScrollProgress />
-    {!showProfile && <h1 className="sr-only">{siteTitle || copy.siteName}</h1>}
+    {empty ? <Container className="site-section">
+      <h1 className="page-heading">{siteTitle || copy.siteName}</h1>
+      <Link className="action-primary mt-6" href="/about">{copy.heroAbout}</Link>
+    </Container> : !showProfile && <h1 className="sr-only">{siteTitle || copy.siteName}</h1>}
     {settingsUnavailable && <Container className="py-6">
       <div role="alert" className="surface-card flex flex-wrap items-center justify-between gap-3 p-5 text-sm">
         사이트 설정을 불러오지 못했습니다.

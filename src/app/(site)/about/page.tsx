@@ -1,7 +1,7 @@
 import Link from "next/link";
 import Image from '@/components/SiteImage';
 import { shouldBypassImageOptimization } from '@/lib/image-policy';
-import { hasBrandStory, pageCopy } from '@/lib/site-content';
+import { hasBrandStory, visibleCopy } from '@/lib/site-content';
 import { publicAsset, publicLink, publicText } from '@/lib/public-settings';
 import { getPublicData, getPublicProfile, getPublicSettings, mergePublicProfile } from '@/lib/public-site-data';
 import { serverFetch } from '@/lib/server-fetch';
@@ -13,7 +13,7 @@ export default async function AboutPage() {
   const response = await getPublicSettings().catch(() => null);
   const settings = response?.success ? response.data : undefined;
   if (settings?.maintenance_mode) return null;
-  const copy = pageCopy(settings);
+  const copy = visibleCopy(settings);
   const [profileResponse, skillsResponse, experiencesResponse, interestsResponse] = await Promise.allSettled([
     getPublicProfile(),
     serverFetch<{ skills?: AboutSkill[]; categories?: AboutCategory[] }>('/public/skills'),
@@ -54,10 +54,12 @@ export default async function AboutPage() {
     .filter(category => skillsByCategory[category]);
   const socialLinks = [
     { label: copy.aboutResume, href: personalInfo.resume_url },
-    { label: 'GitHub', href: personalInfo.github_url },
-    { label: 'LinkedIn', href: personalInfo.linkedin_url },
-    { label: 'Twitter', href: personalInfo.twitter_url },
-    { label: 'Instagram', href: personalInfo.instagram_url },
+    ...(personalInfo.social_links?.map(link => ({ label: link.platform, href: link.url })) ?? [
+      { label: 'GitHub', href: personalInfo.github_url },
+      { label: 'LinkedIn', href: personalInfo.linkedin_url },
+      { label: 'Twitter', href: personalInfo.twitter_url },
+      { label: 'Instagram', href: personalInfo.instagram_url },
+    ]),
   ].map(link => ({ ...link, href: publicLink(link.href) || publicAsset(link.href) })).filter(link => link.href && link.label);
   return (
     <>
@@ -85,7 +87,7 @@ export default async function AboutPage() {
             </div>
           )}
           {socialLinks.length > 0 && <div className="mt-6 flex flex-wrap gap-3">
-            {socialLinks.map(link => <a key={link.label} href={link.href} target="_blank" rel="noopener noreferrer" className="action-secondary">{link.label}<span aria-hidden="true"> ↗</span></a>)}
+            {socialLinks.map((link, index) => <a key={index} href={link.href} target="_blank" rel="noopener noreferrer" className="action-secondary">{link.label}<span aria-hidden="true"> ↗</span></a>)}
           </div>}
         </header>
         {hasApiError && <div role="status" className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
