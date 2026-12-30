@@ -427,7 +427,7 @@ export default function ProjectAdminForm({
                   />
                   <div className="flex justify-between items-center mt-1">
                     <span className="text-xs text-slate-500 dark:text-slate-400">
-                      요약을 비우면 한 줄 소개를 표시합니다. 둘 다 비우면 사이트 콘텐츠에 설정한 길이로 본문을 자동 요약합니다.
+                      요약을 비우면 한 줄 소개를 표시합니다. 둘 다 비우면 사이트 콘텐츠에서 정한 길이로 본문을 요약합니다. 본문도 없으면 검색용 설명을 사용합니다.
                     </span>
                     <SummaryLengthHint length={formData.excerpt.length} />
                   </div>

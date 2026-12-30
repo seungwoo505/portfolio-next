@@ -137,7 +137,7 @@ function ProjectDetailContent({ slug, display = defaultDisplay, copy = defaultCo
   }
 
   const technologies = projectTechnologyNames(project);
-  const summary = project.excerpt?.trim() || project.description?.trim() || summaryText(projectText(project), display.projectLength) || project.meta_description;
+  const summary = project.excerpt?.trim() || project.description?.trim() || summaryText(projectText(project), display.projectLength);
   const displayDescription = project.description?.trim() && project.description.trim() !== summary?.trim();
   const { projectUrl, githubUrl } = projectLinks(project);
   const isOngoing = project.status !== 'on_hold' && (project.is_ongoing == null

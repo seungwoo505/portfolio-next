@@ -1,6 +1,7 @@
 import { pageCopy } from '@/lib/site-content';
 import { settingDescriptionKey } from '@/lib/setting-descriptions';
 import { Fragment } from 'react';
+import SettingsLoadError from './SettingsLoadError';
 import { contactNoticeKeys, contactNoticeText, fontLabels, publicLink, themeLabels } from '@/lib/public-settings';
 import type { Metadata } from 'next';
 import { Heading } from '@/components/ui/heading';
@@ -25,7 +26,7 @@ export async function generateMetadata(): Promise<Metadata> {
  */
 export default async function SettingsPage() {
   const response = await getPublicSettings().catch(() => undefined);
-  const failed = response?.success !== true;
+  const failed = !response?.success || !response.data;
   const settings = response?.success && response.data ? response.data : {};
   const copy = pageCopy(settings);
   const renderSettingValue = (key: string, value: unknown) => {
@@ -114,10 +115,7 @@ export default async function SettingsPage() {
             </Fragment>)}
           </DescriptionList></section>;
         })}
-        {failed ? <section role="alert" className="surface-card p-8">
-          <p className="muted-text">{copy.settingsLoadFailure}</p>
-          <a href="/settings" className="action-secondary mt-4">{copy.settingsReload}</a>
-        </section> : visible.length === 0 && <p className="surface-card p-8 muted-text">{copy.settingsEmpty}</p>}
+        {failed ? <SettingsLoadError /> : visible.length === 0 && <p className="surface-card p-8 muted-text">{copy.settingsEmpty}</p>}
         <p className="border-l-2 border-teal-600 pl-5 text-sm leading-7 muted-text">{copy.settingsNote}</p>
       </div>
     </div>

@@ -71,7 +71,8 @@ export default function ContactPageContent({ initialSettings, initialStatus }: {
   const isSubmitting = submitState === 'pending';
   const [settings, setSettings] = useState<Partial<SiteSettings>>(initialSettings ?? {});
   const copy = pageCopy(settings);
-  const successNotice = contactNoticeText(settings.contact_form_success_message).trim();
+  const successNotice = contactNoticeText(settings.contact_form_success_message).trim()
+    || (settings.page_content?.contactSuccessFallback ? copy.contactSuccessFallback : '');
   const errorNotice = contactNoticeText(settings.contact_form_error_message).trim();
   const [contactStatus, setContactStatus] = useState<ContactStatus>(
     initialStatus ? (initialStatus.enabled ? 'enabled' : 'disabled') : 'checking'

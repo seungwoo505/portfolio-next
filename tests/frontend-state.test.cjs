@@ -61,6 +61,16 @@ for (const flags of [
   assert.deepEqual([saved.is_published, saved.is_ongoing], flags.expected);
 });
 
+test('검색 설명만 남은 프로젝트를 소개에 덮어쓰지 않고 재저장할 수 있다', () => {
+  const { initialFormData, projectFormError, projectPayload } = require('@/app/admin/projects/components/project-form');
+  const data = { ...initialFormData, title: '이전 프로젝트', status: 'planned', meta_description: '검색용 설명' };
+  assert.equal(projectFormError(data), undefined);
+  assert.ok(projectFormError({ ...data, meta_description: '   ' }));
+  const payload = projectPayload(data, []);
+  assert.equal(payload.description, null);
+  assert.equal(payload.meta_description, '검색용 설명');
+});
+
 for (const mode of ['new', 'edit']) test('프로젝트 ' + mode + '에서 보류 상태와 비워 둔 소개·요약을 저장한다', async t => {
   const record = project({ status: 'on_hold', description: '', excerpt: '', content_text: '가'.repeat(600), start_date: '', end_date: '' });
   let saved;

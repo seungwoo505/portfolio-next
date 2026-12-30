@@ -332,7 +332,11 @@ test('빈 서버 프로필은 기존 대체조회를 유지하고 표시 이름�
 test('프로젝트 조회만 실패한 홈은 원인을 표시하고 프로젝트만 다시 조회한다', async t => {
   const data = fixture();
   const { props } = await serverProps(data, { '/public/projects': new Error('조회 실패') });
-  const html = renderToStaticMarkup(React.createElement(RenderHome, props));
+  const html = renderToStaticMarkup(React.createElement(RenderHome, {
+    ...props, homeSettings: { ...props.homeSettings, page_content: { homeFailure: '홈을 불러오는 중 오류가 났습니다.' } },
+  }));
+  const alert = require('jsdom').JSDOM.fragment(html).querySelector('[role="alert"]');
+  assert.equal(alert.getAttribute('aria-label'), '홈을 불러오는 중 오류가 났습니다.');
   assert.match(html, /프로젝트를 불러오지 못했습니다/);
   assert.doesNotMatch(html, /프로젝트를 준비하고 있습니다/);
   assert.match(html, /기존 요약 우선/);

@@ -35,7 +35,7 @@ export default function HomeContributionsSection({ copy = defaultCopy, contribut
 
   if (!contributions && failed) {
     return <Container className="py-6">
-      <div role="alert" className="surface-card flex flex-wrap items-center justify-between gap-3 p-5 text-sm">
+      <div role="alert" aria-label={copy.homeFailure} className="surface-card flex flex-wrap items-center justify-between gap-3 p-5 text-sm">
         {copy.homePrFailure}
         <button type="button" className="action-secondary" onClick={() => { setFailed(false); setAttempt(value => value + 1); }}>{copy.retryAction}</button>
       </div>

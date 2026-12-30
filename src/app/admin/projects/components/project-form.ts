@@ -34,8 +34,8 @@ export function requiresStartDate(status: AdminProjectForm['status']) {
 
 export function projectFormError(form: AdminProjectForm) {
   if (!form.title.trim()) return '제목을 입력해 주세요.';
-  if (![form.description, form.excerpt, form.content_text, form.content].some(value => value?.trim())) {
-    return '한 줄 소개, 요약, 상세 내용 중 하나를 입력해 주세요.';
+  if (![form.description, form.excerpt, form.content_text, form.content, form.meta_description].some(value => value?.trim())) {
+    return '한 줄 소개, 요약, 상세 내용, 검색 설명 중 하나를 입력해 주세요.';
   }
   if (requiresStartDate(form.status) && !form.start_date) return '시작일을 입력해 주세요.';
   if (form.status === 'completed' && !form.end_date) return '종료일을 입력해 주세요.';

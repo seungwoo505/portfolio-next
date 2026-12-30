@@ -113,7 +113,7 @@ export function projectText(project: Project) {
   return contentText({
     content_text: project.content_text, content_html: project.content_html,
     content: project.content || project.detailed_description || project.long_description,
-  });
+  }) || project.meta_description?.trim() || '';
 }
 
 export function projectSummary(project: Project, matches?: ReturnType<typeof textMatcher>, limit = 160): ProjectSummary {

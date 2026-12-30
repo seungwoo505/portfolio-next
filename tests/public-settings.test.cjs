@@ -199,6 +199,18 @@ test('공개 설정에서 RSS와 기본 화면 모드를 표시하고 내부 보
   assert.doesNotMatch(html, /미지원|session_timeout|720/);
 });
 
+test('공개 설정 조회에 실패하면 사이트 레이아웃에서 이미 불러온 안내를 쓰고 최초 실패에서는 기본값을 쓴다', async () => {
+  const { SiteMessages } = require('@/components/site/SiteMessages');
+  const page = loadWithMocks(source('app/(site)/settings/page.tsx'), {
+    '@/lib/public-site-data': { getPublicSettings: async () => { throw new Error('오프라인'); } },
+  });
+  const content = await page.default();
+  const value = { settingsLoadFailure: '기록을 불러오지 못했어요.', settingsReload: '다시 요청하기' };
+  const saved = renderToStaticMarkup(React.createElement(SiteMessages, { value }, content));
+  assert.ok(saved.includes(value.settingsLoadFailure) && saved.includes(value.settingsReload));
+  assert.match(renderToStaticMarkup(content), /공개 설정을 불러오지 못했습니다/);
+});
+
 test('공개 설정 화면은 편집한 제목·상태·설명을 사용하되 같은 제목을 구분하고 비공개 필드는 표시하지 않는다', async () => {
   const current = { site_title: '기록', enable_blog: true, ai_settings: { summaryPrompt: '기밀지침' }, page_content: {
     settingsTitle: '지금 적용된 설정', settingsInfo: '동일 제목', settingsFeatures: '동일 제목',

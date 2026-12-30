@@ -139,11 +139,13 @@ export default function ClientHome({
   const featuredProjects = projects.filter(project => project.featured);
 
   function notice(section: HomeSection) {
+    const retrying = pending.includes(section);
     return <Container className="py-6">
-      <div role="alert" className="surface-card flex flex-wrap items-center justify-between gap-3 p-5 text-sm">
+      <div role={retrying ? 'status' : 'alert'} aria-label={retrying ? copy.homeLoading : copy.homeFailure}
+        className="surface-card flex flex-wrap items-center justify-between gap-3 p-5 text-sm">
         {copy[failureKeys[section]]}
-        <button type="button" className="action-secondary" disabled={pending.includes(section)} onClick={() => retry(section)}>
-          {pending.includes(section) ? copy.listLoading : copy.retryAction}
+        <button type="button" className="action-secondary" disabled={retrying} onClick={() => retry(section)}>
+          {retrying ? copy.listLoading : copy.retryAction}
         </button>
       </div>
     </Container>;

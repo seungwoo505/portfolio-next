@@ -436,10 +436,20 @@ test('실패 안내의 줄바꿈은 알림과 폼 아래 오류 문구에 모두
   assert.match(alert.props.className, /whitespace-pre-(line|wrap)/);
 });
 
+test('별도 성공 안내가 없을 때 관리자가 정한 접수 기본 문구가 서버의 일반 응답보다 우선한다', async t => {
+  const env = await setup(t, {
+    settings: { page_content: { contactSuccessFallback: '기본 접수 문구입니다.' } },
+    sendMessage: async () => ({ success: true, message: '일반 응답' }),
+  });
+  for (const [key, value] of Object.entries({ name: '테스터', email: 'a@example.test', message: '메시지' })) await env.change(key, value);
+  await env.form().props.onSubmit({ preventDefault() {} });
+  assert.deepEqual(env.notices.at(-1), ['success', '기본 접수 문구입니다.']);
+});
+
 test('공개 문의 설정의 접수 시간과 버튼, 성공 문구를 사용한다', async t => {
   const env = await setup(t, { settings: {
     business_hours: '월요일 오후', contact_form_submit_text: '문의 접수',
-    contact_form_success_message: '문의가 등록되었습니다.',
+    contact_form_success_message: '문의가 등록되었습니다.', page_content: { contactSuccessFallback: '기본 접수 문구입니다.' },
   }, sendMessage: async () => ({ success: true, message: '일반 응답' }) });
   assert.match(textContent(env.tree()), /월요일 오후/);
   assert.match(textContent(env.button()), /문의 접수/);
