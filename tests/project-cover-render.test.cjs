@@ -76,7 +76,7 @@ test('상세에서는 등록한 원본에만 해당 카드의 정적 미리보�
   const cardSrc = card.querySelector('img').getAttribute('src');
   assert.equal(cardSrc, new URL(preview).pathname);
   assert.equal(img.getAttribute('src'), new URL(preview).pathname);
-  assert.equal(detail.querySelector('noonday-gif').dataset.src, recipe);
+  assert.equal(detail.querySelector('noonday-gif').dataset.src, new URL(recipe).pathname);
   assert.ok(detail.querySelector('video[muted][playsinline][loop]:not([src])'));
   assert.ok(!detail.querySelector('link[href$=".gif"]'));
   assert.equal(card.querySelector('img').hasAttribute('srcset'), false);

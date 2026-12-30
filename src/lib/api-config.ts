@@ -53,7 +53,7 @@ export function getServerPublicApiFallbackBaseUrl(): string | undefined {
 
   return ABSOLUTE_HTTP_URL_PATTERN.test(runtimeFallbackUrl)
     ? runtimeFallbackUrl
-    : DEFAULT_PUBLIC_API_URL;
+    : getClientApiBaseUrl().startsWith('https://') ? getClientApiBaseUrl() : DEFAULT_PUBLIC_API_URL;
 }
 
 export function getServerApiBaseUrl(): string {

@@ -38,7 +38,7 @@ async function projectImage(t, src) {
 test('기본 프로젝트 표지의 절대 주소는 홈과 같은 로컬 캐시를 쓰고 다른 주소는 그대로 둔다', async t => {
   const path = '/images/noonday-glass.webp';
   const site = 'https://noonday.io';
-  for (const [src, expected] of [[site + path, path], [site + path + '?v=2', site + path + '?v=2'], [site + '/other.webp', site + '/other.webp']]) {
+  for (const [src, expected] of [[site + path, path], [site + '/images/other.webp', '/images/other.webp'], [site + path + '?v=2', site + path + '?v=2'], [site + '/other.webp', site + '/other.webp']]) {
     const { element } = await projectImage(t, src);
     assert.equal(element.props.src, expected);
     assert.equal(element.props.unoptimized, false);
@@ -96,8 +96,6 @@ const rasterSources = [
   'https://raw.githubusercontent.com/owner/repo/main/cover.jpeg',
   'https://noonday.io/images/cover.avif',
   'https://api.noonday.io/uploads/images/cover.jpg',
-  'https://seungwoo.i234.me/images/cover.avif',
-  'https://api.seungwoo.i234.me/uploads/cover.jpg?revision=2',
 ];
 
 for (const src of rasterSources) {
@@ -161,7 +159,7 @@ test('명시한 공개 API origin만 추가하고 유사 host와 다른 port는 
 
 test('환경 API URL은 wildcard host와 credentials를 허용 패턴에 추가하지 않는다', () => {
   const trustedPatterns = getImageRemotePatterns(productionEnvironment);
-  for (const apiUrl of ['https://*.example', 'https://user:password@images.example', 'not-a-url', 'data:image/png;base64,AAAA']) {
+  for (const apiUrl of ['http://public.example', 'https://*.example', 'https://user:password@images.example', 'not-a-url', 'data:image/png;base64,AAAA']) {
     const patterns = getImageRemotePatterns({ apiUrl, isolatedPreview: false });
     assert.deepEqual(patterns, trustedPatterns);
   }

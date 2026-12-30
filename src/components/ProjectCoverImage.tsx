@@ -37,7 +37,7 @@ export default function ProjectCoverImage({
 }: ProjectCoverImageProps) {
   const normalizedSrc = useMemo(() => {
     const image = normalizeImageUrl(src);
-    return image === SITE_URL + '/images/noonday-glass.webp' ? '/images/noonday-glass.webp' : image;
+    return image.startsWith(SITE_URL + '/images/') && !/[?#]/.test(image) ? image.slice(SITE_URL.length) : image;
   }, [src]);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const [portraitSrc, setPortraitSrc] = useState<string | null>(null);

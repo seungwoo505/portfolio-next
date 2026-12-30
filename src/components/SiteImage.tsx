@@ -3,7 +3,7 @@ import Image from 'next/image';
 import { managedImage, mediaPath } from '@/lib/media';
 
 export function GifPlayer({ preview = false }: { preview?: boolean } = {}) {
-  return <script async src="/gif-player.js?v=8" fetchPriority={preview ? 'low' : 'high'} />;
+  return <script async src="/gif-player.js?v=9" fetchPriority={preview ? 'low' : 'high'} />;
 }
 
 export default function SiteImage(props: ComponentPropsWithRef<typeof Image>) {
@@ -20,7 +20,7 @@ export default function SiteImage(props: ComponentPropsWithRef<typeof Image>) {
   // 원본과 동영상 중 하나를 결정하기 전에는 정적 표지만 내려받는다.
   return <>
     <GifPlayer />
-    {createElement('noonday-gif', { key: src, 'data-src': src, 'data-inline': fill ? undefined : '' },
+    {createElement('noonday-gif', { key: src, 'data-src': url, 'data-inline': fill ? undefined : '' },
       <Image {...props} alt={alt} src={url + '.preview.webp'} unoptimized suppressHydrationWarning />,
       <video hidden muted playsInline loop preload="none" aria-label={alt || undefined} suppressHydrationWarning
         className={className} style={fill ? { position: 'absolute', inset: 0, width: '100%', height: '100%' } : undefined} />

@@ -1,4 +1,4 @@
-import { DEFAULT_PUBLIC_API_URL, SITE_URL } from './site-config';
+import { DEFAULT_PUBLIC_API_URL, IMAGE_ORIGINS, SITE_URL } from './site-config';
 
 type ImagePolicyEnvironment = {
   apiUrl?: string;
@@ -13,13 +13,12 @@ type RemoteImagePattern = {
 };
 
 export const siteImagePaths = ['/images/**', '/uploads/**', '/_next/static/media/**', '/*'];
-const TRUSTED_IMAGE_ORIGINS = [
+const TRUSTED_IMAGE_ORIGINS = [...new Set([
   'https://raw.githubusercontent.com',
   SITE_URL,
   DEFAULT_PUBLIC_API_URL,
-  'https://seungwoo.i234.me',
-  'https://api.seungwoo.i234.me',
-];
+  ...IMAGE_ORIGINS,
+])];
 const RASTER_IMAGE_PATH = /\.(?:jpe?g|png|webp|avif)$/i;
 
 function currentEnvironment(): ImagePolicyEnvironment {
@@ -34,6 +33,7 @@ function remotePattern(value: string, allowLoopback: boolean): RemoteImagePatter
     const url = new URL(value);
     if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return null;
     const loopback = url.hostname === 'localhost' || url.hostname.endsWith('.localhost') || /^127\./.test(url.hostname) || url.hostname === '[::1]' || url.hostname === '0.0.0.0';
+    if (!loopback && url.protocol !== 'https:') return null;
     if (loopback && (!allowLoopback || !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname))) return null;
     // Environment values must never introduce hostname glob patterns.
     if (!/^[a-z\d.-]+$/i.test(url.hostname) && !(allowLoopback && url.hostname === '[::1]')) return null;

@@ -1,4 +1,4 @@
-import { SITE_URL } from './site-config';
+import { MEDIA_ORIGINS } from './site-config';
 
 export function mediaName(name: string) {
   const match = /^(([a-f0-9]{64})(-p)?\.(gif|png|jpg|webp))(\.preview\.webp|\.(?:motion|stream)\.mp4)?$/.exec(name);
@@ -10,13 +10,14 @@ export function mediaName(name: string) {
 }
 
 export function managedImage(url: string) {
-  const src = url.startsWith(SITE_URL + '/') ? url.slice(SITE_URL.length) : url;
+  const src = mediaPath(url);
   if (!src.startsWith('/api/media/')) return;
   return mediaName(src.slice('/api/media/'.length));
 }
 
 export function mediaPath(src: string) {
-  return src.startsWith(SITE_URL + '/api/media/') ? src.slice(SITE_URL.length) : src;
+  const origin = MEDIA_ORIGINS.find(domain => src.startsWith(domain + '/api/media/'));
+  return origin ? src.slice(origin.length) : src;
 }
 
 export function prepareBodyGifs(html: string, doc: Document) {
@@ -29,7 +30,7 @@ export function prepareBodyGifs(html: string, doc: Document) {
     if (asset?.extension !== 'gif' || asset.preview || asset.video || image.closest('picture')) continue;
     const host = body.ownerDocument.createElement('noonday-gif');
     const video = body.ownerDocument.createElement('video');
-    host.dataset.src = source;
+    host.dataset.src = mediaPath(source);
     image.src = mediaPath(source) + '.preview.webp';
     image.removeAttribute('srcset');
     image.setAttribute('loading', 'lazy');

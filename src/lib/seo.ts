@@ -3,6 +3,7 @@ import type { PublicSite } from './public-site-data';
 import { pageCopy } from './site-content';
 import { publicOrigin, publicAsset, publicText, settingEnabled, siteLabel } from './public-settings';
 import { DEFAULT_OG_IMAGE_URL, SITE_URL } from './site-config';
+import { mediaPath } from './media';
 import { normalizeImageUrl } from '@/utils/image-url';
 import { siteIcons } from './site-icons';
 
@@ -23,7 +24,7 @@ export function contentImage(src?: string) {
   const image = normalizeImageUrl(src);
   if (!image) return;
   try {
-    const url = new URL(image, SITE_URL);
+    const url = new URL(mediaPath(image), SITE_URL);
     if (['https:', 'http:'].includes(url.protocol) && !url.username && !url.password) return url.href;
   } catch {
     return;

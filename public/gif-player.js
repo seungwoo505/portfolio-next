@@ -3,6 +3,7 @@
 
   const media = /^\/api\/media\/([a-f0-9]{64})(?:-p)?\.gif$/;
   const valid = src => media.test(src);
+  const localPath = src => src?.startsWith(location.origin + '/') ? src.slice(location.origin.length) : src;
   const coverId = src => media.exec(src)?.[1].slice(0, 16);
   const saving = () => navigator.connection?.saveData ||
     ['slow-2g', '2g', '3g'].includes(navigator.connection?.effectiveType);
@@ -259,7 +260,7 @@
     attributeChangedCallback(_, before, after) {
       if (!before || before === after) return;
       this.disconnectedCallback();
-      const src = after?.replace(/^https:\/\/noonday\.io\//, '/');
+      const src = localPath(after);
       const image = this.querySelector('img');
       if (image && valid(src)) {
         image.src = src + '.preview.webp';
@@ -272,7 +273,7 @@
       if (this.started || !this.isConnected || this.observer) return;
       const image = this.querySelector('img');
       const video = this.querySelector('video');
-      const src = this.dataset.src?.replace(/^https:\/\/noonday\.io\//, '/');
+      const src = localPath(this.dataset.src);
       if (!valid(src)) return;
       if (!image || !video) {
         if (document.readyState === 'loading' && !this.childrenObserver) {
