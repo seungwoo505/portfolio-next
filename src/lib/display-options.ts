@@ -11,6 +11,7 @@ export interface DisplayOptions {
   homeLength: number;
   blogLength: number;
   projectLength: number;
+  rssLength: number;
   showDate: boolean;
   showViews: boolean;
   showReadingTime: boolean;
@@ -23,7 +24,7 @@ export interface DisplayOptions {
 
 export const defaultDisplay: DisplayOptions = {
   blogSort: BLOG_DEFAULT_SORT, projectSort: PROJECT_DEFAULT_SORT,
-  homeLength: 140, blogLength: 180, projectLength: 160,
+  homeLength: 140, blogLength: 180, projectLength: 160, rssLength: 240,
   showDate: true, showViews: true, showReadingTime: true,
   completedColor: '', ongoingColor: '', plannedColor: '', pausedColor: '', operatingColor: '',
 };
@@ -31,7 +32,7 @@ export const defaultDisplay: DisplayOptions = {
 export function displayOptions(input?: Partial<DisplayOptions>): DisplayOptions {
   if (!input || typeof input !== 'object') return defaultDisplay;
   const result = { ...defaultDisplay };
-  for (const key of ['homeLength', 'blogLength', 'projectLength'] as const) {
+  for (const key of ['homeLength', 'blogLength', 'projectLength', 'rssLength'] as const) {
     const value = input[key];
     if (typeof value === 'number' && Number.isInteger(value) && value >= 30 && value <= 500) result[key] = value;
   }

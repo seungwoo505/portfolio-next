@@ -143,7 +143,7 @@ function DisplayControls({ value, set }: { value: DisplayOptions; set: SetField 
       </div>
     </Group>
     <Group title="본문 자동 요약 길이" note="직접 작성한 요약이나 소개가 있으면 해당 내용을 그대로 사용합니다.">
-      {([['homeLength', '홈 추천 글'], ['projectLength', '프로젝트 목록'], ['blogLength', '블로그 목록']] as const).map(([key, label]) =>
+      {([['homeLength', '홈 추천 글'], ['projectLength', '프로젝트 목록'], ['blogLength', '블로그 목록'], ['rssLength', 'RSS 피드']] as const).map(([key, label]) =>
         <Count key={key} label={label} value={value[key]} min={30} max={500} onChange={length => change({ [key]: length })} />)}
     </Group>
     <Group title="프로젝트 상태 색상" note="상태 이름은 화면 안내에서 바꿀 수 있습니다. 기본 색상은 화면 테마에 맞춰 달라집니다.">

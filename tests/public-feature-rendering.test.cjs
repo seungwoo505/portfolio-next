@@ -135,3 +135,15 @@ test('RSS 전용 제목과 설명을 일반 설정보다 먼저 적용하고 비
     assert.equal(doc.querySelectorAll('item').length, 1);
   }
 });
+
+test('RSS 자동 요약의 길이와 기호를 지키고 편집자가 직접 쓴 요약을 그대로 쓴다', async () => {
+  const raw = '가'.repeat(29) + '🌱' + '나'.repeat(250);
+  const xml = await feed({ enable_rss: true, display_options: { rssLength: 30 },
+    site_description: '사이트 소개', page_content: { rssDescription: ' ' } }, [
+    { slug: 'auto', title: '자동', content_text: raw, is_published: true },
+    { slug: 'manual', title: '직접 작성', excerpt: raw, is_published: true },
+  ]);
+  const doc = new JSDOM(await xml.text(), { contentType: 'application/xml' }).window.document;
+  assert.equal(doc.querySelector('channel > description').textContent, '사이트 소개');
+  assert.deepEqual([...doc.querySelectorAll('item description')].map(el => el.textContent), ['가'.repeat(29), raw]);
+});
