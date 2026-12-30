@@ -244,3 +244,25 @@ test('fixture 장애 주입은 검증 토큰을 요구하고 지정 상세에만
   assert.equal(failedBody.body.success, false);
   assert.equal((await request('GET', '/public/posts/fixture-post-2')).body.success, true);
 });
+
+test('격리 API도 소셜 공개 범위, 설정 버전, 작성 도구 옵션을 실제 응답 형태로 제공한다', async () => {
+  const route = require('../scripts/isolated-api.js').createFixtureRouter();
+  const admin = (path, method = 'GET', body) => route({ path: '/admin/' + path, method, body, authorization: 'Bearer isolated-fixture-token' });
+  const links = async () => (await route({ path: '/public/profile' })).body.data.social_links;
+  assert.equal((await route({ path: '/admin/social-links' })).status, 401);
+  const created = await admin('social-links', 'POST', { platform: '작업실', url: 'https://sample.invalid/', is_active: true, display_order: 1 });
+  assert.equal(created.status, 201);
+  assert.equal((await links())[0].platform, '작업실');
+  await admin('social-links/' + created.body.data.id, 'PUT', { is_active: false });
+  assert.deepEqual(await links(), []);
+  assert.deepEqual((await route({ path: '/public/social-links' })).body.data, []);
+  const initial = (await admin('settings?defaults=1')).body;
+  assert.equal(initial.defaults.providerConfigured, false);
+  const change = { settings: { ai_settings: { value: { summaryLength: 204 }, revision: null, is_public: false } } };
+  const saved = (await admin('settings', 'PUT', change)).body.data;
+  assert.ok(saved.revisions.ai_settings);
+  assert.equal((await admin('settings')).body.data.ai_settings.revision, saved.revisions.ai_settings);
+  assert.equal((await admin('settings', 'PUT', change)).status, 409);
+  assert.deepEqual((await admin('ai/options')).body.data, { summaryLength: 204, providerConfigured: false });
+  assert.equal((await route({ path: '/public/settings' })).body.data.ai_settings, undefined);
+});

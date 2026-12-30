@@ -25,6 +25,9 @@ function createFixtureRouter() {
   const skills = [{ id: 'skill-1', name: 'TypeScript', proficiency_level: 80, category_id: 'category-1', category_name: '개발', display_order: 1, is_featured: true }];
   const categories = [{ id: 'category-1', name: '개발', display_order: 1, ...dates }];
   const settings = { site_title: '[검증 데이터] 포트폴리오', site_description: '실제 성과가 아닌 로컬 격리 검증 데이터', contact_email: 'fixture@example.invalid', contact_description: '이 폼은 로컬 메모리에만 저장됩니다.', enable_contact_form: true, contact_form_success_message: '로컬 검증 메시지가 저장되었습니다.', enable_search: true };
+  const revisions = new Map(Object.keys(settings).map(key => [key, 'initial']));
+  const socialLinks = [];
+  const visibleLinks = () => socialLinks.filter(item => item.is_active).sort((a, b) => a.display_order - b.display_order);
   const privateKeys = new Set(['mail_settings', 'ai_settings', 'upload_max_mib', 'maintenance_mode', 'session_timeout', 'max_login_attempts', 'allowed_file_types']);
   const isContactFormEnabled = () => (settings.enable_contact_form ?? settings.contact_enabled) !== false;
   settings.personal_title = '이전 설정의 직책';
@@ -42,7 +45,7 @@ function createFixtureRouter() {
   }
   let showcase = null;
   const collections = {
-    tags, projects, 'blog/posts': posts, skills, 'skills/categories': categories,
+    tags, projects, 'blog/posts': posts, 'social-links': socialLinks, skills, 'skills/categories': categories,
     contacts: [{ id: 'contact-1', name: '[검증] 방문자', email: 'fixture@example.invalid', subject: '[검증] 문의', message: '명시적인 로컬 검증 메시지', status: 'unread', ...dates }],
     experiences: [{ id: 'experience-1', title: '[검증 데이터] 경험', company: '[검증] 가상 기관', company_or_institution: '[검증] 가상 기관', type: 'work', description: '실제 경력과 무관한 화면 검증 데이터', start_date: '2026-01-01', end_date: '2026-02-01', achievements: [], ...dates }],
     contributions: [{ id: 1, repository: 'example/project', title: '[검증 데이터] 문서 예제 수정', description: '로컬 화면 확인용 기여 항목입니다.', pr_url: 'https://example.invalid/project/pull/1', status: 'merged' }],
@@ -144,7 +147,9 @@ function createFixtureRouter() {
     });
     if (pathname === '/admin/upload/image') return success({ url: cover });
     if (pathname === '/admin/dashboard') return success({ blog: { total: posts.length, published: posts.length, drafts: 0 }, projects: { total: projects.length, featured: 3 }, contacts: { total: collections.contacts.length, unread: collections.contacts.filter((item) => item.status === 'unread').length }, activities: { total_activities: '24', today: '2' } });
-    if (pathname === '/public/profile' || pathname === '/admin/personal-info') {
+    if (pathname === '/public/profile') return success({ ...profile, social_links: visibleLinks() });
+    if (pathname === '/admin/ai/options') return success({ summaryLength: settings.ai_settings?.summaryLength ?? 160, providerConfigured: false });
+    if (pathname === '/admin/personal-info') {
       if (method === 'PUT') Object.assign(profile, body);
       return success(profile);
     }
@@ -153,28 +158,35 @@ function createFixtureRouter() {
     if (pathname === '/public/settings') return success(Object.fromEntries(Object.entries(settings).filter(([key]) => !privateKeys.has(key))));
     if (pathname === '/admin/settings') {
       if (method === 'PUT') {
-        for (const [key, entry] of Object.entries(body.settings || {})) {
+        const entries = Object.entries(body.settings || {});
+        if (entries.some(([key, entry]) => Object.hasOwn(entry, 'revision') && entry.revision !== (revisions.get(key) ?? null))) {
+          return failure(409, '다른 화면에서 먼저 설정을 변경했습니다.');
+        }
+        for (const [key, entry] of entries) {
+          revisions.set(key, String(++sequence));
           settings[key] = entry.value;
           if (entry.is_public === false) privateKeys.add(key);
           if (entry.is_public === true && !['mail_settings', 'ai_settings', 'upload_max_mib'].includes(key)) privateKeys.delete(key);
         }
+        return success({ revisions: Object.fromEntries(entries.map(([key]) => [key, revisions.get(key)])) });
       }
       const defaults = {
+        providerConfigured: false,
         keywordCeiling: 20, uploadCeiling: 50, upload_max_mib: 20,
         mail_settings: {
-          enabled: false, sender: '', noSubject: '(제목 없음)', senderName: '로컬 검증', owner: '',
+          enabled: false, visitorEnabled: true, ownerEnabled: true, sender: '', noSubject: '(제목 없음)', senderName: '로컬 검증', owner: '',
           visitorSubject: '문의 접수', visitorBody: '{{name}} 님의 문의입니다.\\n{{message}}',
           ownerSubject: '{{subject}}', ownerBody: '{{message}}',
         },
         ai_settings: { summaryLength: 160, keywordCount: 10, priorityKeywords: ['개발'], techTerms: ['TypeScript'], fallbackKeywords: ['기술'], model: '' },
       };
       return success(Object.fromEntries(Object.entries(settings).map(([key, value]) => [key, {
-        value, type: typeof value === 'object' ? 'json' : typeof value, is_public: !privateKeys.has(key), description: '', updated_at: timestamp,
+        value, revision: revisions.get(key) ?? null, type: typeof value === 'object' ? 'json' : typeof value, is_public: !privateKeys.has(key), description: '', updated_at: timestamp,
       }])), url.searchParams.get('defaults') === '1' ? { defaults } : {});
     }
     if (pathname === '/public/skills') return success({ skills, categories, skillsByCategory: categories.map((category) => ({ ...category, skills })) });
     if (pathname === '/public/skills/featured') return success(skills.filter((skill) => skill.is_featured));
-    if (pathname === '/public/social-links') return success([]);
+    if (pathname === '/public/social-links') return success(visibleLinks());
     if (pathname === '/public/contact/status' && method === 'GET') {
       const fault = faults.get(pathname);
       faults.delete(pathname);
@@ -230,11 +242,13 @@ function createFixtureRouter() {
       }
     }
     if (!remainder) {
+      if (key === 'social-links' && method === 'GET') return success(items);
       if (method === 'GET') return list(items, url.searchParams);
       if (!isPublic && method === 'POST') {
-        const item = { ...dates, ...storedBody, id: key === 'contributions' ? ++sequence : `fixture-${++sequence}` };
+        const item = { ...dates, ...storedBody, id: ['contributions', 'social-links'].includes(key) ? ++sequence : `fixture-${++sequence}` };
         if (key === 'contributions') items.unshift(item);
         else items.push(item);
+        if (key === 'social-links') return { ...success(item), status: 201 };
         return success(item);
       }
     }

@@ -620,6 +620,40 @@ async function adminInteractions() {
     await save();
     assert.equal((await read()).contact_phone, undefined);
   });
+  await check('두 설정을 번갈아 저장하고 항목별 버전과 공개 상태를 유지한다', async () => {
+    await goto(page, '/admin/settings');
+    const fields = ['site_title', 'site_description'].map(key => page.locator('#setting-' + key));
+    const original = await Promise.all(fields.map(field => field.inputValue()));
+    for (const [index, value] of [[0, '새 제목'], [1, '새 설명'], [0, original[0]], [1, original[1]]]) {
+      await fields[index].fill(value);
+      const saved = page.waitForResponse(r => r.url() === apiUrl + '/admin/settings' && r.request().method() === 'PUT');
+      await page.getByRole('button', { name: '설정 저장', exact: true }).click();
+      assert.equal((await saved).status(), 200);
+      await page.getByText('변경된 설정이 없습니다.', { exact: true }).waitFor();
+    }
+    const settings = (await (await context.request.get(apiUrl + '/public/settings')).json()).data;
+    assert.deepEqual([settings.site_title, settings.site_description], original);
+  });
+  await check('소셜 링크 추가와 공개 해제, 삭제를 공개 프로필에 반영한다', async () => {
+    await page.locator('#settings-tab-social').click();
+    const section = page.getByRole('region', { name: '소셜 링크 관리' });
+    const button = name => section.getByRole('button', { name, exact: true });
+    const links = async () => (await (await context.request.get(apiUrl + '/public/profile')).json()).data.social_links;
+    const url = 'https://example.invalid/works';
+    await section.getByLabel('플랫폼 이름').fill('작업실');
+    await section.getByLabel('주소', { exact: true }).fill(url);
+    await button('링크 추가').click();
+    await button('작업실 수정').waitFor();
+    assert.equal((await links())[0].url, url);
+    await button('작업실 수정').click();
+    await section.getByLabel('공개', { exact: true }).uncheck();
+    await button('링크 저장').click();
+    await button('링크 추가').waitFor();
+    assert.deepEqual(await links(), []);
+    page.once('dialog', dialog => dialog.accept());
+    await button('작업실 삭제').click();
+    await button('작업실 수정').waitFor({ state: 'detached' });
+  });
   await check('개인정보 저장 직후 홈과 소개에 새 직책을 표시하고 푸터 문구를 분리한다', async () => {
     await goto(page, '/admin/personal-info');
     const title = page.locator('#personal-title');
