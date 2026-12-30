@@ -120,10 +120,10 @@ export default async function AboutPage() {
               <h2 id="about-skills" className="text-base font-semibold text-zinc-900 dark:text-zinc-100">{copy.aboutSkills}</h2>
               {skills.length ? <div className="mt-6 space-y-6">{finalCategoryOrder.map(category => <div key={category}>
                 <h3 className="text-xs font-medium muted-text">{category}</h3>
-                <ul className="mt-3 space-y-3">
+                <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm">
                   {skillsByCategory[category].map(skill => {
                     const example = publicText(skill.usage_example);
-                    return <li key={skill.id} className="text-sm">
+                    return <li key={skill.id} className={example ? 'w-full' : undefined}>
                       <span className="font-medium text-zinc-700 dark:text-zinc-300">{skill.name}</span>
                       {example && <p className="mt-1 leading-6 muted-text">{example}</p>}
                     </li>;
