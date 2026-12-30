@@ -17,6 +17,18 @@ interface AttributeChange {
 
 const normalizeText = (text: string) => text.replace(/\s+/g, ' ').trim();
 
+export function keepHeadingCountsTogether(content: HTMLElement) {
+  for (const heading of content.querySelectorAll('h1, h2, h3, h4')) {
+    const text = content.ownerDocument.createTreeWalker(heading, 4 /* SHOW_TEXT */);
+    for (let node = text.nextNode(); node; node = text.nextNode()) {
+      if (node.parentElement?.closest('code, pre, kbd, samp')) continue;
+      const value = node.nodeValue ?? '';
+      const joined = value.replace(/(^|[^\p{L}\p{N}])([한두세네]) 번/gu, '$1$2\u00a0번');
+      if (joined !== value) node.nodeValue = joined;
+    }
+  }
+}
+
 function headingId(text: string) {
   const slug = text.normalize('NFKC').toLowerCase()
     .replace(/[^\p{L}\p{N}\p{M}\s_-]/gu, '')

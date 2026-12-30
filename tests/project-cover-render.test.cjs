@@ -18,6 +18,18 @@ function markup(src, props) {
   return JSDOM.fragment(renderToStaticMarkup(cover(src, props)));
 }
 
+test('세로형 상세에만 확대 버튼을 두고 열기 전에는 이미지와 미디어를 한 번만 렌더링한다', () => {
+  for (const src of [mobile, recipe]) {
+    const detail = markup(src, { transitionRole: 'detail' });
+    const button = detail.querySelector('button[aria-haspopup="dialog"]');
+    assert.match(button?.getAttribute('aria-label') ?? '', /확대/);
+    assert.equal(detail.querySelectorAll('img').length, 1);
+    assert.equal(detail.querySelectorAll('video').length, src === recipe ? 1 : 0);
+    assert.equal(markup(src).querySelector('button'), null);
+  }
+  assert.equal(markup(snac, { transitionRole: 'detail' }).querySelector('button'), null);
+});
+
 test('첫 HTML부터 세로형 원본과 카드 미리보기를 자르지 않고 가로형과 미등록 사진은 기존 배치를 유지한다', () => {
   for (const src of [recipe, mobile, recipe + '.preview.webp', mobile + '.preview.webp']) {
     assert.equal(markup(src).querySelector('img').className, 'object-contain', src);

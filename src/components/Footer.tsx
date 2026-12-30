@@ -52,7 +52,7 @@ export function SiteFooter({ personalInfo = {}, settings = {} }: { personalInfo?
           </div>
         </div>
         <div className="muted-text mt-12 flex flex-wrap items-center justify-between gap-4 [overflow-wrap:anywhere] border-t border-zinc-200 pt-6 text-xs dark:border-zinc-800">
-          <p>© {currentYear} {copy.footerCopyright || brand}</p>
+          <p className="max-sm:basis-full">© {currentYear} {copy.footerCopyright || brand}</p>
           {hasBrandStory(copy) && copy.brandLink && <Link href="/about#noonday" prefetch={false} className="noon-signature">
             <span className="noon-mark" aria-hidden="true" />{copy.brandName}<span>{copy.brandLink}</span>
           </Link>}

@@ -156,7 +156,7 @@ function ProjectDetailContent({ slug, display = defaultDisplay, copy = defaultCo
       <nav aria-label={copy.breadcrumbLabel} className="muted-text mb-6 flex min-w-0 items-baseline gap-2 text-sm sm:mb-8"><Link href="/" prefetch={false} className="shrink-0 hover:text-teal-700 dark:hover:text-teal-400">{copy.breadcrumbHome}</Link><span aria-hidden="true">/</span><Link href="/projects" prefetch={false} className="shrink-0 hover:text-teal-700 dark:hover:text-teal-400">{copy.projectsTitle}</Link><span aria-hidden="true">/</span><span aria-current="page" className="min-w-0 truncate">{project.title}</span></nav>
       <header className={`mb-7 grid gap-6 sm:mb-9 ${showDetails ? "lg:grid-cols-[minmax(0,1fr)_260px] lg:gap-14" : ""}`}>
         <div className="min-w-0">
-          <h1 className="page-heading"><ContentTitle>{project.title}</ContentTitle></h1>
+          <h1 className="page-heading"><ContentTitle projectDetail>{project.title}</ContentTitle></h1>
           {summary && <p className="page-intro mt-4 whitespace-pre-line">{summary}</p>}
           {technologies.length > 0 && (
             <ul className="mt-4 flex flex-wrap gap-2" aria-label={copy.projectTagsLabel}>

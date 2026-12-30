@@ -7,7 +7,7 @@ import { shouldBypassImageOptimization } from "@/lib/image-policy";
 import { useState, useEffect, useRef, type ReactNode } from "react";
 import ArticleContents from "@/components/site/ArticleContents";
 import ContentTitle from "@/components/site/ContentTitle";
-import type { ArticleContentsItem } from "@/lib/article-contents";
+import { keepHeadingCountsTogether, type ArticleContentsItem } from "@/lib/article-contents";
 import { withoutRepeatedTitle } from "@/lib/article-title";
 import { isViewCount, postDate } from "@/lib/content-summary";
 import { blogApi } from "@/lib/public-api";
@@ -40,6 +40,9 @@ function BlogPostContent({ slug, display = defaultDisplay, copy = defaultCopy, s
   const storedHtml = post?.content_html;
   const markdown = post?.content;
   const contentRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (initialContentHtml === undefined && contentRef.current) keepHeadingCountsTogether(contentRef.current);
+  }, [initialContentHtml, postContentHtml]);
 
   useEffect(() => {
     if (!slug) {

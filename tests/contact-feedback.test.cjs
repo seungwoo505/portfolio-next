@@ -52,6 +52,15 @@ async function setup(t, {
   return { harness, pending, sent, notices, requests, tree, form, button, state, input, change, messages };
 }
 
+test('문의 양식보다 앞에 설정된 이메일로 바로 연락할 링크를 제공한다', async t => {
+  const env = await setup(t, { settings: { contact_email: 'hello@example.com' }, initialStatus: { enabled: true } });
+  const header = nodes(env.tree(), n => n.type === 'header')[0];
+  const mail = n => n.props?.href === 'mailto:hello@example.com';
+  assert.equal(nodes(header, mail).length, 1);
+  assert.equal(nodes(nodes(env.tree(), n => n.type === 'aside')[0], mail).length, 0);
+  assert.ok(env.form());
+});
+
 test('서버에서 확인한 접수 상태가 오래된 설정보다 우선하고 중복 요청은 생기지 않는다', async t => {
   for (const enabled of [false, true]) {
     const env = await setup(t, {

@@ -85,6 +85,25 @@ async function publicScreens() {
         const box = await summary.boundingBox();
         assert.ok(box && box.height > 1 && box.width > 1, '대표 프로젝트 설명이 화면에 보여야 합니다.');
       }
+      if (mobile && pathname === '/') {
+        const signature = await page.locator('footer .noon-signature').boundingBox();
+        const admin = await page.locator('footer a[href="/admin"]').boundingBox();
+        assert.ok(Math.abs(signature.y + signature.height / 2 - admin.y - admin.height / 2) < 2,
+          '모바일에서 이름 소개와 관리자 링크가 같은 줄에 있어야 합니다.');
+      }
+      if (mobile && pathname === '/contact') {
+        const mail = await page.locator('main header a[href^="mailto:"]').boundingBox();
+        assert.ok(mail && mail.y + mail.height < page.viewportSize().height, '첫 화면에 이메일 링크가 보여야 합니다.');
+      }
+      if (!mobile && pathname === '/projects') {
+        const cards = page.locator('article[data-project-card]');
+        for (const card of [cards.first(), cards.nth(1)]) {
+          const summary = await card.locator('p').first().boundingBox();
+          const cover = await card.locator('[data-project-image]').boundingBox();
+          assert.ok(summary && cover && summary.y + summary.height <= Math.min(cover.y, page.viewportSize().height),
+            '첫 행의 프로젝트 요약이 표지 위 첫 화면에 보여야 합니다.');
+        }
+      }
       await page.screenshot({ path: path.join(output, `${mobile ? 'mobile' : 'desktop'}-${theme}-${pathname.replace(/\//g, '_') || 'home'}.png`), fullPage: true });
     });
     await context.close();

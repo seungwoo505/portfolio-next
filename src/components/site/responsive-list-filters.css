@@ -1,5 +1,7 @@
 .list-filter-grid { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: .75rem; }
 .list-filter-search, .list-filter-sort, .list-filter-tags { min-width: 0; }
+.list-filter-tags [role="group"] { margin: -.25rem; text-wrap: balance; }
+.list-filter-tags .filter-chip { margin: .25rem; max-width: calc(100% - .5rem); vertical-align: middle; }
 .list-filter-search label { position: relative; }
 .list-filter-search svg { position: absolute; inset: 50% auto auto min(1rem, 4vw); transform: translateY(-50%); color: var(--muted); pointer-events: none; }
 .list-filter-search input[type="search"] { padding-inline: min(2.75rem, 14vw) min(1rem, 4vw); }

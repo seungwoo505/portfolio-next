@@ -3,8 +3,13 @@ import { defaultCopy, formatCount, type PageCopy } from '@/lib/site-content';
 import { Children, useEffect, useRef, useState, type ReactNode } from 'react';
 import './responsive-list-filters.css';
 
-interface Props { copy?: PageCopy; id: string; selectedCount: number; sortLabel: string; hasSearch?: boolean; children: ReactNode; }
-export default function ResponsiveListFilters({ copy = defaultCopy, id, selectedCount, sortLabel, hasSearch = true, children }: Props) {
+interface Props { copy?: PageCopy; id: string; selectedFilters: readonly (string | undefined)[]; sortLabel: string; hasSearch?: boolean; children: ReactNode; }
+export default function ResponsiveListFilters({ copy = defaultCopy, id, selectedFilters, sortLabel, hasSearch = true, children }: Props) {
+  const selectedCount = selectedFilters.length;
+  const first = selectedFilters.find(Boolean);
+  const summary = !selectedCount ? copy.filterAll
+    : !first ? formatCount(copy.filtersSelection, selectedCount)
+    : selectedCount === 1 ? first : `${first} 외 ${formatCount(copy.filtersCount, selectedCount - 1)}`;
   const [panel, setPanel] = useState<'closed' | 'open' | 'restored'>('closed');
   const open = panel !== 'closed';
   const [desktop, setDesktop] = useState<boolean | null>(null);
@@ -23,10 +28,10 @@ export default function ResponsiveListFilters({ copy = defaultCopy, id, selected
       <button ref={toggle} type="button" data-list-filter-toggle aria-expanded={open} aria-controls={id}
         aria-label={`${copy.filtersLabel} ${open ? copy.filtersClose : copy.filtersOpen}${selectedCount ? ` (${formatCount(copy.filtersSelectedLabel, selectedCount)})` : ''}`}
         className="filter-chip" onClick={() => setPanel(open ? 'closed' : 'open')}>
-        {copy.filtersLabel}{selectedCount > 0 && <span className="font-semibold text-teal-700 dark:text-teal-300">{formatCount(copy.filtersCount, selectedCount)}</span>}
+        {copy.filtersLabel}
         <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="list-filter-chevron" data-open={open}><path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </button>
-      <p className="muted-text text-xs">{sortLabel} · {selectedCount > 0 ? formatCount(copy.filtersSelection, selectedCount) : copy.filterAll}</p>
+      <p className="muted-text min-w-0 text-xs [overflow-wrap:anywhere]">{sortLabel} · {summary}</p>
     </div>
     <div id={id} data-list-filter-panel data-open={open} data-restored={panel === 'restored'} className="list-filter-panel" inert={!open && desktop === false}
       onKeyDown={event => {

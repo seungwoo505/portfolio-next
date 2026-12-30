@@ -222,7 +222,7 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
           <form action={`/projects#${RESULTS_ID}`} method="get" onSubmit={event => { if (!remaining && !error) event.preventDefault(); }}>
           <button type="submit" hidden />
           {selectedTechs.map(tech => <input key={tech} type="hidden" name="filter" value={tech} />)}
-          <ResponsiveListFilters copy={copy} id="project-list-filters" hasSearch={hasSearch} selectedCount={selectedTechs.length} sortLabel={sortLabel}>
+          <ResponsiveListFilters copy={copy} id="project-list-filters" hasSearch={hasSearch} selectedFilters={selectedTechs} sortLabel={sortLabel}>
             <div className="field-with-hint">
             {hasSearch && (
               <label className="block w-full">
@@ -242,7 +242,7 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
                 {Object.entries(sortLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
             </label>
-          <div className="flex flex-wrap gap-2" role="group" aria-label={copy.projectsTechLabel}>
+          <div role="group" aria-label={copy.projectsTechLabel}>
             <button type="submit" name="reset" value="1" data-all-projects="true" aria-pressed={selectedTechs.length === 0} onClick={event => { event?.preventDefault(); setSelectedTechs([]); setCurrentPage(1); }} className="filter-chip">{copy.projectsAll}</button>
             {filterOptions.map(tech => <button type="submit" name="toggle" value={tech} key={tech} aria-pressed={selectedTechs.includes(tech)} onClick={event => { event?.preventDefault(); handleTechFilter(tech); }} className="filter-chip">{tech}</button>)}
           </div>
@@ -258,7 +258,17 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
             {selectedTechs.length > 0 && <p className="muted-text text-sm">{copy.techSelection}</p>}
           </div>
           {loading ? (
-            <div className="grid gap-8 md:grid-cols-2"><span className="sr-only">{copy.projectsLoading}</span>{[0, 1].map(index => <div key={index} className="surface-card overflow-hidden motion-safe:animate-pulse"><div className="aspect-[16/10] bg-zinc-100 dark:bg-zinc-800" /><div className="space-y-4 p-6"><div className="h-6 w-2/3 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-4 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-4 w-3/4 rounded bg-zinc-100 dark:bg-zinc-800" /></div></div>)}</div>
+            <div className="grid gap-8 md:grid-cols-2">
+              <span className="sr-only">{copy.projectsLoading}</span>
+              {[0, 1].map(index => <div key={index} className="surface-card overflow-hidden motion-safe:animate-pulse">
+                <div className="space-y-4 p-5 sm:p-6">
+                  <div className="h-6 w-2/3 rounded bg-zinc-100 dark:bg-zinc-800" />
+                  <div className="h-4 rounded bg-zinc-100 dark:bg-zinc-800" />
+                  <div className="h-4 w-3/4 rounded bg-zinc-100 dark:bg-zinc-800" />
+                </div>
+                <div className="aspect-[16/10] bg-zinc-100 dark:bg-zinc-800" />
+              </div>)}
+            </div>
           ) : error ? (
             <div className="surface-card p-8 sm:p-12" role="alert"><h3 className="text-xl font-semibold">{copy.projectListFailure}</h3><p className="muted-text mt-3">{error} {copy.listRetryHint}</p><a href={getPageHref(requestedPage).split('#')[0]} className="action-secondary mt-6">{copy.retryAction}</a></div>
           ) : filteredProjects.length === 0 ? (
@@ -274,24 +284,26 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
                 const original = project.featured_image?.trim() || project.image_url?.trim() || '';
                 return (
                   <article data-reveal data-layout-id={project.id} data-project-card={project.slug} key={project.id}
-                    className="project-card surface-card group flex min-w-0 flex-col overflow-hidden">
-                    <Link data-project-link={project.slug} {...listDetailLink(href, 'cover')} aria-label={`${project.title} ${copy.projectsCoverAction}`} className="block overflow-hidden border-b border-zinc-200 dark:border-zinc-800">
+                    className="project-card surface-card group flex min-w-0 flex-col overflow-hidden md:row-span-3 md:grid md:grid-rows-subgrid md:gap-y-0">
+                    <div className="min-w-0 p-5 sm:p-6">
+                      <h3 className="text-balance text-xl font-semibold tracking-tight sm:text-2xl">
+                        <Link data-project-link={project.slug} {...listDetailLink(href, 'title')} className="transition-colors hover:text-teal-700 dark:hover:text-teal-400">
+                          <ContentTitle>{project.title}</ContentTitle>
+                        </Link>
+                      </h3>
+                      <p className="muted-text mt-3 line-clamp-3 text-balance text-sm leading-7">{project.excerpt?.trim() || project.description?.trim() || summaryText(project.content_text || '', display.projectLength)}</p>
+                    </div>
+                    <Link data-project-link={project.slug} {...listDetailLink(href, 'cover')} aria-label={`${project.title} ${copy.projectsCoverAction}`} className="block overflow-hidden border-y border-zinc-200 dark:border-zinc-800">
                       <ProjectCoverImage transitionKey={project.slug} src={projectPreview(project.thumbnail_image, original)} alt=""
                         className="project-cover aspect-[16/10] w-full" fitPortrait
                         sizes="(min-width: 1440px) 600px, (min-width: 1024px) calc(43vw - 1rem), (min-width: 768px) calc(45vw - 1rem), 88vw"
                         priority={index === 0} fallback={<ProjectPoster slug={project.slug} />} />
                     </Link>
                     <div className="flex min-w-0 flex-1 flex-col p-5 sm:p-6">
-                      {(date || featured) && <div className="muted-text mb-3 flex items-center justify-between gap-3 text-xs">
+                      {(date || featured) && <div className="muted-text flex items-center justify-between gap-3 text-xs">
                         {date && <span>{copy.registeredLabel} <time dateTime={date}>{new Date(date).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' })}</time></span>}
                         {featured && copy.projectFeatured && <span className="font-medium text-teal-700 dark:text-teal-400">{copy.projectFeatured}</span>}
                       </div>}
-                      <h3 className="text-balance text-xl font-semibold tracking-tight sm:text-2xl">
-                        <Link data-project-link={project.slug} {...listDetailLink(href, 'title')} className="transition-colors hover:text-teal-700 dark:hover:text-teal-400">
-                          <ContentTitle>{project.title}</ContentTitle>
-                        </Link>
-                      </h3>
-                      <p className="muted-text mt-3 line-clamp-3 text-sm leading-7">{project.excerpt?.trim() || project.description?.trim() || summaryText(project.content_text || '', display.projectLength)}</p>
                       {techList.length > 0 && <div className="mt-5 flex flex-wrap gap-2">{techList.map((tech, techIndex) => <span key={`${tech}-${techIndex}`} className="tag">{tech}</span>)}</div>}
                       <div className="flex-1 min-h-5" /><div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 pt-2 text-sm dark:border-zinc-800">
                         <Link data-project-link={project.slug} {...listDetailLink(href, 'action')} aria-label={`${copy.projectAction}: ${project.title}`} className="inline-flex min-h-11 items-center gap-1 font-semibold text-teal-700 hover:underline dark:text-teal-400">{copy.projectAction} <span aria-hidden="true">→</span></Link>

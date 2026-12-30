@@ -248,7 +248,8 @@ export default function BlogListClient({ featured = [], initialList, initialQuer
           <form action={`/blog#${RESULTS_ID}`} method="get" onSubmit={event => { if (!remaining && !error) event.preventDefault(); }}>
           <button type="submit" hidden />
           {selectedTags.map(tag => <input key={tag} type="hidden" name="filter" value={tag} />)}
-          <ResponsiveListFilters copy={copy} id="blog-list-filters" selectedCount={selectedTags.length} hasSearch={hasSearch} sortLabel={sortLabel}>
+          <ResponsiveListFilters copy={copy} id="blog-list-filters" hasSearch={hasSearch} sortLabel={sortLabel}
+            selectedFilters={selectedTags.map(slug => tags.find(tag => tag.slug === slug)?.name)}>
             <div className="field-with-hint">
             {hasSearch && (
               <label className="block w-full">
@@ -263,7 +264,10 @@ export default function BlogListClient({ featured = [], initialList, initialQuer
             {hasSearch && <span className="field-hint" aria-hidden="true">{copy.blogSearch}</span>}
             </div>
             <label className="block md:w-40"><span className="sr-only">{copy.listSort}</span><select name="sort" value={sortOrder} onChange={e => { setSortOrder(e.target.value as typeof sortOrder); setCurrentPage(1); }} aria-label={copy.blogSortLabel} className="field-input w-full">{Object.entries(sortLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-          <div className="flex flex-wrap gap-2" role="group" aria-label={copy.blogTagsLabel}><button type="submit" name="reset" value="1" onClick={event => { event?.preventDefault(); clearAllTags(); }} data-all-posts="true" aria-pressed={selectedTags.length === 0} className="filter-chip">{copy.blogAll}</button>{tags.map(tag => <button type="submit" name="toggle" value={tag.slug} key={tag.id} onClick={event => { event?.preventDefault(); handleTagToggle(tag.slug); }} data-blog-tag="true" aria-pressed={selectedTags.includes(tag.slug)} className="filter-chip">{tag.name}{!remaining && tag.post_count ? ` (${tag.post_count})` : ''}</button>)}</div>
+          <div role="group" aria-label={copy.blogTagsLabel}>
+            <button type="submit" name="reset" value="1" onClick={event => { event?.preventDefault(); clearAllTags(); }} data-all-posts="true" aria-pressed={selectedTags.length === 0} className="filter-chip">{copy.blogAll}</button>
+            {tags.map(tag => <button type="submit" name="toggle" value={tag.slug} key={tag.id} onClick={event => { event?.preventDefault(); handleTagToggle(tag.slug); }} data-blog-tag="true" aria-pressed={selectedTags.includes(tag.slug)} className="filter-chip">{tag.name}{!remaining && tag.post_count ? ` (${tag.post_count})` : ''}</button>)}
+          </div>
           </ResponsiveListFilters>
           <button type="submit" className="list-filter-native-submit filter-chip mt-4">{copy.listApply}</button>
           </form>

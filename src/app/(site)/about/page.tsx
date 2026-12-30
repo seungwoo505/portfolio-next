@@ -26,15 +26,19 @@ export default async function AboutPage() {
   const interestData = getPublicData(interestsResponse);
   const personalInfo = mergePublicProfile(profile, settings);
   const displayName = personalInfo.full_name || personalInfo.name;
-  const initial = displayName?.match(/[\p{L}\p{N}]/u)?.[0];
   const avatar = publicAsset(personalInfo.avatar_url);
   const story = personalInfo.about !== personalInfo.bio ? personalInfo.about : undefined;
   const skills = (skillData?.skills ?? []).filter(skill => publicText(skill?.name));
-  const experiences = (experienceData ?? []).map(experience => ({
-    ...experience,
-    company: experience.company_or_institution || experience.company,
-    period: experiencePeriod(experience, copy),
-  }));
+  const experiences = (experienceData ?? []).map(experience => {
+    const company = publicText(experience.company_or_institution) || publicText(experience.company);
+    const companyFirst = experience.type === 'work' && company;
+    const heading = companyFirst ? company : experience.title;
+    const secondary = companyFirst ? experience.title : company;
+    return {
+      ...experience, heading,
+      metadata: [experiencePeriod(experience, copy), secondary !== heading && secondary].filter(Boolean).join(' · '),
+    };
+  });
   const interests = (interestData ?? []).filter(interest => publicText(interest?.title));
   const showExperience = experiences.length > 0 || !experienceData;
   const showSkills = skills.length > 0 || !skillData;
@@ -68,11 +72,8 @@ export default async function AboutPage() {
         <header className="max-w-3xl [overflow-wrap:anywhere]">
           {displayName && <p className="section-label mb-5">{copy.aboutTitle}</p>}
           <div className="flex flex-wrap items-center gap-6">
-            {(avatar || initial) && (
-              <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-100 text-3xl font-semibold text-teal-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-teal-400">
-                {avatar ? <Image src={avatar} unoptimized={shouldBypassImageOptimization(avatar)} alt={displayName || copy.profileAlt} width={80} height={80} className="h-full w-full object-cover" /> : <span aria-hidden="true">{initial}</span>}
-              </div>
-            )}
+            {avatar && <Image src={avatar} unoptimized={shouldBypassImageOptimization(avatar)} alt={displayName || copy.profileAlt}
+              width={80} height={80} className="size-20 shrink-0 rounded-2xl border border-zinc-200 bg-zinc-100 object-cover dark:border-zinc-700 dark:bg-zinc-800" />}
             <div className="min-w-0">
               {personalInfo.title && <p className="mb-2 text-sm font-medium text-teal-700 dark:text-teal-400">{personalInfo.title}</p>}
               <h1 className="page-heading break-words">{displayName || copy.aboutTitle}</h1>
@@ -105,12 +106,11 @@ export default async function AboutPage() {
               {experiences.length ? <ol className="mt-7 space-y-9 border-l border-zinc-200 pl-6 dark:border-zinc-800">
                 {experiences.map(experience => <li key={experience.id} className="relative">
                   <span className="absolute -left-[29px] top-2 h-2.5 w-2.5 rounded-full border-2 border-white bg-teal-600 dark:border-zinc-950 dark:bg-teal-400" aria-hidden="true" />
-                  {experience.period && <p className="text-xs font-medium tabular-nums muted-text">{experience.period}</p>}
-                  <h3 className="mt-2 text-lg font-semibold text-zinc-900 dark:text-zinc-100">{experience.title}</h3>
-                  <p className="mt-2 flex flex-wrap items-center gap-3 text-sm muted-text">
-                    {experience.company}<span className="tag">{experienceLabel(experience.type, copy)}</span>
+                  <h3 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">{experience.heading}</h3>
+                  <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm tabular-nums muted-text">
+                    {experience.metadata}<span className="tag">{experienceLabel(experience.type, copy)}</span>
                   </p>
-                  {experience.description && <p className="mt-4 whitespace-pre-wrap text-sm leading-7 text-zinc-600 dark:text-zinc-400">{experience.description}</p>}
+                  {experience.description && <p className="mt-3 whitespace-pre-wrap leading-7 text-zinc-700 dark:text-zinc-300">{experience.description}</p>}
                 </li>)}
               </ol> : <p className="mt-5 muted-text">{copy.aboutExperienceFailure}</p>}
             </section>}

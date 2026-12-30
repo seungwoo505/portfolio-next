@@ -242,6 +242,17 @@ test('홈은 대표 지정이 해제된 프로젝트를 대표로 바꾸지 않�
 });
 
 
+test('프로젝트 상세는 이름과 설명을 한 제목 안에서 나누고 이름에 든 가운뎃점은 보존한다', async () => {
+  const title = '앱·웹(U:Mate) · 요금제를 상담하고 비교하는 서비스';
+  const detail = { id: 'a', slug: 'sample', title, created_at: '2026-06-01', tags: [], skills: [] };
+  const route = loadWithMocks(urlOf('(site)/projects/[slug]/page'), sources({ detail }));
+  const view = documentOf(await route.default({ params: Promise.resolve({ slug: 'sample' }) }));
+  const heading = view.querySelector('h1');
+  assert.equal(heading.textContent, title);
+  assert.equal(heading.firstElementChild?.textContent, '앱·웹(U:Mate)');
+  assert.equal(heading.lastElementChild?.textContent, '요금제를 상담하고 비교하는 서비스');
+});
+
 test('공개 프로젝트의 실제 링크와 기술명만 홈, 목록, 상세와 검색에 제공한다', async () => {
   const detail = {
     id: 'a', slug: 'sample', title: '부분 입력', created_at: '2026-06-01',

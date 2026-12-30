@@ -173,6 +173,14 @@ test('50건 안의 글은 한 번만 요청하고 긴 본문의 지연 검색 �
   assert.match(renderToStaticMarkup(element), /\/blog\/test/);
 });
 
+test('프로젝트 카드에서 이름과 맡은 일을 표지 링크보다 먼저 읽을 수 있다', async () => {
+  const html = await renderList('projects', {}, listFixture([{ ...entries[0], title: '연습 앱', excerpt: '검색을 구현했습니다.' }]));
+  const card = html.match(/<article[\s\S]*?<\/article>/)[0];
+  const cover = card.indexOf('id="list-cover-');
+  assert.ok(card.indexOf('연습 앱</') > 0 && card.indexOf('연습 앱</') < cover);
+  assert.ok(card.indexOf('검색을 구현했습니다.') > 0 && card.indexOf('검색을 구현했습니다.') < cover);
+});
+
 function listFixture(items, settings = {}, profile = {}) {
   return async (endpoint, { searchParams } = {}) => {
     if (endpoint === '/public/settings') return { success: true, data: settings };

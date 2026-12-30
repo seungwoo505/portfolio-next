@@ -75,10 +75,26 @@ test('실제 달력에 없는 경력 날짜를 다음 달로 넘겨 보여 주�
 });
 
 
-test('프로필 사진이 없으면 괄호나 공백을 건너뛰고 이름의 첫 글자를 장식으로 쓴다', async () => {
-  const dom = await about({ profile: { full_name: ' [승우] 개발자' } });
-  const initial = dom.querySelector('header span[aria-hidden="true"]');
-  assert.equal(initial?.textContent, '승');
+test('사진이 없으면 이름만 한 번 표시하고 실제 프로필 사진은 유지한다', async () => {
+  const profile = { full_name: '이개발' };
+  const dom = await about({ profile });
+  assert.equal(dom.querySelector('header h1').textContent, profile.full_name);
+  assert.equal(dom.querySelector('header img, header span[aria-hidden="true"]'), null);
+  const photo = await about({ profile: { ...profile, avatar_url: '/images/photo.webp' } });
+  assert.equal(photo.querySelector('header img')?.alt, profile.full_name);
+});
+
+test('직장 경력은 회사명을 제목으로 쓰고 직급, 기간, 업무와 다른 경험의 제목을 보존한다', async () => {
+  const dom = await about({ experiences: [
+    { id: 1, type: 'work', title: '팀원', company_or_institution: '첫 회사', start_date: '2025-06-01', description: '서버 운영' },
+    { id: 2, type: 'work', title: '팀원', company: '둘째 회사' },
+    { id: 3, type: 'work', title: '개인 개발', company: ' ' },
+    { id: 4, type: 'education', title: '개발 과정', company: '학교' },
+  ] });
+  assert.deepEqual(Array.from(dom.querySelectorAll('ol h3'), el => el.textContent), ['첫 회사', '둘째 회사', '개인 개발', '개발 과정']);
+  const first = dom.querySelector('ol li').textContent;
+  for (const label of ['팀원', '2025.06', '서버 운영']) assert.ok(first.includes(label));
+  assert.ok(dom.querySelector('ol li:last-child').textContent.includes('학교'));
 });
 
 test('소개는 숙련도 수치 대신 실제 기술 활용을 보여 주고 나머지 기술명도 보존한다', async () => {

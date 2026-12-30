@@ -6,6 +6,21 @@ const { renderToStaticMarkup } = require('react-dom/server');
 const { createElement } = require('react');
 const ArticleContents = require('@/components/site/ArticleContents').default;
 
+test('글 소제목의 횟수만 묶고 목차, 링크 속성, 본문과 코드의 공백은 유지한다', () => {
+  const post = { title: '횟수', content_html: '<h2 id="count">닫기 버튼 한 번에 <em>두 번</em></h2><h3><a title="한 번" href="#count">한 번</a></h3><h4>다양한 번호 <code>두 번</code></h4><p>한 번</p>' };
+  for (const showToc of [true, false]) {
+    const { html, items } = renderServerArticle(post, { showToc, tocMinHeadings: 2, tocMinLength: 0 });
+    const dom = JSDOM.fragment(html);
+    assert.equal(dom.querySelector('h2').textContent, '닫기 버튼 한\u00a0번에 두\u00a0번');
+    assert.equal(dom.querySelector('a').textContent, '한\u00a0번');
+    assert.equal(dom.querySelector('a').title, '한 번');
+    assert.equal(dom.querySelector('p').textContent, '한 번');
+    assert.equal(dom.querySelector('h4').textContent, '다양한 번호 두 번');
+    assert.equal(dom.querySelector('h2').id, 'count');
+    assert.deepEqual(items.map(x => x.text), showToc ? ['닫기 버튼 한 번에 두 번', '한 번'] : []);
+  }
+});
+
 test('첫 HTML에 정화된 본문의 목차와 정확히 일치하는 중복 없는 앵커를 싣는다', () => {
   const post = {
     title: '제목', is_published: true,

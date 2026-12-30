@@ -126,6 +126,10 @@
 [data-text-alignment="justify"] { text-align: justify !important; justify-content: flex-start !important; }
 .prose, .prose-content { max-width: 72ch; color: var(--foreground); font-size: 1rem; line-height: 1.95; overflow-wrap: anywhere; }
 :is(.prose, .prose-content) :is(h1, h2, h3, h4) { margin: 2.5em 0 1em; font-weight: 650; line-height: 1.4; letter-spacing: -.03em; }
+.blog-post-block-content :is(h1, h2, h3, h4) { text-wrap: balance; }
+.project-portrait { min-height: clamp(24rem, 124vw, 30rem); max-height: max(30rem, 80svh); }
+html:has(.project-zoom[open]) { overflow: hidden; }
+@media (scripting: none) { .project-portrait > button { display: none; } }
 :is(.prose, .prose-content) h1 { font-size: 2rem; }
 :is(.prose, .prose-content) h2 { font-size: 1.65rem; }
 :is(.prose, .prose-content) h3 { font-size: 1.3rem; }

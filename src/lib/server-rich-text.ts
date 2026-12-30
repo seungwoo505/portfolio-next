@@ -2,7 +2,7 @@ import 'server-only';
 import { createHash } from 'node:crypto';
 import createDOMPurify from 'dompurify';
 import { JSDOM } from 'jsdom';
-import { prepareArticleContents, type ArticleContentsItem, type TocOptions } from '@/lib/article-contents';
+import { keepHeadingCountsTogether, prepareArticleContents, type ArticleContentsItem, type TocOptions } from '@/lib/article-contents';
 import { defaultDisplay } from './display-options';
 import { withoutRepeatedTitle } from '@/lib/article-title';
 import { prepareBodyGifs } from './media';
@@ -32,11 +32,14 @@ function render(content: Content, title?: string, toc?: TocOptions): Rendered {
     renderRichText(content, value => purifier.sanitize(value, RICH_TEXT_SANITIZER_OPTIONS)), window.document
   );
   const result: Rendered = { html: title === undefined ? html : withoutRepeatedTitle(html, title, content.heading_mode), items: [] };
-  if (toc?.showToc && result.html.length >= toc.tocMinLength && /<h[23]\b/i.test(result.html)) {
+  const prepareToc = toc?.showToc && result.html.length >= toc.tocMinLength && /<h[23]\b/i.test(result.html);
+  const joinCounts = title !== undefined && /[한두세네] 번/.test(result.html) && /<h[1-4]\b/i.test(result.html);
+  if (prepareToc || joinCounts) {
     const body = window.document.implementation.createHTMLDocument().body;
     body.innerHTML = result.html;
-    result.items = prepareArticleContents(body, toc).items;
-    if (result.items.length) result.html = body.innerHTML;
+    if (prepareToc) result.items = prepareArticleContents(body, toc).items;
+    if (joinCounts) keepHeadingCountsTogether(body);
+    if (result.items.length || joinCounts) result.html = body.innerHTML;
   }
   if (key && Buffer.byteLength(JSON.stringify(result)) <= MAX_BYTES) {
     if (rendered.size >= MAX_ENTRIES) rendered.delete(rendered.keys().next().value!);

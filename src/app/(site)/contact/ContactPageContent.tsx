@@ -326,6 +326,15 @@ export default function ContactPageContent({ initialSettings, initialStatus }: {
           <p className="section-label">{copy.contactLabel}</p>
           <h1 className="page-heading mt-5">{copy.contactTitle}</h1>
           <p className="page-intro mt-6">{contactDescription(settings)}</p>
+          {contactStatus === 'enabled' && contactEmail && <>
+            <noscript><p className="mt-4 muted-text">{copy.contactAlternative}</p></noscript>
+            <a href={`mailto:${contactEmail}`} className="text-link mt-3 inline-flex min-h-11 max-w-full items-center gap-2 text-sm font-medium">
+              <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round">
+                <rect x="2" y="4" width="20" height="16" rx="3" /><path d="m3 6 9 7 9-7" />
+              </svg>
+              <span className="break-all underline underline-offset-4">{contactEmail}</span>
+            </a>
+          </>}
         </header>
         <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-14">
           {contactStatus !== 'enabled' ? (
@@ -347,10 +356,10 @@ export default function ContactPageContent({ initialSettings, initialStatus }: {
             </section>
           ) : <section className="surface-card p-[min(1.5rem,5vw)] sm:p-8">
             <h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">{copy.contactForm}</h2>
-            <noscript>
+            {!contactEmail && <noscript>
               <p className="mt-4 muted-text">{copy.contactAlternative}</p>
               <p className="mt-3">{contactAlternative}</p>
-            </noscript>
+            </noscript>}
             <form className="contact-form mt-7 space-y-6" method="post" action="/contact" onSubmit={handleSubmit} aria-busy={isSubmitting}>
               <div className="grid gap-6 sm:grid-cols-2">
                 <div className="field-with-hint">
@@ -408,10 +417,6 @@ export default function ContactPageContent({ initialSettings, initialStatus }: {
             {hours && <div>
               <h3 className="text-sm font-semibold">{copy.contactHours}</h3>
               <p className="mt-1 text-sm leading-6 muted-text">{hours}</p>
-            </div>}
-            {contactStatus === 'enabled' && contactEmail && <div>
-              <h3 className="text-sm font-semibold">{copy.contactEmail}</h3>
-              <p className="mt-1">{contactAlternative}</p>
             </div>}
           </aside>
         </div>
