@@ -306,7 +306,8 @@ export default function SettingsPage() {
       const response = await authApi.put<{ images?: Record<string, string>; revisions?: Record<string, string> }>('/admin/settings', { settings: changes });
       ensureApiSuccess(response, '설정 저장에 실패했습니다.');
       const images = Object.entries(response.data?.images ?? {});
-      const stored = { ...settings };
+      const stored = { ...savedSettings };
+      for (const key of changedKeys) stored[key] = settings[key];
       for (const [key, url] of images) stored[key] = { ...settings[key], value: url };
       for (const [key, revision] of Object.entries(response.data?.revisions ?? {})) stored[key] = { ...stored[key], revision };
       setSavedSettings(stored);

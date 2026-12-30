@@ -134,6 +134,30 @@ for (const succeeds of [true, false]) {
   });
 }
 
+test('서로 다른 설정을 번갈아 저장해도 키별 마지막 저장 버전을 유지한다', async t => {
+  const requests = [];
+  const { harness, mocks } = setup(t, { '@/lib/api': { authApi: {
+    get: async () => ({ success: true, data: {} }),
+    put: async (_url, { settings }) => {
+      requests.push(settings);
+      return { success: true, data: { revisions: { [Object.keys(settings)[0]]: 'r' + requests.length } } };
+    },
+  } } });
+  harness.mount(loadWithMocks(source('app/admin/settings/page.tsx'), mocks).default);
+  await harness.flush();
+  for (const [key, value, revision] of [
+    ['site_title', '제목 1', null], ['site_description', '설명 1', null],
+    ['site_title', '제목 2', 'r1'], ['site_description', '설명 2', 'r2'],
+  ]) {
+    nodes(harness.tree(), node => node.props.id === 'setting-' + key)[0].props.onChange({ target: { value } });
+    await harness.flush();
+    nodes(harness.tree(), node => node.type === 'form')[0].props.onSubmit({ preventDefault() {} });
+    await harness.flush();
+    assert.deepEqual(Object.keys(requests.at(-1)), [key]);
+    assert.equal(requests.at(-1)[key].revision, revision);
+  }
+});
+
 for (const [scenario, existingValue, isPublic] of [
   ['새 푸터 소개를 등록한다', undefined, true],
   ['기존 푸터 소개를 수정한다', '기존 푸터 소개', true],
