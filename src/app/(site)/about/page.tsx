@@ -91,8 +91,8 @@ export default async function AboutPage() {
           </div>}
         </header>
         {hasApiError && <div role="status" className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
-          일부 정보를 불러오지 못했습니다.
-          <a href="/about" className="action-secondary">다시 시도</a>
+          {copy.aboutFailure}
+          <a href="/about" className="action-secondary">{copy.retryAction}</a>
         </div>}
         {(showMain || showAside) && <div className={`mt-16 grid gap-14 [overflow-wrap:anywhere] ${showMain && showAside ? 'lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-16' : 'max-w-3xl'}`}>
           {showMain && <div className="min-w-0 space-y-14">

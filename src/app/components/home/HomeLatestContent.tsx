@@ -1,3 +1,4 @@
+import { defaultDisplay, type DisplayOptions } from '@/lib/display-options';
 import { defaultCopy, defaultLimits, type PageCopy } from '@/lib/site-content';
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
@@ -9,8 +10,8 @@ import { Container } from "@/components/site/Container";
 import type { HomePost, HomeProject } from "./homeTypes";
 import { SkeletonCard } from "./HomeStateViews";
 
-export function HomeFeaturedProjects({ loading, projects, copy = defaultCopy, technologyLimit = defaultLimits.home_technology_limit }: {
-  technologyLimit?: number; copy?: PageCopy; loading: boolean; projects: HomeProject[] }) {
+export function HomeFeaturedProjects({ loading, projects, display = defaultDisplay, copy = defaultCopy, technologyLimit = defaultLimits.home_technology_limit }: {
+  technologyLimit?: number; display?: DisplayOptions; copy?: PageCopy; loading: boolean; projects: HomeProject[] }) {
   if (!loading && !projects.length) return null;
   return <Container id="selected-work" tabIndex={-1} role="region" aria-labelledby="selected-work-heading" className="noon-work section-anchor">
     <div className="work-heading">
@@ -34,9 +35,9 @@ export function HomeFeaturedProjects({ loading, projects, copy = defaultCopy, te
                 {summary && <p className="work-summary">{summary}</p>}
               </div>
             </div>
-            {(technologies.length > 0 || isViewCount(project.view_count)) && <div className="work-tech">
+            {(technologies.length > 0 || display.showViews && isViewCount(project.view_count)) && <div className="work-tech">
               {technologies.map(tech => <span key={tech}>{tech}</span>)}
-              {isViewCount(project.view_count) && <span className="whitespace-nowrap">조회 {project.view_count}</span>}
+              {display.showViews && isViewCount(project.view_count) && <span className="whitespace-nowrap">조회 {project.view_count}</span>}
             </div>}
             <ArrowUpRight className="project-arrow" size={23} strokeWidth={1.5} aria-hidden="true" />
           </Link>
@@ -46,7 +47,7 @@ export function HomeFeaturedProjects({ loading, projects, copy = defaultCopy, te
   </Container>;
 }
 
-export function HomeLatestArticles({ loading, posts, copy = defaultCopy }: { copy?: PageCopy; loading: boolean; posts: HomePost[] }) {
+export function HomeLatestArticles({ loading, posts, display = defaultDisplay, copy = defaultCopy }: { display?: DisplayOptions; copy?: PageCopy; loading: boolean; posts: HomePost[] }) {
   if (!loading && !posts.length) return null;
   return <Container className="border-t border-zinc-200 py-10 sm:py-14 max-lg:pt-7 dark:border-zinc-800">
     <div className="grid gap-6 lg:grid-cols-[0.8fr_1.4fr] lg:gap-16">
@@ -56,11 +57,11 @@ export function HomeLatestArticles({ loading, posts, copy = defaultCopy }: { cop
         {copy.homeBlogLink && <Link href="/blog" prefetch={false} className="text-link mt-2 min-h-11">{copy.homeBlogLink}<ArrowRight size={15} aria-hidden="true" /></Link>}
       </div>
       <div>{loading ? <SkeletonCard /> : posts.map(post => {
-        const date = postDate(post);
+        const date = display.showDate && postDate(post);
         return <article data-reveal key={post.id} className="border-b border-zinc-200 py-7 first:pt-0 last:border-0 dark:border-zinc-800">
-          {(date || isViewCount(post.view_count)) && <div className="flex flex-wrap items-center justify-between gap-3">
+          {(date || display.showViews && isViewCount(post.view_count)) && <div className="flex flex-wrap items-center justify-between gap-3">
             {date && <time className="font-mono text-xs muted-text" dateTime={date}>{new Date(date).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' })}</time>}
-            {isViewCount(post.view_count) && <span className="muted-text text-xs">조회 {post.view_count}</span>}
+            {display.showViews && isViewCount(post.view_count) && <span className="muted-text text-xs">조회 {post.view_count}</span>}
           </div>}
           <h3 className="mt-3 text-lg font-semibold leading-relaxed tracking-tight max-lg:text-balance">
             <Link href={`/blog/${encodeURIComponent(post.slug)}`} prefetch={false} className="hover:text-teal-700 dark:hover:text-teal-300">{post.title}</Link>

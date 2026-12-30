@@ -87,14 +87,18 @@ export function contentText(value: { content_text?: string; content?: string; co
     .replace(/\s+/g, ' ').trim();
 }
 
+export function summaryText(value: string, limit: number) {
+  return value.slice(0, limit).replace(/[\uD800-\uDBFF]$/, '');
+}
+
 export type PostSummary = RawBlogPost & { deferredBody?: boolean; bodyMatched?: boolean };
 
-export function postSummary(post: RawBlogPost, matches?: ReturnType<typeof textMatcher>): PostSummary {
+export function postSummary(post: RawBlogPost, matches?: ReturnType<typeof textMatcher>, limit = 180): PostSummary {
   const text = contentText(post);
-  const deferredBody = text.length > 180;
+  const deferredBody = text.length > limit;
   return {
     ...post, content: '', content_html: undefined, content_json: undefined,
-    content_text: text.slice(0, 180),
+    content_text: summaryText(text, limit),
     ...(deferredBody && { deferredBody, bodyMatched: matches?.(text) }),
   };
 }
@@ -105,10 +109,10 @@ export function projectSearchFields(project: Project) {
   return [project.content, project.content_text, project.detailed_description];
 }
 
-export function projectSummary(project: Project, matches?: ReturnType<typeof textMatcher>): ProjectSummary {
-  const preview = project.excerpt?.trim() || project.description?.trim() ? undefined : contentText({
+export function projectSummary(project: Project, matches?: ReturnType<typeof textMatcher>, limit = 160): ProjectSummary {
+  const preview = project.excerpt?.trim() || project.description?.trim() ? undefined : summaryText(contentText({
     ...project, content: project.content || project.detailed_description || project.long_description,
-  }).slice(0, 160);
+  }), limit);
   return {
     ...project, content: undefined, content_html: undefined, content_json: undefined,
     deferredBody: true, bodyMatched: matches && projectSearchFields(project).some(matches),

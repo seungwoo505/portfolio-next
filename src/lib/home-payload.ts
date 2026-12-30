@@ -1,7 +1,7 @@
 import { projectPreview } from './project-preview';
 import { profileGithub, publicText } from './public-settings';
 import { isProjectFlagEnabled, technologyNames } from '@/utils/project-state';
-import { contentText } from './content-summary';
+import { contentText, summaryText } from './content-summary';
 import type {
   HomePersonalInfo,
   HomePost,
@@ -10,11 +10,11 @@ import type {
 } from "@/app/components/home/homeTypes";
 
 // 홈에서는 본문을 사용하지 않으므로 기존 표시용 요약을 데이터 경계에서 계산합니다.
-export function toHomePost(post: HomePost & { content?: string; content_html?: string; content_text?: string }): HomePost {
+export function toHomePost(post: HomePost & { content?: string; content_html?: string; content_text?: string }, limit = 140): HomePost {
   return {
     id: post.id,
     title: post.title,
-    excerpt: post.excerpt || post.content?.replace(/<[^>]*>/g, '').slice(0, 140) || contentText(post).slice(0, 140),
+    excerpt: post.excerpt?.trim() ? post.excerpt : summaryText(post.content?.replace(/<[^>]*>/g, '') || contentText(post), limit),
     slug: post.slug,
     created_at: post.created_at,
     published_at: post.published_at,

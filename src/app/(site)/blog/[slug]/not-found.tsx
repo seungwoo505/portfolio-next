@@ -1,5 +1,9 @@
+import { getPublicSettings } from '@/lib/public-site-data';
+import { pageCopy } from '@/lib/site-content';
 import NotFoundMessage from "@/components/site/NotFoundMessage";
 
-export default function BlogPostNotFound() {
-  return <NotFoundMessage title="글을 찾을 수 없어요" href="/blog" linkText="글 목록으로 돌아가기" />;
+export default async function BlogPostNotFound() {
+  const result = await getPublicSettings().catch(() => null);
+  const copy = pageCopy(result?.success ? result.data : undefined);
+  return <NotFoundMessage description={copy.notFoundHint} title={copy.notFoundBlog} href="/blog" linkText={copy.notFoundBlogLink} />;
 }

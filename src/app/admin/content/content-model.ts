@@ -1,4 +1,5 @@
 import type { AdminSettingsMap, ApiResponse } from '@/types';
+import { displayOptions, type DisplayOptions } from '@/lib/display-options';
 import { publicAsset } from '@/lib/public-settings';
 import {
   defaultCopy, defaultFooter, defaultHeader, limitMinimum, pageCopy, readLayout, readLimit, requiredText, safeDestination,
@@ -6,12 +7,59 @@ import {
 } from '@/lib/site-content';
 
 export const sections = {
-  home: '홈', about: '소개·브랜드', lists: '프로젝트·블로그', contact: '연락처',
+  home: '홈', about: '소개·브랜드', lists: '프로젝트·블로그', messages: '화면 안내', contact: '연락처',
   navigation: '메뉴·푸터', aliases: '기술 별칭', mail: '문의 메일', ai: 'AI 작성 도구',
 };
 export type Panel = keyof typeof sections;
 
+export const messageFields: { title: string; fields: CopyKey[] }[] = [
+  { title: '프로젝트 진행과 운영 상태', fields: ['projectStatus', 'projectOpsStatus', 'projectOngoing', 'projectCompleted', 'projectPlanned', 'projectPaused', 'projectOperating', 'projectGallery'] },
+  { title: '댓글 입력과 처리', fields: ['blogCommentsAuthor', 'blogCommentsBody', 'blogCommentsRequired', 'blogCommentsFailure', 'blogCommentsSending', 'blogCommentsLoading', 'blogCommentsLoadError', 'blogCommentsMore'] },
+  { title: '검색 결과와 빈 목록', fields: ['blogNoResults', 'projectsNoResults', 'listNoMatch', 'listFilterHint', 'listReset', 'blogEmpty', 'blogEmptyHint', 'projectsEmpty', 'projectsEmptyHint'] },
+  { title: '페이지를 찾을 수 없을 때', fields: ['notFoundTitle', 'notFoundBlog', 'notFoundProject', 'notFoundHint', 'notFoundHome', 'notFoundBlogLink', 'notFoundProjectLink'] },
+  { title: '오류 안내와 재시도', fields: ['blogListFailure', 'projectListFailure', 'listRetryHint', 'retryAction', 'bodyFailure', 'homeSettingsFailure', 'aboutFailure'] },
+];
+
 export const copyLabels = {
+  projectStatus: '개발 상태 제목',
+  projectOpsStatus: '운영 상태 제목',
+  projectOngoing: '개발 중',
+  projectCompleted: '개발 완료',
+  projectPlanned: '기획',
+  projectPaused: '보류',
+  projectOperating: '운영 중',
+  projectGallery: '이미지 모음 이름',
+  blogCommentsAuthor: '작성자 입력란',
+  blogCommentsBody: '본문 입력란',
+  blogCommentsRequired: '필수 입력 안내',
+  blogCommentsFailure: '전송 실패 기본 안내',
+  blogCommentsSending: '전송 대기',
+  blogCommentsLoading: '조회 대기',
+  blogCommentsLoadError: '조회 실패 기본 안내',
+  blogCommentsMore: '더 보기',
+  blogNoResults: '글 검색 결과 없음',
+  projectsNoResults: '프로젝트 검색 결과 없음',
+  listNoMatch: '검색 안내',
+  listFilterHint: '필터 안내',
+  listReset: '조건 초기화 버튼',
+  blogEmpty: '빈 블로그 제목',
+  blogEmptyHint: '빈 블로그 안내',
+  projectsEmpty: '빈 프로젝트 목록 제목',
+  projectsEmptyHint: '빈 프로젝트 목록 안내',
+  notFoundTitle: '페이지 없음',
+  notFoundBlog: '글 없음',
+  notFoundProject: '프로젝트 없음',
+  notFoundHint: '페이지 이동 안내',
+  notFoundHome: '홈으로 이동',
+  notFoundBlogLink: '블로그로 이동',
+  notFoundProjectLink: '프로젝트로 이동',
+  blogListFailure: '글 목록 오류',
+  projectListFailure: '프로젝트 목록 오류',
+  listRetryHint: '목록 재시도 안내',
+  retryAction: '재시도 버튼',
+  bodyFailure: '상세 본문 오류',
+  homeSettingsFailure: '홈 설정 오류',
+  aboutFailure: '소개 조회 오류',
   heroName: '이름', heroRole: '직무', heroDescription: '한 줄 소개',
   heroPrimaryLabel: '첫 번째 버튼 문구', heroPrimaryUrl: '첫 번째 버튼 주소',
   heroSecondaryLabel: '두 번째 버튼 문구', heroSecondaryUrl: '두 번째 버튼 주소',
@@ -78,6 +126,7 @@ export interface EditorDefaults {
 }
 
 export interface Draft {
+  display_options: DisplayOptions;
   page_content: PageCopy;
   home_layout: HomeLayout;
   home_project_limit: number;
@@ -100,6 +149,7 @@ export type EditorResponse = ApiResponse<AdminSettingsMap> & { defaults?: Editor
 export function readDraft(data: AdminSettingsMap, defaults: EditorDefaults): Draft {
   const values = Object.fromEntries(Object.entries(data).map(([key, entry]) => [key, entry.value])) as Partial<Draft>;
   return {
+    display_options: displayOptions(values.display_options),
     page_content: pageCopy(values),
     home_layout: readLayout(values.home_layout),
     home_project_limit: readLimit('home_project_limit', values.home_project_limit),
@@ -118,6 +168,7 @@ export function readDraft(data: AdminSettingsMap, defaults: EditorDefaults): Dra
 }
 
 const settingLabels = {
+  display_options: '목록과 상세 표시',
   page_content: '공개 페이지 문구', home_layout: '홈 표시 순서', hero_image_dark: '다크 모드 홈 이미지',
   hero_image_light: '라이트 모드 홈 이미지', home_post_limit: '홈 추천 글 개수', home_project_limit: '홈 대표 프로젝트 개수',
   home_technology_limit: '홈 프로젝트당 기술 개수', blog_tag_limit: '블로그 글당 태그 개수',
@@ -150,6 +201,7 @@ export function serializeDraft(draft: Draft, previous: Draft, revisions?: Revisi
 }
 
 function groupOf(key: CopyKey): Panel {
+  if (messageFields.some(group => group.fields.includes(key))) return 'messages';
   if (/^(hero|home)/.test(key)) return 'home';
   if (/^(projects?|blog|rss|read)/.test(key)) return 'lists';
   if (key.startsWith('contact')) return 'contact';
@@ -162,6 +214,10 @@ function validNumber(value: number, min: number, max: number) {
 }
 
 export function validateDraft(draft: Draft, defaults: EditorDefaults): [Panel, string] | undefined {
+  const display = displayOptions(draft.display_options);
+  if ((Object.keys(display) as (keyof DisplayOptions)[]).some(key => display[key] !== draft.display_options[key])) {
+    return ['lists', '요약 길이는 30~500자입니다. 정렬과 색상도 확인해 주세요.'];
+  }
   if (!draft.home_layout.some(section => section.visible)) return ['home', '홈 섹션을 한 개 이상 표시해 주세요.'];
   for (const key of ['home_project_limit', 'home_post_limit', 'home_technology_limit', 'blog_featured_limit', 'blog_tag_limit'] as const) {
     const min = limitMinimum(key);

@@ -45,6 +45,7 @@ export interface ApiResponse<T> {
   };
 }
 export interface SiteSettings {
+  display_options?: Partial<import('@/lib/display-options').DisplayOptions>;
   page_content?: Partial<import('@/lib/site-content').PageCopy>;
   home_layout?: import('@/lib/site-content').HomeLayout;
   header_links?: import('@/lib/site-content').MenuItem[];

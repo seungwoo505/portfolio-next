@@ -1,3 +1,4 @@
+import { displayOptions } from '@/lib/display-options';
 import ClientHome from "../components/ClientHome";
 import { readLayout, readLimit, type SectionId } from "@/lib/site-content";
 import { siteLabel } from "@/lib/public-settings";
@@ -26,7 +27,9 @@ async function getHomeData(): Promise<HomePageData | null> {
   const visible = (section: SectionId) => sections.some(item => item.id === section && item.visible);
   const showBlog = settings?.enable_blog !== false;
   const showProjects = settings?.enable_projects !== false;
+  const display = displayOptions(settings?.display_options);
   const homeSettings = {
+    display_options: settings?.display_options,
     enable_rss: settings?.enable_rss, canonical_scope: settings?.canonical_scope, canonical_url: settings?.canonical_url,
     page_content: settings?.page_content, home_layout: settings?.home_layout,
     hero_image_light: settings?.hero_image_light, hero_image_dark: settings?.hero_image_dark,
@@ -57,7 +60,7 @@ async function getHomeData(): Promise<HomePageData | null> {
   const personalInfo = toHomePersonalInfo(mergePublicProfile(profile?.success ? profile.data : null, settings));
   return {
     homeSettings,
-    blogPosts: posts.map(toHomePost),
+    blogPosts: posts.map(post => toHomePost(post, display.homeLength)),
     projects: projects.map(toHomeProject),
     skills: skills.map(toHomeSkill).filter(skill => skill.name),
     ...homeContributions(contributions),

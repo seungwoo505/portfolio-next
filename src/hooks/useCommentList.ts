@@ -14,6 +14,7 @@ export function commentTime(value: string) {
 export function useCommentList<T extends BlogComment>(
   fetchPage: (before?: number) => Promise<ApiResponse<T[]>>,
   initial?: CommentPage<T>,
+  fallback = '댓글을 불러오지 못했습니다.',
 ) {
   const [rows, setRows] = useState<T[]>(initial?.data ?? []);
   const [next, setNext] = useState<number | null>(initial?.next ?? null);
@@ -23,7 +24,6 @@ export function useCommentList<T extends BlogComment>(
 
   const load = useCallback(async (before?: number) => {
     const request = ++version.current;
-    const fallback = '댓글을 불러오지 못했습니다.';
     setBusy(true);
     setError('');
     try {
@@ -38,7 +38,7 @@ export function useCommentList<T extends BlogComment>(
     } finally {
       if (request === version.current) setBusy(false);
     }
-  }, [fetchPage]);
+  }, [fetchPage, fallback]);
 
   const invalidate = useCallback(() => { ++version.current; }, []);
   useEffect(() => {

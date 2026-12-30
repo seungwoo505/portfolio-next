@@ -1,5 +1,6 @@
 "use client";
 import { defaultCopy, type PageCopy } from "@/lib/site-content";
+import { defaultDisplay, type DisplayOptions } from '@/lib/display-options';
 import Link from "next/link";
 import { useState, useEffect, useRef } from "react";
 import { GifPlayer } from "@/components/SiteImage";
@@ -13,6 +14,7 @@ import { contentDate, isViewCount } from "@/lib/content-summary";
 import { isProjectFlagEnabled, projectLinks, projectTechnologyNames } from "@/utils/project-state";
 
 interface ProjectDetailClientProps {
+  display?: DisplayOptions;
   copy?: PageCopy;
   slug: string;
   showRelated?: boolean;
@@ -42,7 +44,7 @@ function projectPeriod(project: Project, isOngoing: boolean) {
  * @description 프로젝트 상세 데이터를 로드하고 렌더링하는 클라이언트 컴포넌트.
  * @returns {JSX.Element} 프로젝트 상세 콘텐츠.
  */
-function ProjectDetailContent({ slug, copy = defaultCopy, showRelated = true, initialProject, initialContentHtml, hasInitialContent }: ProjectDetailClientProps) {
+function ProjectDetailContent({ slug, display = defaultDisplay, copy = defaultCopy, showRelated = true, initialProject, initialContentHtml, hasInitialContent }: ProjectDetailClientProps) {
   const [project, setProject] = useState<Project | null>(initialProject ?? null);
   const [loading, setLoading] = useState(!initialProject);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -138,12 +140,12 @@ function ProjectDetailContent({ slug, copy = defaultCopy, showRelated = true, in
   const { projectUrl, githubUrl } = projectLinks(project);
   const isOngoing = project.is_ongoing == null ? project.status === 'in_progress' : isProjectFlagEnabled(project.is_ongoing);
   const operating = isProjectFlagEnabled(project.is_operating);
-  const status = isOngoing ? '진행 중'
-    : project.status === 'planning' || project.status === 'planned' ? '기획 단계'
-    : project.status === 'on_hold' ? '진행 보류'
-    : project.status === 'completed' ? '개발 완료' : undefined;
+  const [status, color] = isOngoing ? [copy.projectOngoing, display.ongoingColor]
+    : project.status === 'planning' || project.status === 'planned' ? [copy.projectPlanned, display.plannedColor]
+    : project.status === 'on_hold' ? [copy.projectPaused, display.pausedColor]
+    : project.status === 'completed' ? [copy.projectCompleted, display.completedColor] : [];
   const period = projectPeriod(project, isOngoing);
-  const showDetails = Boolean(status || operating || period || isViewCount(project.view_count));
+  const showDetails = Boolean(status || operating || period || display.showViews && isViewCount(project.view_count));
   const coverImage = project.featured_image?.trim() || project.image_url?.trim();
 
   return (
@@ -167,18 +169,18 @@ function ProjectDetailContent({ slug, copy = defaultCopy, showRelated = true, in
         </div>
         {showDetails && <dl className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 self-start rounded-2xl border border-zinc-200 bg-zinc-50 p-4 text-sm lg:grid lg:gap-y-4 lg:p-5 dark:border-zinc-700 dark:bg-zinc-800/40">
           {status && <div className="flex items-center justify-between gap-3">
-            <dt className="muted-text">개발 상태</dt>
-            <dd className="font-semibold text-teal-700 dark:text-teal-300">{status}</dd>
+            <dt className="muted-text">{copy.projectStatus}</dt>
+            <dd className="font-semibold text-teal-700 dark:text-teal-300" style={color ? { color } : undefined}>{status}</dd>
           </div>}
           {operating && <div className="flex items-center justify-between gap-3">
-            <dt className="muted-text">운영 상태</dt>
-            <dd className="font-semibold text-teal-700 dark:text-teal-300">운영 중</dd>
+            <dt className="muted-text">{copy.projectOpsStatus}</dt>
+            <dd className="font-semibold text-teal-700 dark:text-teal-300" style={display.operatingColor ? { color: display.operatingColor } : undefined}>{copy.projectOperating}</dd>
           </div>}
           {period && <div className="order-last flex w-full flex-wrap items-center gap-3 lg:order-none lg:block">
             <dt className="muted-text lg:mb-1">{project.period_label?.trim() || copy.projectPeriod}</dt>
             <dd className="leading-6">{period}</dd>
           </div>}
-          {isViewCount(project.view_count) && <div className="flex items-center justify-between gap-3"><dt className="muted-text">조회</dt><dd>{project.view_count}</dd></div>}
+          {display.showViews && isViewCount(project.view_count) && <div className="flex items-center justify-between gap-3"><dt className="muted-text">조회</dt><dd>{project.view_count}</dd></div>}
         </dl>}
       </header>
       {coverImage && <ProjectCoverImage transitionKey={project.slug} transitionRole="detail" src={coverImage} fitPortrait
@@ -202,12 +204,12 @@ function ProjectDetailContent({ slug, copy = defaultCopy, showRelated = true, in
             ) : projectContentHtml.trim() ? (
               <div ref={contentRef} className="prose-content project-block-content" dangerouslySetInnerHTML={{ __html: projectContentHtml }} />
             ) : (
-              <p className="muted-text">본문을 표시할 수 없습니다.</p>
+              <p className="muted-text">{copy.bodyFailure}</p>
             )}
           </article>
         )}
         {Boolean(project.images?.length) && (
-          <section aria-label="프로젝트 갤러리" className="space-y-6">
+          <section aria-label={copy.projectGallery} className="space-y-6">
             {project.images?.map((photo, index) => {
               const url = typeof photo === "string" ? photo : photo.image_url;
               const alt = typeof photo === "string" ? "" : photo.alt_text;

@@ -13,7 +13,7 @@ function setup(t, extra = {}) {
   const intervals = [];
   global.document = { documentElement: { classList: { contains: () => false } }, body: { style: {} }, addEventListener() {}, removeEventListener() {} };
   global.MutationObserver = class { observe() {} disconnect() {} };
-  global.window = { setTimeout: () => 1, clearTimeout() {}, setInterval: fn => { intervals.push(fn); return intervals.length; }, clearInterval() {} };
+  global.window = { location: { hash: '' }, addEventListener() {}, removeEventListener() {}, setTimeout: () => 1, clearTimeout() {}, setInterval: fn => { intervals.push(fn); return intervals.length; }, clearInterval() {} };
   t.after(() => { harness.cleanup(); Object.assign(global, previous); });
   const mocks = {
     react: harness.react,

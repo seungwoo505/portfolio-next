@@ -118,3 +118,28 @@ for (const section of ['blog', 'projects']) {
     dom.window.close();
   });
 }
+
+test('사용자 지정 프로젝트 상태와 색상을 반영하고 체크를 해제한 통계는 상세에서 숨긴다', async () => {
+  const options = { display_options: { completedColor: '#123abc', showViews: false, showReadingTime: false, showDate: false },
+    page_content: { projectCompleted: '제작 마침' } };
+  const project = await renderDetail('projects', { status: 'completed', view_count: 77, content: '본문' }, options);
+  assert.match(project, /제작 마침/);
+  assert.match(project, /#123abc/);
+  assert.doesNotMatch(project, />조회<|>77</);
+  const post = await renderDetail('blog', { reading_time: 7, view_count: 89, content: '본문' }, options);
+  assert.doesNotMatch(post, /<time |7분 읽기|조회 89/);
+});
+
+test('없는 페이지 안내에는 저장한 문구를 쓰고 API 장애 시 기본 안내로 복귀한다', async () => {
+  for (const broken of [false, true]) {
+    const view = loadWithMocks(require.resolve('@/app/not-found.tsx'), { '@/lib/public-site-data': {
+      getPublicSettings: async () => {
+        if (broken) throw new Error('연결 끊김');
+        return { success: true, data: { page_content: { notFoundTitle: '없는 문서예요', notFoundHome: '시작으로' } } };
+      }
+    } }).default;
+    const html = renderToStaticMarkup(await view());
+    assert.match(html, broken ? /홈으로 돌아가기/ : /없는 문서예요/);
+    if (!broken) assert.match(html, /시작으로/);
+  }
+});

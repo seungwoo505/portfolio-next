@@ -42,7 +42,7 @@ export interface HomePersonalInfo {
 export type HomeSection = 'profile' | 'blog' | 'projects' | 'skills';
 
 export interface HomePageData {
-  homeSettings?: Pick<SiteSettings, 'page_content' | 'enable_rss' | 'canonical_scope' | 'canonical_url' | 'home_layout' | 'hero_image_light' | 'hero_image_dark' | 'home_project_limit' | 'home_post_limit' | 'home_technology_limit'>;
+  homeSettings?: Pick<SiteSettings, 'display_options' | 'page_content' | 'enable_rss' | 'canonical_scope' | 'canonical_url' | 'home_layout' | 'hero_image_light' | 'hero_image_dark' | 'home_project_limit' | 'home_post_limit' | 'home_technology_limit'>;
   siteTitle?: string;
   settingsUnavailable?: boolean;
   failedSections: HomeSection[];

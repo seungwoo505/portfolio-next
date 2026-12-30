@@ -1,4 +1,5 @@
 import BlogListClient from './BlogListClient';
+import { displayOptions } from '@/lib/display-options';
 import { loadListPage, readListQuery, type FetchListBatch, type ListSearchParams } from '@/lib/public-content-list';
 import { serverFetch } from '@/lib/server-fetch';
 import { postSummary, textMatcher } from '@/lib/content-summary';
@@ -16,7 +17,8 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
   const settingsRequest = getPublicSettings();
   const response = await settingsRequest.catch(() => null);
   if (response?.success && response.data?.maintenance_mode) return null;
-  const requested = readListQuery(await searchParams, POST_SORT_LABELS, BLOG_DEFAULT_SORT);
+  const display = displayOptions(response?.success ? response.data?.display_options : undefined);
+  const requested = readListQuery(await searchParams, POST_SORT_LABELS, display.blogSort);
   const limit = readLimit('blog_featured_limit', response?.success ? response.data?.blog_featured_limit : undefined);
   const picks = limit > 0 ? serverFetch<RawBlogPost[]>('/public/posts', {
     searchParams: { limit, featured: true, view: 'list', projection: 'home' },
@@ -28,9 +30,10 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
     ? await serverFetch<BlogTag[]>('/public/tags').catch(() => null)
     : { success: true, data: [] };
   const matches = query.search.trim() && !list?.facets ? textMatcher(query.search) : undefined;
-  const initialList = list?.facets ? list : list && { ...list, items: list.items.map(post => postSummary(post, matches)) };
+  const initialList = list?.facets ? list : list && { ...list, items: list.items.map(post => postSummary(post, matches, display.blogLength)) };
   const initialTags = tags?.success && Array.isArray(tags.data) ? tags.data : undefined;
   const initialSettings = settings && {
+    display_options: settings.display_options,
     enable_search: searchEnabled(settings),
     posts_per_page: settings.posts_per_page,
     page_content: settings.page_content,

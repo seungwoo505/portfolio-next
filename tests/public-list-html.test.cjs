@@ -393,3 +393,22 @@ test('기존 Next 필터 주소로도 Next.js 프로젝트를 볼 수 있다', a
     listFixture([], { technology_aliases: [{ from: 'Next', to: 'Next.js' }] }));
   assert.deepEqual(page.props.initialQuery.filters, ['Next.js']);
 });
+
+for (const section of ['blog', 'projects']) {
+  test(section + ' 초기 정렬과 표시 정보를 적용하며 주소의 정렬을 우선한다', async () => {
+    const fetch = listFixture([{ ...entries[0], reading_time: 3, view_count: 4567, description: '', content: '가'.repeat(250) }],
+      { display_options: { blogSort: 'title', projectSort: 'title', showDate: false, showReadingTime: false, showViews: false,
+        blogLength: 38, projectLength: 38 } });
+    const page = await listElement(section, {}, fetch);
+    assert.equal(page.props.initialQuery.sort, 'title');
+    assert.equal((await listElement(section, { sort: 'view_count' }, fetch)).props.initialQuery.sort, 'view_count');
+    const html = renderToStaticMarkup(page);
+    assert.doesNotMatch(html, /<time|조회 4567|3분 읽기/);
+    assert.match(html, /가{38}</);
+    const empty = await renderList(section, { q: '없음' }, listFixture([], {
+      page_content: { blogNoResults: '맞는 기록이 없어요', projectsNoResults: '맞는 기록이 없어요', listReset: '필터 지우기' }
+    }));
+    assert.match(empty, /맞는 기록이 없어요/);
+    assert.match(empty, /필터 지우기/);
+  });
+}

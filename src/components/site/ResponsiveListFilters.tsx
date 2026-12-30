@@ -1,4 +1,5 @@
 'use client';
+import { defaultCopy, type PageCopy } from '@/lib/site-content';
 import { Children, useEffect, useRef, useState, type ReactNode } from 'react';
 import './responsive-list-filters.css';
 
@@ -76,25 +77,26 @@ export function ListResultsStatus({ ready, itemLabel, unit = '개', count, sortL
 }
 
 interface EmptyListProps {
+  copy?: PageCopy;
   href: '/blog' | '/projects';
   filtered: boolean;
   hasSearch: boolean;
 }
 
-export function EmptyList({ href, filtered, hasSearch }: EmptyListProps) {
+export function EmptyList({ href, filtered, hasSearch, copy = defaultCopy }: EmptyListProps) {
   const blog = href === '/blog';
   return (
     <div className="surface-card px-6 py-12 text-center sm:py-16">
       {filtered ? (
         <>
-          <h3 className="text-lg font-semibold">조건에 맞는 {blog ? '글이' : '프로젝트가'} 없습니다.</h3>
-          <p className="muted-text mt-3">{hasSearch ? '검색어나 필터를 바꿔 보세요.' : '다른 필터를 선택해 보세요.'}</p>
-          <a href={href} className="action-secondary mt-5">조건 초기화</a>
+          <h3 className="text-lg font-semibold">{blog ? copy.blogNoResults : copy.projectsNoResults}</h3>
+          <p className="muted-text mt-3">{hasSearch ? copy.listNoMatch : copy.listFilterHint}</p>
+          <a href={href} className="action-secondary mt-5">{copy.listReset}</a>
         </>
       ) : (
         <>
-          <h3 className="text-lg font-semibold">{blog ? '아직 포스트가 없습니다.' : '아직 프로젝트가 없습니다.'}</h3>
-          <p className="muted-text mt-3">{blog ? '새로운 개발 기록이' : '프로젝트가'} 등록되면 이곳에서 확인할 수 있습니다.</p>
+          <h3 className="text-lg font-semibold">{blog ? copy.blogEmpty : copy.projectsEmpty}</h3>
+          <p className="muted-text mt-3">{blog ? copy.blogEmptyHint : copy.projectsEmptyHint}</p>
         </>
       )}
     </div>

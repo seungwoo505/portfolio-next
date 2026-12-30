@@ -1,5 +1,7 @@
 "use client";
 import { pageCopy, readLimit } from '@/lib/site-content';
+import { displayOptions } from '@/lib/display-options';
+import { summaryText } from '@/lib/content-summary';
 import Link from "next/link";
 import ContentTitle from "@/components/site/ContentTitle";
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
@@ -37,13 +39,16 @@ export default function BlogListClient({ featured = [], initialList, initialQuer
   const [settings, setSettings] = useState<SiteSettings>(initialSettings ?? {});
   const copy = pageCopy(settings);
   const tagLimit = readLimit('blog_tag_limit', settings.blog_tag_limit);
+  const display = displayOptions(settings.display_options);
+  const defaultSort = display.blogSort;
   const hasSearch = searchEnabled(settings);
   const pageSize = listSize(settings.posts_per_page);
-  const [startQuery] = useState(() => restoredListQuery('/blog', POST_SORT_LABELS, BLOG_DEFAULT_SORT) ?? initialQuery);
+  const [startQuery] = useState(() => restoredListQuery('/blog', POST_SORT_LABELS, defaultSort) ?? initialQuery);
   const [searchInput, setSearchQuery] = useState(startQuery?.search ?? '');
   const searchQuery = hasSearch ? searchInput : '';
   const [selectedTags, setSelectedTags] = useState<string[]>(startQuery?.filters ?? []);
-  const [sortOrder, setSortOrder] = useState((startQuery?.sort ?? BLOG_DEFAULT_SORT) as keyof typeof POST_SORT_LABELS);
+  const [selectedSort, setSortOrder] = useState(startQuery?.sort as keyof typeof POST_SORT_LABELS | undefined);
+  const sortOrder = selectedSort ?? defaultSort;
   const sortLabel = POST_SORT_LABELS[sortOrder];
   const [requestedPage, setCurrentPage] = useState(startQuery?.page ?? 1);
   const resultsHeading = useRef<HTMLHeadingElement>(null);
@@ -59,7 +64,7 @@ export default function BlogListClient({ featured = [], initialList, initialQuer
   const needsBodies = !remote && Boolean(searchQuery.trim()) && !sameQuery && !bodies && rawPosts.some(post => post.deferredBody);
   const loading = remote?.loading || (needsBodies && !bodyError && !remainingError) || loadingList || (remaining && needsFullList && !remainingError);
   const error = remote?.error || listError || (needsBodies && bodyError ? '검색할 본문을 불러올 수 없습니다.' : null) || (needsFullList && remainingError ? '전체 목록을 불러올 수 없습니다.' : null);
-  const getPageHref = (page: number) => listPageHref('/blog', { ...query, page }, BLOG_DEFAULT_SORT, RESULTS_ID);
+  const getPageHref = (page: number) => listPageHref('/blog', { ...query, page }, defaultSort, RESULTS_ID);
   const visiblePosts = remote?.items ?? rawPosts;
   const allPosts = useMemo<(BlogPost & Pick<PostSummary, 'deferredBody' | 'bodyMatched'>)[]>(() => visiblePosts.map(post => ({
     ...post,
@@ -195,12 +200,12 @@ export default function BlogListClient({ featured = [], initialList, initialQuer
     resultsHeading.current?.focus({ preventScroll: true });
   }, [currentPage]);
 
-  useEffect(() => listenForListHistory('/blog', POST_SORT_LABELS, BLOG_DEFAULT_SORT, restored => {
+  useEffect(() => listenForListHistory('/blog', POST_SORT_LABELS, defaultSort, restored => {
     setSearchQuery(restored.search);
     setSelectedTags(restored.filters);
     setSortOrder(restored.sort as keyof typeof POST_SORT_LABELS);
     setCurrentPage(restored.page);
-  }), []);
+  }), [defaultSort]);
 
   const handlePageChange = (page: number, label: string) => {
     if (page === currentPage) return;
@@ -263,26 +268,26 @@ export default function BlogListClient({ featured = [], initialList, initialQuer
         <ListResultsStatus ready={!loading && !error} itemLabel="글" unit="편" count={resultCount} sortLabel={sortLabel} searchQuery={searchQuery} selectedFilters={selectedTags} page={currentPage} />
         <section aria-label="블로그 목록" aria-busy={loading}>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 id={RESULTS_ID} ref={resultsHeading} tabIndex={-1} className="text-lg font-semibold">글 <span className="muted-text ml-1 text-sm font-normal">{loading ? '불러오는 중' : `${resultCount}편`}</span></h2>{selectedTags.length > 0 && <p className="muted-text text-sm">선택한 태그 중 하나를 포함한 글</p>}</div>
-          {loading ? <div className="divide-y divide-zinc-200 dark:divide-zinc-800"><span className="sr-only">글을 불러오는 중입니다.</span>{[0, 1, 2].map(index => <div key={index} className="space-y-4 py-9 motion-safe:animate-pulse"><div className="h-3 w-24 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-6 w-2/3 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-4 w-4/5 rounded bg-zinc-100 dark:bg-zinc-800" /></div>)}</div> : error ? <div className="surface-card p-8 sm:p-12" role="alert"><h3 className="text-xl font-semibold">글을 불러오지 못했습니다.</h3><p className="muted-text mt-3">{error} 잠시 후 다시 시도해 주세요.</p><a href={getPageHref(requestedPage).split('#')[0]} className="action-secondary mt-6">다시 시도</a></div> : paginatedPosts.length > 0 ? (
+          {loading ? <div className="divide-y divide-zinc-200 dark:divide-zinc-800"><span className="sr-only">글을 불러오는 중입니다.</span>{[0, 1, 2].map(index => <div key={index} className="space-y-4 py-9 motion-safe:animate-pulse"><div className="h-3 w-24 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-6 w-2/3 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-4 w-4/5 rounded bg-zinc-100 dark:bg-zinc-800" /></div>)}</div> : error ? <div className="surface-card p-8 sm:p-12" role="alert"><h3 className="text-xl font-semibold">{copy.blogListFailure}</h3><p className="muted-text mt-3">{error} {copy.listRetryHint}</p><a href={getPageHref(requestedPage).split('#')[0]} className="action-secondary mt-6">{copy.retryAction}</a></div> : paginatedPosts.length > 0 ? (
             <AnimatedList items={paginatedPosts.map(post => post.id)} className="divide-y divide-zinc-200 dark:divide-zinc-800">
               {paginatedPosts.map(post => {
                 const href = `/blog/${encodeURIComponent(post.slug)}`;
-                const date = postDate(post);
-                const readingTime = getReadingTimeMinutes(post);
+                const date = display.showDate && postDate(post);
+                const readingTime = display.showReadingTime && getReadingTimeMinutes(post);
                 const stats = [
                   readingTime && `${readingTime}분 읽기`,
-                  isViewCount(post.view_count) && `조회 ${post.view_count}`,
+                  display.showViews && isViewCount(post.view_count) && `조회 ${post.view_count}`,
                 ].filter(Boolean).join(' · ');
                 return (
-                  <article data-reveal data-layout-id={post.id} key={post.id} className="group grid min-w-0 gap-2 py-6 sm:grid-cols-[146px_minmax(0,1fr)] sm:gap-8 sm:py-8 lg:grid-cols-[170px_minmax(0,1fr)]">
-                    <div className="muted-text text-sm sm:pt-1">{date && <time dateTime={date}>{new Date(date).toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Asia/Seoul' })}</time>}<div className="mt-2 hidden h-5 border-l border-zinc-200 sm:block dark:border-zinc-800" /></div>
+                  <article data-reveal data-layout-id={post.id} key={post.id} className={'group grid min-w-0 gap-2 py-6 sm:py-8' + (date ? ' sm:grid-cols-[146px_minmax(0,1fr)] sm:gap-8 lg:grid-cols-[170px_minmax(0,1fr)]' : '')}>
+                    {date && <div className="muted-text text-sm sm:pt-1"><time dateTime={date}>{new Date(date).toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Asia/Seoul' })}</time><div className="mt-2 hidden h-5 border-l border-zinc-200 sm:block dark:border-zinc-800" /></div>}
                     <div className="min-w-0 max-w-[720px]">
                       <h3 className="text-balance text-xl font-semibold tracking-tight sm:text-2xl">
                         <Link {...listDetailLink(href, 'title')} className="transition-colors hover:text-teal-700 dark:hover:text-teal-400">
                           <ContentTitle>{post.title}</ContentTitle>
                         </Link>
                       </h3>
-                      <p className="muted-text mt-3 line-clamp-3 text-sm leading-7">{post.excerpt || post.meta_description || contentText(post).slice(0, 180)}</p>
+                      <p className="muted-text mt-3 line-clamp-3 text-sm leading-7">{post.excerpt || post.meta_description || summaryText(contentText(post), display.blogLength)}</p>
                       {tagLimit > 0 && post.tags && post.tags.length > 0 && <div className="mt-4 flex flex-wrap gap-2">{post.tags.slice(0, tagLimit).map(tag => <span key={`${post.id}-${tag.id}`} className="tag">{tag.name}</span>)}</div>}
                       <div className="mt-2 flex flex-wrap items-center justify-between gap-3"><Link {...listDetailLink(href, 'action')} aria-label={`${copy.readPost}: ${post.title}`} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-teal-700 hover:underline dark:text-teal-400">{copy.readPost} <span aria-hidden="true">→</span></Link>{stats && <span className="muted-text text-xs">{stats}</span>}</div>
                     </div>
@@ -290,7 +295,7 @@ export default function BlogListClient({ featured = [], initialList, initialQuer
                 );
               })}
             </AnimatedList>
-          ) : <EmptyList href="/blog" filtered={Boolean(searchQuery.trim() || selectedTags.length)} hasSearch={hasSearch} />}
+          ) : <EmptyList copy={copy} href="/blog" filtered={Boolean(searchQuery.trim() || selectedTags.length)} hasSearch={hasSearch} />}
           {!loading && !error && totalPages > 1 && <div className="mt-10 border-t border-zinc-200 pt-10 dark:border-zinc-800"><Pagination currentPage={currentPage} totalPages={totalPages} getPageHref={getPageHref} onPageChange={remaining ? undefined : handlePageChange} /><p className="muted-text mt-4 text-center text-sm">전체 글 {resultCount}편 중 {(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, resultCount)}번째 글</p></div>}
         </section>
       </div>

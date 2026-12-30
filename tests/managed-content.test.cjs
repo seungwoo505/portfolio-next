@@ -140,3 +140,13 @@ test('같은 사이트의 절대주소와 경로가 다른 표기도 비활성�
     assert.deepEqual(items.map(i => i.href), ['https://external.example/blog', '/about']);
   }
 });
+
+test('목록 표시 설정을 복원하고 잘못된 입력은 저장 전에 알린다', () => {
+  const before = draft();
+  const loaded = draft({ display_options: { value: { blogSort: 'title', showViews: false, projectLength: 41 } } });
+  assert.equal(loaded.display_options.showViews, false);
+  assert.equal(loaded.display_options.showReadingTime, true);
+  assert.equal(serializeDraft(loaded, before).display_options.value.projectLength, 41);
+  loaded.display_options.blogLength = 501;
+  assert.equal(validateDraft(loaded, defaults)[0], 'lists');
+});

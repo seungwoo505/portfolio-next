@@ -1,3 +1,4 @@
+import { displayOptions } from '@/lib/display-options';
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
@@ -175,6 +176,7 @@ export default async function ProjectDetailPage({
       <ProjectDetailClient
         key={slug}
         slug={slug}
+        display={displayOptions(site.settings.display_options)}
         copy={pageCopy(site.settings)}
         showRelated={settingEnabled(site.settings.enable_blog)}
         initialProject={{

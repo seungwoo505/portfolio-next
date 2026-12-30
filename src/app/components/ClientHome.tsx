@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { displayOptions } from '@/lib/display-options';
 import ScrollProgress from "@/components/ScrollProgress";
 import { Container } from "@/components/site/Container";
 import { blogApi, personalApi, projectApi } from "@/lib/public-api";
@@ -26,6 +27,7 @@ export default function ClientHome({
   siteTitle, homeSettings, settingsUnavailable, failedSections, showBlog: blogEnabled = true, showProjects: projectsEnabled = true,
 }: ClientHomeProps) {
   const copy = visibleCopy({ ...homeSettings, enable_blog: blogEnabled, enable_projects: projectsEnabled });
+  const display = displayOptions(homeSettings?.display_options);
   const sections = readLayout(homeSettings?.home_layout);
   const visible = (id: SectionId) => sections.some(section => section.visible && section.id === id);
   const showBlog = blogEnabled && visible('blog');
@@ -36,7 +38,7 @@ export default function ClientHome({
   const projectsLimit = readLimit('home_project_limit', homeSettings?.home_project_limit);
   const [activeSkillTab, setActiveSkillTab] = useState('all');
   const [personalInfo, setPersonalInfo] = useState(() => toHomePersonalInfo(initialPersonalInfo));
-  const [blogPosts, setBlogPosts] = useState<HomePost[]>(() => initialBlogPosts?.map(toHomePost) ?? []);
+  const [blogPosts, setBlogPosts] = useState<HomePost[]>(() => initialBlogPosts?.map(post => toHomePost(post, display.homeLength)) ?? []);
   const [projects, setProjects] = useState<HomeProject[]>(() => initialProjects?.map(toHomeProject) ?? []);
   const [skills, setSkills] = useState<HomeSkill[]>(() => initialSkills?.map(toHomeSkill).filter(skill => skill.name) ?? []);
   const [recovered, setRecovered] = useState<Contribution[]>();
@@ -60,7 +62,7 @@ export default function ClientHome({
       } else if (section === 'blog') {
         const response = await blogApi.getPosts(featuredQuery(postsLimit));
         if (!response.success || !Array.isArray(response.data)) throw new Error();
-        if (active()) setBlogPosts(response.data.map(toHomePost));
+        if (active()) setBlogPosts(response.data.map(post => toHomePost(post, display.homeLength)));
       } else {
         const response = await personalApi.getFeaturedSkills();
         if (!response.success || !Array.isArray(response.data)) throw new Error();
@@ -72,7 +74,7 @@ export default function ClientHome({
     } finally {
       if (active()) setPending(previous => previous.filter(item => item !== section));
     }
-  }, [initialPersonalInfo, postsLimit, projectsLimit]);
+  }, [initialPersonalInfo, postsLimit, projectsLimit, display.homeLength]);
 
   useEffect(() => {
     let active = true;
@@ -89,6 +91,7 @@ export default function ClientHome({
 
   useEffect(() => {
     let active = true;
+    if (!display.showViews) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     async function updateViewCounts() {
       if (refreshing.current || Date.now() - lastRefreshAt.current < VIEW_COUNT_REFRESH_INTERVAL_MS) return;
@@ -125,7 +128,7 @@ export default function ClientHome({
       document.removeEventListener('visibilitychange', scheduleRefresh);
       window.removeEventListener('focus', scheduleRefresh);
     };
-  }, [showBlog, showProjects, postsLimit, projectsLimit]);
+  }, [showBlog, showProjects, postsLimit, projectsLimit, display.showViews]);
 
   const categorizedSkills = useMemo(() => skills.reduce<Record<string, HomeSkill[]>>((groups, skill) => {
     const category = skill.category_name || '기타';
@@ -171,7 +174,7 @@ export default function ClientHome({
       {failed.includes('profile') && notice('profile')}
     </>,
     projects: showProjects && (failed.includes('projects') ? notice('projects') :
-      <HomeFeaturedProjects copy={copy} technologyLimit={readLimit('home_technology_limit', homeSettings?.home_technology_limit)}
+      <HomeFeaturedProjects display={display} copy={copy} technologyLimit={readLimit('home_technology_limit', homeSettings?.home_technology_limit)}
         loading={loading} projects={featuredProjects.slice(0, projectsLimit)} />),
     contributions: <HomeContributionsSection copy={copy} contributions={contributions} allPullRequests={allPullRequests} onRecovered={setRecovered} />,
     skills: failed.includes('skills') ? notice('skills') : <HomeSkillsSection
@@ -179,7 +182,7 @@ export default function ClientHome({
       categorizedSkills={categorizedSkills} currentSkills={currentSkills}
     />,
     blog: showBlog && (failed.includes('blog') ? notice('blog') :
-      <HomeLatestArticles copy={copy} loading={loading} posts={blogPosts.slice(0, postsLimit)} />),
+      <HomeLatestArticles display={display} copy={copy} loading={loading} posts={blogPosts.slice(0, postsLimit)} />),
     contact: <Container className="pb-12 sm:pb-16">
       <div className="noon-contact flex flex-col items-start justify-between gap-6 p-6 sm:flex-row sm:items-center sm:p-9">
         <div>
@@ -200,8 +203,8 @@ export default function ClientHome({
     </Container> : !showProfile && <h1 className="sr-only">{siteTitle || copy.siteName}</h1>}
     {settingsUnavailable && <Container className="py-6">
       <div role="alert" className="surface-card flex flex-wrap items-center justify-between gap-3 p-5 text-sm">
-        사이트 설정을 불러오지 못했습니다.
-        <button type="button" className="action-secondary" onClick={() => window.location.reload()}>다시 시도</button>
+        {copy.homeSettingsFailure}
+        <button type="button" className="action-secondary" onClick={() => window.location.reload()}>{copy.retryAction}</button>
       </div>
     </Container>}
     {waiting && <HomeLoadingState />}

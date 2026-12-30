@@ -1,4 +1,6 @@
 "use client";
+import { displayOptions } from '@/lib/display-options';
+import { summaryText } from '@/lib/content-summary';
 import Link from "next/link";
 
 import ContentTitle from "@/components/site/ContentTitle";
@@ -38,13 +40,16 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
   const [remainingError, setRemainingError] = useState(false);
   const [settings, setSettings] = useState<SiteSettings>(initialSettings ?? {});
   const copy = visibleCopy(settings);
+  const display = displayOptions(settings.display_options);
+  const defaultSort = display.projectSort;
   const hasSearch = searchEnabled(settings);
   const pageSize = listSize(settings.projects_per_page);
-  const [startQuery] = useState(() => restoredListQuery('/projects', PROJECT_SORT_LABELS, PROJECT_DEFAULT_SORT) ?? initialQuery);
+  const [startQuery] = useState(() => restoredListQuery('/projects', PROJECT_SORT_LABELS, defaultSort) ?? initialQuery);
   const [searchInput, setSearchQuery] = useState(startQuery?.search ?? '');
   const searchQuery = hasSearch ? searchInput : '';
   const [selectedTechs, setSelectedTechs] = useState<string[]>(() => resolveTechnologyFilters(startQuery?.filters ?? [], settings.technology_aliases));
-  const [sortOrder, setSortOrder] = useState((startQuery?.sort ?? PROJECT_DEFAULT_SORT) as keyof typeof PROJECT_SORT_LABELS);
+  const [selectedSort, setSortOrder] = useState(startQuery?.sort as keyof typeof PROJECT_SORT_LABELS | undefined);
+  const sortOrder = selectedSort ?? defaultSort;
   const sortLabel = PROJECT_SORT_LABELS[sortOrder];
   const githubUrl = profileGithub(initialGithubUrl);
   const [requestedPage, setCurrentPage] = useState(startQuery?.page ?? 1);
@@ -61,7 +66,7 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
   const needsBodies = !remote && Boolean(searchQuery.trim()) && !sameQuery && !bodies && allProjects.some(item => item.deferredBody);
   const loading = remote?.loading || (needsBodies && !bodyError && !remainingError) || loadingList || (remaining && needsFullList && !remainingError);
   const error = remote?.error || listError || (needsBodies && bodyError ? '검색할 본문을 불러올 수 없습니다.' : null) || (needsFullList && remainingError ? '전체 목록을 불러올 수 없습니다.' : null);
-  const getPageHref = (page: number) => listPageHref('/projects', { ...query, page }, PROJECT_DEFAULT_SORT, RESULTS_ID);
+  const getPageHref = (page: number) => listPageHref('/projects', { ...query, page }, defaultSort, RESULTS_ID);
 
   const technologies = remote?.facets?.technologies;
   const filterOptions = useMemo(() => {
@@ -137,7 +142,7 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
       if (!initialList.remaining.length) return;
       completePublicList(initialList, params => projectApi.getProjects({ ...params, view: 'list', status: 'published', sort: PROJECT_DEFAULT_SORT, order: 'desc' })).then(result => {
         if (!active) return;
-        setAllProjects(result.items.map(project => projectSummary(project)));
+        setAllProjects(result.items.map(project => projectSummary(project, undefined, display.projectLength)));
         setRemaining(false);
       }).catch(() => { if (active) setRemainingError(true); });
       return () => { active = false; };
@@ -153,7 +158,7 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
         });
         if (!active) return;
         if (projectsResponse.success && projectsResponse.data) {
-          setAllProjects(projectsResponse.data.map(project => projectSummary(project)));
+          setAllProjects(projectsResponse.data.map(project => projectSummary(project, undefined, display.projectLength)));
           setError(null);
         } else {
           setError('프로젝트를 불러올 수 없습니다.');
@@ -166,7 +171,7 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
     };
     fetchData();
     return () => { active = false; };
-  }, [initialList]);
+  }, [initialList, display.projectLength]);
 
   // 부가 설정이 느려도 프로젝트 목록은 먼저 표시한다.
   useEffect(() => {
@@ -189,12 +194,12 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
     resultsHeading.current?.focus({ preventScroll: true });
   }, [currentPage]);
 
-  useEffect(() => listenForListHistory('/projects', PROJECT_SORT_LABELS, PROJECT_DEFAULT_SORT, restored => {
+  useEffect(() => listenForListHistory('/projects', PROJECT_SORT_LABELS, defaultSort, restored => {
     setSearchQuery(restored.search);
     setSelectedTechs(resolveTechnologyFilters(restored.filters, settings.technology_aliases));
     setSortOrder(restored.sort as keyof typeof PROJECT_SORT_LABELS);
     setCurrentPage(restored.page);
-  }), [settings.technology_aliases]);
+  }), [defaultSort, settings.technology_aliases]);
 
   const handlePageChange = (page: number, label: string) => {
     if (page === currentPage) return;
@@ -252,15 +257,15 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
           {loading ? (
             <div className="grid gap-8 md:grid-cols-2"><span className="sr-only">프로젝트를 불러오는 중입니다.</span>{[0, 1].map(index => <div key={index} className="surface-card overflow-hidden motion-safe:animate-pulse"><div className="aspect-[16/10] bg-zinc-100 dark:bg-zinc-800" /><div className="space-y-4 p-6"><div className="h-6 w-2/3 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-4 rounded bg-zinc-100 dark:bg-zinc-800" /><div className="h-4 w-3/4 rounded bg-zinc-100 dark:bg-zinc-800" /></div></div>)}</div>
           ) : error ? (
-            <div className="surface-card p-8 sm:p-12" role="alert"><h3 className="text-xl font-semibold">프로젝트를 불러오지 못했습니다.</h3><p className="muted-text mt-3">{error} 잠시 후 다시 시도해 주세요.</p><a href={getPageHref(requestedPage).split('#')[0]} className="action-secondary mt-6">다시 시도</a></div>
+            <div className="surface-card p-8 sm:p-12" role="alert"><h3 className="text-xl font-semibold">{copy.projectListFailure}</h3><p className="muted-text mt-3">{error} {copy.listRetryHint}</p><a href={getPageHref(requestedPage).split('#')[0]} className="action-secondary mt-6">{copy.retryAction}</a></div>
           ) : filteredProjects.length === 0 ? (
-            <EmptyList href="/projects" filtered={Boolean(searchQuery.trim() || selectedTechs.length)} hasSearch={hasSearch} />
+            <EmptyList copy={copy} href="/projects" filtered={Boolean(searchQuery.trim() || selectedTechs.length)} hasSearch={hasSearch} />
           ) : (
             <AnimatedList items={paginatedProjects.map(project => project.id)} className="grid gap-8 md:grid-cols-2">
               {paginatedProjects.map((project, index) => {
                 const techList = projectTechnologyNames(project);
                 const { projectUrl, githubUrl } = projectLinks(project);
-                const date = contentDate(project.created_at);
+                const date = display.showDate && contentDate(project.created_at);
                 const featured = isProjectFlagEnabled(project.is_featured ?? project.featured);
                 const href = `/projects/${encodeURIComponent(project.slug)}`;
                 const original = project.featured_image?.trim() || project.image_url?.trim() || '';
@@ -283,11 +288,11 @@ export default function ProjectsListClient({ initialList, initialQuery, initialG
                           <ContentTitle>{project.title}</ContentTitle>
                         </Link>
                       </h3>
-                      <p className="muted-text mt-3 line-clamp-3 text-sm leading-7">{project.excerpt || project.description || project.content_text?.slice(0, 160)}</p>
+                      <p className="muted-text mt-3 line-clamp-3 text-sm leading-7">{project.excerpt || project.description || summaryText(project.content_text || '', display.projectLength)}</p>
                       {techList.length > 0 && <div className="mt-5 flex flex-wrap gap-2">{techList.map((tech, techIndex) => <span key={`${tech}-${techIndex}`} className="tag">{tech}</span>)}</div>}
                       <div className="flex-1 min-h-5" /><div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 pt-2 text-sm dark:border-zinc-800">
                         <Link data-project-link={project.slug} {...listDetailLink(href, 'action')} aria-label={`${copy.projectAction}: ${project.title}`} className="inline-flex min-h-11 items-center gap-1 font-semibold text-teal-700 hover:underline dark:text-teal-400">{copy.projectAction} <span aria-hidden="true">→</span></Link>
-                        {isViewCount(project.view_count) && <span className="muted-text text-xs">조회 {project.view_count}</span>}
+                        {display.showViews && isViewCount(project.view_count) && <span className="muted-text text-xs">조회 {project.view_count}</span>}
                       </div>
                       {(projectUrl || githubUrl) && <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm">
                         {projectUrl && <a href={projectUrl} target="_blank" rel="noopener noreferrer" aria-label={`${copy.projectLink}: ${project.title}`} className="muted-text hover:text-teal-700 dark:hover:text-teal-400">{copy.projectLink} ↗</a>}

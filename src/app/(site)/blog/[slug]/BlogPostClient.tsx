@@ -1,5 +1,6 @@
 "use client";
 import { defaultCopy, type PageCopy } from "@/lib/site-content";
+import { defaultDisplay, type DisplayOptions } from '@/lib/display-options';
 import Link from "next/link";
 import Image, { GifPlayer } from "@/components/SiteImage";
 import { shouldBypassImageOptimization } from "@/lib/image-policy";
@@ -14,6 +15,7 @@ import { getReadingTimeMinutes } from "@/lib/blog-reading-time";
 import { BlogPost as BlogPostType } from "@/types";
 
 interface BlogPostClientProps {
+  display?: DisplayOptions;
   copy?: PageCopy;
   slug: string;
   showRelated?: boolean;
@@ -27,7 +29,7 @@ interface BlogPostClientProps {
  * @description 블로그 상세 데이터를 로딩하고 렌더링하는 클라이언트 컴포넌트.
  * @returns {JSX.Element} 블로그 포스트 상세 콘텐츠.
  */
-function BlogPostContent({ slug, copy = defaultCopy, showRelated = true, comments, initialPost, initialContentHtml, initialContents }: BlogPostClientProps) {
+function BlogPostContent({ slug, display = defaultDisplay, copy = defaultCopy, showRelated = true, comments, initialPost, initialContentHtml, initialContents }: BlogPostClientProps) {
   const [post, setPost] = useState<BlogPostType | null>(initialPost ?? null);
   const [loading, setLoading] = useState(!initialPost);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -119,7 +121,7 @@ function BlogPostContent({ slug, copy = defaultCopy, showRelated = true, comment
     return <div className="site-container site-section"><div className="surface-card mx-auto max-w-[720px] p-8 sm:p-12"><p className="section-label">{copy.blogTitle}</p><h1 role="alert" className="mt-4 text-3xl font-semibold tracking-tight">{loadFailed ? '지금은 글을 불러올 수 없습니다.' : '글을 찾을 수 없습니다.'}</h1><p className="muted-text mt-4">{loadFailed ? '잠시 후 이 페이지를 다시 열어 주세요.' : '주소를 확인하거나 글 목록에서 다시 찾아보세요.'}</p><Link href="/blog" prefetch={false} className="action-secondary mt-8">모든 글 보기</Link></div></div>;
   }
 
-  const publishedAt = postDate(post);
+  const publishedAt = display.showDate && postDate(post);
   const formattedDate = publishedAt
     ? new Date(publishedAt).toLocaleDateString('ko-KR', {
         year: 'numeric',
@@ -129,13 +131,13 @@ function BlogPostContent({ slug, copy = defaultCopy, showRelated = true, comment
       })
     : '';
 
-  const readingTime = getReadingTimeMinutes(post);
+  const readingTime = display.showReadingTime && getReadingTimeMinutes(post);
 
   const tagList = Array.isArray(post.tags)
     ? post.tags.map(tag => (typeof tag === 'string' ? tag : tag.name))
     : [];
 
-  const viewCount = post.view_count;
+  const viewCount = display.showViews ? post.view_count : undefined;
 
   return (
     <div className="site-container site-section">
@@ -160,7 +162,7 @@ function BlogPostContent({ slug, copy = defaultCopy, showRelated = true, comment
           ) : postContentHtml.trim() ? (
             <div ref={contentRef} className="prose-content blog-post-block-content" dangerouslySetInnerHTML={{ __html: postContentHtml }} />
           ) : (
-            <p className="muted-text">콘텐츠를 불러올 수 없습니다.</p>
+            <p className="muted-text">{copy.bodyFailure}</p>
           )}
         </article>
         {comments}

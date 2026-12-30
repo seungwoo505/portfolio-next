@@ -1,3 +1,6 @@
+import { defaultDisplay, statusColors, type DisplayOptions } from '@/lib/display-options';
+import { POST_SORT_LABELS } from '@/app/(site)/blog/list-sort';
+import { PROJECT_SORT_LABELS } from '@/app/(site)/projects/list-sort';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowDown, ArrowUp, Plus, RotateCcw, Trash2 } from 'lucide-react';
@@ -6,7 +9,7 @@ import {
   type CopyKey, type MenuItem, type PageCopy, type SectionId,
 } from '@/lib/site-content';
 import ImageField from '../components/ImageField';
-import { copyLabels, type Draft, type Panel, type SetField } from './content-model';
+import { copyLabels, messageFields, type Draft, type Panel, type SetField } from './content-model';
 
 export const resetClass = 'inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-xs font-medium muted-text hover:underline disabled:opacity-40';
 const iconClass = 'inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-zinc-200 hover:bg-zinc-100 disabled:opacity-30 dark:border-zinc-700 dark:hover:bg-zinc-800';
@@ -119,11 +122,49 @@ const destinations = {
   skills: ['/admin/skills', '추천 기술과 활용 사례 관리'], blog: ['/admin/blog', '추천 글과 순서 관리'],
 };
 
+function DisplayControls({ value, set }: { value: DisplayOptions; set: SetField }) {
+  const change = (patch: Partial<DisplayOptions>) => set('display_options', { ...value, ...patch });
+  return <>
+    <Group title="기본 정렬과 표시 정보" note="방문자가 정렬을 선택했거나 주소에 정렬 조건이 있으면 그 조건이 우선합니다."
+      action={<Reset onClick={() => set('display_options', defaultDisplay)} />}>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {([['projectSort', '프로젝트', PROJECT_SORT_LABELS], ['blogSort', '블로그', POST_SORT_LABELS]] as const).map(([key, name, options]) =>
+          <label key={key} className="text-sm font-medium">{name} 정렬
+            <select value={value[key]} className="field-input mt-2" onChange={e => change({ [key]: e.target.value })}>
+              {Object.entries(options).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+            </select>
+          </label>)}
+      </div>
+      <div className="flex flex-wrap gap-4">
+        {([['showDate', '게시 날짜'], ['showViews', '조회수'], ['showReadingTime', '읽는 시간']] as const).map(([key, label]) =>
+          <label className="flex min-h-9 items-center gap-2 text-sm" key={key}>
+            <input type="checkbox" checked={value[key]} onChange={e => change({ [key]: e.target.checked })} />{label}
+          </label>)}
+      </div>
+    </Group>
+    <Group title="본문 자동 요약 길이" note="직접 작성한 요약이나 소개가 있으면 해당 내용을 그대로 사용합니다.">
+      {([['homeLength', '홈 추천 글'], ['projectLength', '프로젝트 목록'], ['blogLength', '블로그 목록']] as const).map(([key, label]) =>
+        <Count key={key} label={label} value={value[key]} min={30} max={500} onChange={length => change({ [key]: length })} />)}
+    </Group>
+    <Group title="프로젝트 상태 색상" note="상태 이름은 화면 안내에서 바꿀 수 있습니다. 기본 색상은 화면 테마에 맞춰 달라집니다.">
+      {(Object.keys(statusColors) as (keyof typeof statusColors)[]).map(key =>
+        <div className="flex flex-wrap items-center justify-between gap-3" key={key}>
+          <label htmlFor={key} className="text-sm font-medium">{statusColors[key]}</label>
+          <div className="flex items-center gap-3">
+            <input id={key} className="size-9 cursor-pointer" type="color" value={value[key] || '#0f766e'} onChange={e => change({ [key]: e.target.value })} />
+            <span className="muted-text min-w-20 text-xs">{value[key] || '테마 기본'}</span>
+            <Reset label="기본색" onClick={() => change({ [key]: '' })} />
+          </div>
+        </div>)}
+    </Group>
+  </>;
+}
+
 export function ContentControls({ panel, draft, set, disabled }: { panel: Panel; draft: Draft; set: SetField; disabled: boolean }) {
   const fields = (...keys: CopyKey[]) => <TextFields fields={keys} copy={draft.page_content} update={copy => set('page_content', copy)} />;
   const layout = draft.home_layout;
   if (panel === 'home') return <>
-    <Group title="표시 순서" note="체크를 풀면 홈에서만 숨깁니다. 표시할 내용이 없는 섹션은 자동으로 생략됩니다."
+    <Group title="표시 순서" note="체크를 풀면 홈에서만 숨깁니다. 표시할 내용이 없는 섹션은 자동으로 생략됩니다. 전체가 비면 사이트 이름과 소개 링크가 표시됩니다."
       action={<Reset onClick={() => set('home_layout', defaultLayout)} />}>
       <ol className="divide-y divide-zinc-200 dark:divide-zinc-800">
         {layout.map(({ id, visible }, index) => <li key={id} className="flex items-center justify-between gap-3 py-2">
@@ -176,7 +217,11 @@ export function ContentControls({ panel, draft, set, disabled }: { panel: Panel;
       {fields('maintenanceLabel', 'maintenanceTitle', 'maintenanceDescription')}
     </Group>
   </>;
+  if (panel === 'messages') return <>
+    {messageFields.map(group => <Group key={group.title} title={group.title}>{fields(...group.fields)}</Group>)}
+  </>;
   if (panel === 'lists') return <>
+    <DisplayControls value={draft.display_options} set={set} />
     <Group title="프로젝트" note="프로젝트에 개별 기간 표시명을 입력하면 해당 프로젝트의 값이 우선합니다.">
       {fields('projectsTitle', 'projectsSearch', 'projectsIntro', 'projectsMeta', 'projectPeriod', 'projectBack', 'projectRelated')}
     </Group>
