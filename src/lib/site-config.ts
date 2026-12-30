@@ -8,7 +8,7 @@ function publicOrigin(value: string, key: string) {
     throw new Error(key + '에 HTTPS 도메인을 지정해 주세요.');
   }
   const labels = url.hostname.split('.');
-  if (url.protocol !== 'https:' || url.origin !== value || labels.length < 2 || url.hostname.length > 253 ||
+  if (url.protocol !== 'https:' || url.port === '0' || url.origin !== value || labels.length < 2 || url.hostname.length > 253 ||
       /^(localhost|local|internal|\d+)$/i.test(labels.at(-1)!) ||
       labels.some(label => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label))) {
     throw new Error(key + '에는 경로나 인증 정보가 없는 공개 HTTPS 도메인만 사용할 수 있습니다.');

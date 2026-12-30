@@ -44,7 +44,7 @@ test('잘못된 공개 주소를 기본 운영 주소로 바꾸거나 신뢰 목
     const original = process.env[key];
     try {
       for (const input of ['https://x.invalid/path', 'https://user@site.invalid', 'http://example.org',
-        'https://*.example.org', 'https://localhost', 'https://127.0.0.1']) {
+        'https://*.example.org', 'https://localhost', 'https://127.0.0.1', 'https://cdn.example.org:0']) {
         process.env[key] = input;
         assert.throws(() => loadWithMocks(require.resolve('@/lib/site-config'), {}), new RegExp(key));
       }
