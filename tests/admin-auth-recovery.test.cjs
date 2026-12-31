@@ -9,6 +9,7 @@ async function setup(t, replies) {
   let calls = 0;
   const authApi = {
     getToken: () => credentials.token,
+    getSessionVersion: () => 1,
     clearToken: () => { credentials.token = null; credentials.refresh = null; },
     get: async () => {
       const value = replies[calls++];

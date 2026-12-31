@@ -42,7 +42,7 @@ type ApiResponseErrorBody = ApiResponse<unknown> & {
 type AuthTokenSnapshot = {
   token: string | null;
   refreshToken: string | null;
-  sessionVersion: number;
+  sessionVersion: string | number;
 };
 
 type PendingAuthResponse = {
@@ -63,13 +63,18 @@ export class AuthenticatedApiClient {
 
   setToken(token: string) {
     this.sessionVersion += 1;
+    // 다른 탭의 새 로그인과 같은 세션 안의 토큰 갱신을 구분한다.
+    if (typeof window !== "undefined") {
+      localStorage.setItem("admin_login_id", crypto.randomUUID());
+    }
     this.storeToken(token);
   }
 
   private storeToken(token: string) {
-    this.token = token;
     if (typeof window !== "undefined") {
       localStorage.setItem("admin_token", token);
+    } else {
+      this.token = token;
     }
   }
 
@@ -93,27 +98,24 @@ export class AuthenticatedApiClient {
     if (typeof window !== "undefined") {
       localStorage.removeItem("admin_token");
       localStorage.removeItem("admin_refresh_token");
+      localStorage.removeItem("admin_login_id");
     }
   }
 
   getToken(): string | null {
-    if (this.token) return this.token;
-    if (typeof window !== "undefined") {
-      return localStorage.getItem("admin_token");
-    }
-
-    return null;
+    return typeof window === "undefined" ? this.token : localStorage.getItem("admin_token");
   }
 
-  getSessionVersion(): number {
-    return this.sessionVersion;
+  getSessionVersion(): string | number {
+    return typeof window === "undefined" ? this.sessionVersion :
+      localStorage.getItem("admin_login_id") ?? this.sessionVersion;
   }
 
   private getTokenSnapshot(): AuthTokenSnapshot {
     return {
       token: this.getToken(),
       refreshToken: this.getRefreshToken(),
-      sessionVersion: this.sessionVersion,
+      sessionVersion: this.getSessionVersion(),
     };
   }
 
@@ -128,8 +130,8 @@ export class AuthenticatedApiClient {
   private async waitForConcurrentTokenRefresh(
     snapshot: AuthTokenSnapshot
   ): Promise<boolean> {
-    while (this.sessionVersion === snapshot.sessionVersion) {
-      if (this.haveTokensChanged(snapshot)) return true;
+    while (this.getSessionVersion() === snapshot.sessionVersion) {
+      if (this.haveTokensChanged(snapshot)) return !!this.getToken();
       const pending = [...this.pendingResponses].filter(({ snapshot: other }) =>
         other.sessionVersion === snapshot.sessionVersion &&
         other.token === snapshot.token && other.refreshToken === snapshot.refreshToken
@@ -153,7 +155,7 @@ export class AuthenticatedApiClient {
   }
 
   private canApplyTokens(snapshot: AuthTokenSnapshot): boolean {
-    return this.sessionVersion === snapshot.sessionVersion && !this.haveTokensChanged(snapshot);
+    return this.getSessionVersion() === snapshot.sessionVersion && !this.haveTokensChanged(snapshot);
   }
 
   private applyResponseTokens(response: Response, snapshot: AuthTokenSnapshot) {
@@ -230,7 +232,7 @@ export class AuthenticatedApiClient {
       if (
         response.status === 401 &&
         (await this.waitForConcurrentTokenRefresh(tokenSnapshot)) &&
-        this.sessionVersion === tokenSnapshot.sessionVersion
+        this.getSessionVersion() === tokenSnapshot.sessionVersion
       ) {
         const retrySnapshot = this.getTokenSnapshot();
         ({ response, data } = await this.send<T>(url, options, retrySnapshot, progress));
@@ -255,6 +257,30 @@ export class AuthenticatedApiClient {
     } catch (error) {
       return throwNormalizedRequestError(error);
     }
+  }
+
+  createLogoutRequest() {
+    const session = this.getTokenSnapshot();
+    this.clearToken();
+
+    // 실패해도 이전 세션의 자격 정보는 이 요청의 재시도에만 사용한다.
+    return async () => {
+      if (!session.token) return;
+      const response = await fetch(`${this.baseURL}/admin/logout`, this.buildRequestConfig({
+        method: "POST",
+        keepalive: true,
+        redirect: "error",
+        signal: AbortSignal.timeout(10_000),
+      }, session));
+      if (response.status === 401) return;
+
+      // 만료된 토큰이 갱신된 직후 서버의 세션 폐기만 실패할 수 있다.
+      session.token = response.headers.get("X-New-Token") ?? session.token;
+      session.refreshToken = response.headers.get("X-New-Refresh-Token") ?? session.refreshToken;
+      if (!response.ok || (await readApiResponse(response))?.success !== true) {
+        throw new Error("서버 로그아웃을 확인하지 못했습니다.");
+      }
+    };
   }
 
   private async handleTokenExpiration(snapshot?: AuthTokenSnapshot) {
@@ -338,9 +364,9 @@ export class AuthenticatedApiClient {
     const token = this.getToken();
     if (!token) return;
 
+    const version = this.getSessionVersion();
     const interval = setInterval(async () => {
-      const isValid = await this.validateToken();
-      if (!isValid) {
+      if (version !== this.getSessionVersion() || !this.getToken() || !await this.validateToken()) {
         clearInterval(interval);
       }
     }, intervalMs);

@@ -10,6 +10,7 @@ async function mountPage(t, api, role, permissions) {
     react: { ...provider.react, useContext: () => provider.tree().props.value },
     '@/lib/api': { authApi: {
       getToken: () => 'fixture',
+      getSessionVersion: () => 1,
       get: async () => ({ success: true, data: { user: { role }, permissions } }),
     } },
   });

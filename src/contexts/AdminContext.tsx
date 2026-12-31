@@ -1,5 +1,5 @@
 "use client";
-import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import React, { createContext, useCallback, useContext, useState, useEffect, useRef } from 'react';
 import { adminApi, authApi } from '@/lib/api';
 import { ApiRequestError } from '@/lib/api-client';
 import type { AdminProfileResponse, AdminUser } from '@/types';
@@ -13,6 +13,7 @@ interface AdminContextType {
   isAuthenticated: boolean;
   isLoading: boolean;
   authError: string | null;
+  logoutStatus: 'pending' | 'failed' | null;
   login: (username: string, password: string, otp?: string) => Promise<boolean>;
   logout: () => Promise<void>;
   checkAuth: () => Promise<void>;
@@ -23,62 +24,74 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
   const [permissions, setPermissions] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
-  const authCheckVersion = useRef(0);
+  const [logoutStatus, setLogoutStatus] = useState<AdminContextType['logoutStatus']>(null);
+  const retryLogout = useRef<(() => Promise<void>) | null>(null);
+  const activeSession = useRef<string | number | null>(null);
+  const authCheck = useRef<symbol | null>(null);
   const isAuthenticated = !!user;
-  /**
-   * @description check Auth for admin context.tsx.
-   * @returns {any} 처리 결과
-   */
-  const checkAuth = async () => {
-    const version = ++authCheckVersion.current;
+
+  const clearAdmin = useCallback(() => {
+    authCheck.current = null;
+    activeSession.current = null;
+    setUser(null);
+    setPermissions([]);
+    setIsLoading(false);
+    setAuthError(null);
+  }, []);
+
+  const discardChangedSession = useCallback(() => {
+    if (activeSession.current === null) return false;
+    if (authApi.getToken() && activeSession.current === authApi.getSessionVersion()) return false;
+    // 다른 탭이 이미 새 계정으로 로그인했을 수 있어 이 탭의 화면만 비운다.
+    clearAdmin();
+    return true;
+  }, [clearAdmin]);
+
+  const checkAuth = useCallback(async () => {
+    const check = Symbol();
+    authCheck.current = check;
     try {
       setIsLoading(true);
       setAuthError(null);
-      const token = authApi.getToken();
-      if (!token) {
-        setUser(null);
-        setPermissions([]);
-        setIsLoading(false);
-        return;
-      }
+      if (!authApi.getToken()) return clearAdmin();
+      activeSession.current = authApi.getSessionVersion();
       const response = await authApi.get<AdminProfileResponse>('/admin/me');
-      if (version !== authCheckVersion.current) return;
+      if (check !== authCheck.current || discardChangedSession()) return;
       if (response.success && response.data) {
         setUser(response.data.user);
         setPermissions(permissionNames(response.data.permissions));
         setAuthError(null);
       } else {
         authApi.clearToken();
-        setUser(null);
-        setPermissions([]);
-        if (response.message) {
-        }
+        clearAdmin();
       }
     } catch (error) {
-      if (version !== authCheckVersion.current) return;
+      if (check !== authCheck.current || discardChangedSession()) return;
       if (error instanceof ApiRequestError && (error.status === 401 || error.status === 403)) {
         authApi.clearToken();
-        setUser(null);
-        setPermissions([]);
+        clearAdmin();
       } else {
         // 일시적인 서버/통신 장애로는 기존 자격 정보를 폐기하지 않는다.
         setAuthError('인증 서버에 연결하지 못했습니다. 잠시 후 다시 시도해주세요.');
       }
     } finally {
-      if (version === authCheckVersion.current) setIsLoading(false);
+      if (check === authCheck.current) setIsLoading(false);
     }
-  };
+  }, [clearAdmin, discardChangedSession]);
   const login = async (username: string, password: string, otp?: string): Promise<boolean> => {
     try {
       const response = await adminApi.login(username, password, otp);
       if (response.success && response.data) {
         const { user, token, refreshToken, permissions } = response.data;
+        authCheck.current = null;
         authApi.setToken(token);
+        activeSession.current = authApi.getSessionVersion();
         if (refreshToken) {
           authApi.setRefreshToken(refreshToken);
         }
         setUser(user);
         setPermissions(permissionNames(permissions));
+        setIsLoading(false);
         setAuthError(null);
         authApi.startTokenValidation();
         return true;
@@ -92,30 +105,41 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
       throw new Error('로그인에 실패했습니다.');
     }
   };
-  /**
-   * @description logout for admin context.tsx.
-   * @returns {any} 처리 결과
-   */
   const logout = async () => {
+    if (discardChangedSession() || (activeSession.current === null && !retryLogout.current)) return;
+    const request = retryLogout.current ?? authApi.createLogoutRequest();
+    retryLogout.current = null;
+    clearAdmin();
+    setLogoutStatus('pending');
     try {
-      await authApi.post('/admin/logout');
+      await request();
+      setLogoutStatus(null);
     } catch {
-    } finally {
-      authApi.clearToken();
-      setUser(null);
-      setPermissions([]);
-      setAuthError(null);
+      retryLogout.current = request;
+      setLogoutStatus('failed');
     }
   };
   useEffect(() => {
-    checkAuth();
-  }, []);
+    void checkAuth();
+    if (typeof window === 'undefined') return;
+    window.addEventListener('storage', discardChangedSession);
+    window.addEventListener('pageshow', discardChangedSession);
+    window.addEventListener('focus', discardChangedSession);
+    return () => {
+      authCheck.current = null;
+      retryLogout.current = null;
+      window.removeEventListener('storage', discardChangedSession);
+      window.removeEventListener('pageshow', discardChangedSession);
+      window.removeEventListener('focus', discardChangedSession);
+    };
+  }, [checkAuth, discardChangedSession]);
   const value = {
     user,
     permissions,
     isAuthenticated,
     isLoading,
     authError,
+    logoutStatus,
     login,
     logout,
     checkAuth,

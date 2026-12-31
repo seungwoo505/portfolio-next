@@ -102,6 +102,40 @@ test('로그아웃 뒤 도착한 갱신 응답은 토큰을 되살리지 않는�
   assert.equal(client.getRefreshToken(), null);
 });
 
+test('다른 탭에서 로그아웃 후 로그인하면 진행 중이던 변경을 새 계정으로 재전송하지 않는다', async () => {
+  const oldRequest = deferred();
+  const sent = [];
+  global.fetch = async (_url, options) => {
+    sent.push(new Headers(options.headers).get('Authorization'));
+    return sent.length === 1 ? oldRequest.promise : json({ success: true });
+  };
+  const request = client.put('/admin/contacts/1/read', {});
+  const other = new AuthenticatedApiClient();
+  other.clearToken();
+  other.setToken('other-access');
+  other.setRefreshToken('other-refresh');
+  oldRequest.resolve(json({ success: false }, 401));
+  await request;
+  assert.deepEqual(sent, ['Bearer old-access']);
+  assert.equal(localStorage.getItem('admin_token'), 'other-access');
+  assert.equal(localStorage.getItem('admin_refresh_token'), 'other-refresh');
+});
+
+test('다른 탭에서 같은 세션의 토큰만 교체했다면 새 토큰으로 요청을 이어 간다', async () => {
+  const oldRequest = deferred();
+  const sent = [];
+  global.fetch = async (url, options) => {
+    if (url.includes('/peer')) return rotated();
+    sent.push(new Headers(options.headers).get('Authorization'));
+    return sent.length === 1 ? oldRequest.promise : json({ success: true });
+  };
+  const request = client.get('/admin/me');
+  await new AuthenticatedApiClient('http://audit.invalid').get('/admin/peer');
+  oldRequest.resolve(json({ success: false }, 401));
+  assert.equal((await request).success, true);
+  assert.deepEqual(sent, ['Bearer old-access', 'Bearer new-access']);
+});
+
 test('이전 로그인 요청의 늦은 401이 새 로그인 세션을 지우거나 새 세션으로 재전송하지 않는다', async () => {
   const response = deferred();
   let calls = 0;
