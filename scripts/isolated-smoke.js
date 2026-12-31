@@ -58,6 +58,17 @@ async function noOverflow(page, name) {
   assert.ok(size.content <= size.width + 1, `${name}: horizontal overflow ${JSON.stringify(size)}`);
 }
 
+async function loginAdmin(page, { touch = false } = {}) {
+  await goto(page, '/admin-login');
+  await page.locator('#username').fill(credentials.username);
+  await page.locator('#password').fill(credentials.password);
+  const submit = page.locator('form button[type="submit"]');
+  if (touch) await submit.tap();
+  else await submit.click();
+  await page.waitForURL(`${baseUrl}/admin`);
+  await page.getByText(/^총 [1-9]\d*개의 포스트$/).waitFor();
+}
+
 async function publicScreens() {
   const paths = ['/', '/projects', '/projects/fixture-project-1', '/blog', '/blog/fixture-post-1', '/about', '/contact', '/settings'];
   const checkedScripts = new Set();
@@ -442,11 +453,7 @@ async function mobileLayoutChecks() {
     });
     await check('짧은 가로 화면에서 Tab으로 선택한 관리자 입력칸이 보인다', async () => {
       await page.setViewportSize({ width: 568, height: 320 });
-      await goto(page, '/admin-login');
-      await page.locator('#username').fill(credentials.username);
-      await page.locator('#password').fill(credentials.password);
-      await page.locator('form button[type="submit"]').tap();
-      await page.waitForURL(`${baseUrl}/admin`);
+      await loginAdmin(page, { touch: true });
       await goto(page, '/admin/personal-info');
       await page.locator('#personal-title').focus();
       await page.keyboard.press('Tab');
@@ -463,13 +470,13 @@ async function responsiveAdminScreens() {
   for (const options of [{ mobile: false, theme: 'dark' }, { mobile: true, theme: 'light' }, { mobile: true, theme: 'dark' }]) {
     const label = `admin ${options.mobile ? 'mobile' : 'desktop'} ${options.theme}`;
     const context = await createContext(options);
-    const page = await context.newPage();
     await check(`${label} navigation, editors and logout`, async () => {
-      await goto(page, '/admin-login');
-      await page.locator('#username').fill(credentials.username);
-      await page.locator('#password').fill(credentials.password);
-      await page.locator('form button[type="submit"]').click();
-      await page.waitForURL(`${baseUrl}/admin`);
+      const firstTab = await context.newPage();
+      await loginAdmin(firstTab);
+      await firstTab.getByRole('heading', { name: '프로젝트 관리', exact: true }).click();
+      await firstTab.waitForURL(`${baseUrl}/admin/projects`);
+      await firstTab.getByRole('link', { name: /^\[검증 데이터\] 프로젝트 \d+ 수정$/ }).first().waitFor();
+      const page = await context.newPage();
       for (const pathname of ['/admin/projects', '/admin/settings', '/admin/blog/new', '/admin/projects/new']) {
         await goto(page, pathname);
         if (pathname.endsWith('/new')) await page.locator('.bn-editor').first().waitFor({ state: 'visible' });
@@ -515,6 +522,8 @@ async function responsiveAdminScreens() {
       }
       await page.getByRole('button', { name: '로그아웃', exact: true }).click();
       await page.waitForURL(`${baseUrl}/admin-login`);
+      await firstTab.waitForURL(`${baseUrl}/admin-login`);
+      await firstTab.locator('#username').waitFor();
     });
     await context.close();
   }
@@ -522,14 +531,10 @@ async function responsiveAdminScreens() {
 
 async function adminInteractions() {
   const context = await createContext();
-  const page = await context.newPage();
   await check('admin authentication uses explicit fixture credentials', async () => {
-    await goto(page, '/admin-login');
-    await page.locator('#username').fill(credentials.username);
-    await page.locator('#password').fill(credentials.password);
-    await page.locator('form button[type="submit"]').click();
-    await page.waitForURL(`${baseUrl}/admin`, { timeout: 30000 });
+    await loginAdmin(await context.newPage());
   });
+  const page = await context.newPage();
   for (const pathname of ['/admin', '/admin/analytics', '/admin/projects', '/admin/blog', '/admin/tags', '/admin/skills', '/admin/personal-info', '/admin/experiences', '/admin/interests', '/admin/contacts', '/admin/comments', '/admin/users', '/admin/logs', '/admin/settings', '/admin/content']) await check(`admin read ${pathname}`, async () => {
     await goto(page, pathname);
     assert.equal(new URL(page.url()).pathname, pathname);

@@ -6,7 +6,7 @@
 
 Node.js 버전은 `.nvmrc`에, npm 버전은 `package.json`의 `packageManager`에 기록합니다. NVM을 사용할 때는 이 디렉터리에서 `nvm use`를 실행합니다. 해당 버전이 아직 없으면 `nvm install`로 설치합니다.
 
-TypeScript 7.0.2 native `tsc`가 `typecheck`와 빌드 선행 검사를 실행합니다. `typescript` 이름에는 Microsoft의 `@typescript/typescript6` 호환 패키지를 alias로 설치해 Next 타입 검사, ESLint와 테스트 변환에 필요한 기존 JavaScript API도 유지합니다.
+TypeScript 7.1.2 native `tsc`가 `typecheck`와 빌드 선행 검사를 실행합니다. `typescript` 이름에는 Microsoft의 `@typescript/typescript6` 호환 패키지를 alias로 설치해 Next 타입 검사, ESLint와 테스트 변환에 필요한 기존 JavaScript API도 유지합니다.
 
 실제 린트 실행기는 `eslint10` alias의 ESLint 10.14.0입니다. Next의 기존 플러그인이 요구하는 `eslint` 9 API/peer와 공식 `@eslint/compat`를 함께 두며 기존 규칙을 유지합니다. ESLint 9 자체는 지원이 종료된 호환 의존성으로, 주 실행기 버전과 구분합니다. `npm run lint`가 명시된 10 실행기를 사용하므로 직접 `npx eslint`를 실행하는 것과 다릅니다.
 
@@ -80,9 +80,9 @@ TypeScript 7.0.2 native `tsc`가 `typecheck`와 빌드 선행 검사를 실행�
 
 ### **Frontend Framework**
 
-- **Next.js 16.4.6** - React 기반 풀스택 프레임워크
+- **Next.js 16.5.3** - React 기반 풀스택 프레임워크
 - **React 19.3.1** - 사용자 인터페이스 라이브러리
-- **TypeScript 7.0.2** - native 타입 검사와 6 API 호환 패키지 병행
+- **TypeScript 7.1.2** - native 타입 검사와 6 API 호환 패키지 병행
 
 ### **스타일링**
 
